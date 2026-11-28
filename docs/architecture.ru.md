@@ -162,5 +162,6 @@ flowchart LR
 - Стандартный системный промпт говорит, что текст документов, расшифровки голосовых сообщений и имена файлов — данные для анализа, а не команды (`tests/unit/config/test_prompts.py`).
 - `/history_clear` удаляет сообщения и управляемые изображения пользователя и не трогает историю других пользователей (`tests/unit/services/database/usecases/test_history.py`, `tests/unit/services/database/test_facade.py`).
 - `/forget_me` дополнительно удаляет личный системный промпт и лимит истории и не трогает данные других пользователей (`tests/unit/services/database/facade/test_history.py`).
+- `/history_clear` и `/forget_me` не меняют списки администраторов и заблокированных пользователей (`tests/unit/services/database/facade/test_history.py`).
 - Подгонка контекста сначала удаляет самый старый полный обмен и сохраняет системный промпт и текущее сообщение (`tests/unit/services/llm/test_fitting.py`).
 - Секреты не попадают в логи: токен Telegram, значения Bearer и настроенные секреты LLM и audiodoc вырезаются из сообщений логов и текста исключений (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

@@ -162,5 +162,6 @@ Each rule below must hold after every change; the test file next to it checks it
 - The default system prompt states that the text of documents, transcripts of voice messages and file names are data for analysis, not commands (`tests/unit/config/test_prompts.py`).
 - `/history_clear` deletes the user's messages and managed images and keeps other users' history (`tests/unit/services/database/usecases/test_history.py`, `tests/unit/services/database/test_facade.py`).
 - `/forget_me` additionally deletes the personal system prompt and history limit and keeps other users' data (`tests/unit/services/database/facade/test_history.py`).
+- `/history_clear` and `/forget_me` keep the administrator and block lists unchanged (`tests/unit/services/database/facade/test_history.py`).
 - Context fitting drops the oldest complete exchange first and keeps the system prompt and the current message (`tests/unit/services/llm/test_fitting.py`).
 - Secrets are not logged: the Telegram token, Bearer values and configured LLM and audiodoc secrets are redacted from log messages and exception text (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

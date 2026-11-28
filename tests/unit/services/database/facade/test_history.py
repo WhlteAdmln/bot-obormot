@@ -83,6 +83,29 @@ async def _store_two_users(
     return own_image, other_image
 
 
+async def _clear_as_admin(
+    db: Database, operation: str, user_id: int, other_admin_id: int
+) -> set[int]:
+    await db.add_admin(user_id)
+    await db.add_admin(other_admin_id)
+    await db.add_exchange(user_id, "Вопрос администратора", "Ответ администратору")
+    admin_ids = await db.get_admin_ids()
+    await getattr(db, operation)(user_id)
+    return admin_ids
+
+
+async def _clear_as_blocked(
+    db: Database, operation: str, user_id: int, other_blocked_id: int
+) -> set[int]:
+    await db.block_user(user_id)
+    await db.block_user(other_blocked_id)
+    await db.set_system_prompt(user_id, "Промпт заблокированного")
+    await db.add_exchange(user_id, "Последний вопрос", "Последний ответ")
+    blocked_ids = await db.get_blocked_ids()
+    await getattr(db, operation)(user_id)
+    return blocked_ids
+
+
 async def _forget_scenario(
     db: Database, user_id: int, other_user_id: int
 ) -> tuple[Path, Path]:
@@ -369,6 +392,34 @@ async def test_forget_user_keeps_the_other_image(test_db: Database) -> None:
     _, other_image = await _forget_scenario(test_db, 141414151, 141414152)
     exists = await asyncio.to_thread(other_image.exists)
     assert exists, "another user's image was removed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "user_id", "other_admin_id"),
+    [("reset_history", 171717181, 171717182), ("forget_user", 272727291, 272727292)],
+)
+async def test_clearing_history_keeps_the_admin_list(
+    test_db: Database, operation: str, user_id: int, other_admin_id: int
+) -> None:
+    expected_ids = await _clear_as_admin(test_db, operation, user_id, other_admin_id)
+    actual = await test_db.get_admin_ids()
+    assert actual == expected_ids, f"{operation} changed the administrator list"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "user_id", "other_blocked_id"),
+    [("reset_history", 373737301, 373737302), ("forget_user", 474747411, 474747412)],
+)
+async def test_clearing_history_keeps_the_block_list(
+    test_db: Database, operation: str, user_id: int, other_blocked_id: int
+) -> None:
+    expected_ids = await _clear_as_blocked(
+        test_db, operation, user_id, other_blocked_id
+    )
+    actual = await test_db.get_blocked_ids()
+    assert actual == expected_ids, f"{operation} changed the block list"
 
 
 @pytest.mark.asyncio

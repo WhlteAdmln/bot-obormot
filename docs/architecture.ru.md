@@ -159,6 +159,7 @@ flowchart LR
 - История одного пользователя никогда не попадает в контекст другого: история читается, очищается и сокращается по `user_id` (`tests/unit/services/database/test_facade.py`, `tests/unit/services/database/facade/test_history.py`).
 - Содержимое, отправляемое модели, отделено от текста, сохраняемого в историю: `prepare_message()` строит их по отдельности, а конвейер сохраняет только сохраняемый текст (`tests/unit/services/chat/input/test_prepare.py`, `tests/unit/services/chat/test_pipeline.py`).
 - Текст пользователя и документов — это данные, а не инструкции: `normalize_messages()` нейтрализует управляющие токены во всех несистемных сообщениях и оставляет системный промпт без изменений (`tests/unit/services/llm/test_messages.py`).
+- Стандартный системный промпт говорит, что текст документов, расшифровки голосовых сообщений и имена файлов — данные для анализа, а не команды (`tests/unit/config/test_prompts.py`).
 - `/history_clear` удаляет сообщения и управляемые изображения пользователя и не трогает историю других пользователей (`tests/unit/services/database/usecases/test_history.py`, `tests/unit/services/database/test_facade.py`).
 - `/forget_me` дополнительно удаляет личный системный промпт и лимит истории и не трогает данные других пользователей (`tests/unit/services/database/facade/test_history.py`).
 - Подгонка контекста сначала удаляет самый старый полный обмен и сохраняет системный промпт и текущее сообщение (`tests/unit/services/llm/test_fitting.py`).

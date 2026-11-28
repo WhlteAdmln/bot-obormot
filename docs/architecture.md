@@ -159,6 +159,7 @@ Each rule below must hold after every change; the test file next to it checks it
 - One user's history never enters another user's context: history is read, reset and pruned per `user_id` (`tests/unit/services/database/test_facade.py`, `tests/unit/services/database/facade/test_history.py`).
 - The content sent to the model is kept apart from the text saved to history: `prepare_message()` builds them separately and the pipeline saves only the saved text (`tests/unit/services/chat/input/test_prepare.py`, `tests/unit/services/chat/test_pipeline.py`).
 - User and document text is data, not instructions: `normalize_messages()` neutralizes control tokens in every non-system message and keeps the system prompt verbatim (`tests/unit/services/llm/test_messages.py`).
+- The default system prompt states that the text of documents, transcripts of voice messages and file names are data for analysis, not commands (`tests/unit/config/test_prompts.py`).
 - `/history_clear` deletes the user's messages and managed images and keeps other users' history (`tests/unit/services/database/usecases/test_history.py`, `tests/unit/services/database/test_facade.py`).
 - `/forget_me` additionally deletes the personal system prompt and history limit and keeps other users' data (`tests/unit/services/database/facade/test_history.py`).
 - Context fitting drops the oldest complete exchange first and keeps the system prompt and the current message (`tests/unit/services/llm/test_fitting.py`).

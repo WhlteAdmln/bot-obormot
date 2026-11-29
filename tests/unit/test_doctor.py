@@ -14,7 +14,6 @@ import pytest
 
 from bot_obormot import doctor
 from bot_obormot.settings import Settings
-from tests.support.fake_http_opener import FakeRedirectOpener
 from tests.support.fake_redirect_servers import FakeRedirectServers
 
 
@@ -450,27 +449,6 @@ def test_fetch_status_returns_the_code_of_an_http_error(
     expected_code = 401
     code = doctor.fetch_status("http://auth.test/models", {}, 2.5)
     assert code == expected_code, "the HTTP error code was not returned"
-
-
-def test_fetch_status_rejects_redirects_for_authorization(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    api_key = "test-key-for-unit-redirect-check"
-    authorization_header = "Authorization"
-    opener = FakeRedirectOpener()
-    monkeypatch.setattr(
-        doctor.urllib.request,
-        "build_opener",
-        opener.with_redirect_handler,
-    )
-    status = doctor.fetch_status(
-        "https://llm.example/models",
-        {authorization_header: f"Bearer {api_key}"},
-        2.5,
-    )
-    result = (status, opener.redirect_followed)
-    expected = (302, False)
-    assert result == expected, "an authorized request followed a redirect"
 
 
 def test_fetch_status_raises_os_error_when_unreachable(

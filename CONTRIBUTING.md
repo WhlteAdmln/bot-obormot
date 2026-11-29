@@ -23,13 +23,6 @@
 | `make docs-check` | `scripts/check_docs.py` (see [Documentation checks](#documentation-checks)) and the pre-commit hooks on every file. |
 | `make docker` | Validate `compose.yaml` and build the image. |
 
-Shared files: `.editorconfig`, `.pre-commit-config.yaml`, `.github/renovate.json5`, `.markdownlint-cli2.yaml`, `AGENTS.md`, `CLAUDE.md`, `docs/development-principles.md`, `docs/development-principles.ru.md`,
-`scripts/build_release.sh`, `scripts/check_changelog.py`, `scripts/check_lock.py`, `scripts/check_test_layout.py`,
-`scripts/check_test_rules.py`, `scripts/check_vendored.py`, `scripts/coverage_gaps.py`, `scripts/docs_checks/code_paths.py`, `scripts/docs_checks/links.py`, `scripts/docs_checks/markdown.py`, `scripts/docs_checks/russian.py`, `scripts/report_pr_size.py`, `tests/unit/scripts/test_check_changelog.py`, `tests/unit/scripts/test_check_test_rules.py`, `tests/unit/scripts/test_check_vendored.py`, `tests/unit/scripts/test_report_pr_size.py`, `tests/unit/scripts/docs_checks/test_code_paths.py`, `tests/unit/scripts/docs_checks/test_links.py`, `tests/unit/scripts/docs_checks/test_markdown.py`, `tests/unit/scripts/docs_checks/test_russian.py`, `tests/unit/scripts/docs_checks/test_settings.py`, the `ruff`, `mypy` and `pylint` tables of
-`pyproject.toml`, `bot_obormot/log_filters.py` and `bot_obormot/env_readers.py` are copies
-of the audiodoc files. audiodoc is the source of truth: change it there first, copy the
-file here, then run `python scripts/check_vendored.py --other ../audiodoc`.
-
 ## Checks and CI
 
 `make check` runs every CI gate that needs only Python and network access: lint and documentation checks, mypy, pylint, deptry, vulture, import contracts, `pip check`, unit tests with coverage that fail when a test is skipped (`make test-no-skips`), `pip-audit` of the lock (`make audit`) and a release build with verified checksums (`make release-check`). The test dependencies are the `test` extra of `pyproject.toml`; the `dev` extra includes it, and the CI job with the latest allowed dependencies installs it.
@@ -50,11 +43,7 @@ SonarQube Cloud analyzes every pull request with automatic analysis, configured 
 
 `make docs-check` runs `scripts/check_docs.py`. It runs the changelog check and the modules of `scripts/docs_checks/`: `links.py` (local links and their anchors), `russian.py` (H2 section parity and Cyrillic text of `.ru.md` twins), `settings.py` (settings against `.env.example` and `docs/configuration.md`), `cli_commands.py` (documented CLI commands against the real parser), the project-specific `telegram_commands.py` (Telegram commands against `docs/commands.md`) and `code_paths.py` (repository paths in the inline code of `README*.md`, `CONTRIBUTING*.md` and `docs/` exist), and `markdown.py` (helpers the others share). Each module has its tests in `tests/unit/scripts/docs_checks/`. After that, `make docs-check` runs `pre-commit run --all-files` with the hooks of `.pre-commit-config.yaml`: whitespace, end-of-file, merge-conflict, YAML, TOML, JSON, large-file, case-conflict, symlink, shebang and private-key checks, codespell, actionlint, zizmor, yamllint, markdownlint-cli2, validate-pyproject and the GitHub workflow schema check.
 
-`markdown.py`, `links.py`, `russian.py` and `code_paths.py` are the same in audiodoc and bot-obormot; `code_paths.py` takes the package directory from `project.name` in `pyproject.toml`. The other modules differ on purpose:
-
-- Settings source: audiodoc reads `audiodoc.config.Settings` and maps the field `TEMP_DIR` to the variable `BACKEND_TEMP_DIR`; bot-obormot reads `bot_obormot.settings.Settings` and skips the computed fields `DEFAULT_HISTORY_EXCHANGES` and `DEFAULT_SYSTEM_PROMPT`. Each lists its own names that are documented but are not settings (`AUDIODOC_HOME`, `AUDIODOC_HOST`, `AUDIODOC_PORT` in audiodoc, `BOT_OBORMOT_HOME` in bot-obormot).
-- Project-specific check: audiodoc checks that every path of `contract/openapi.json` appears in `docs/api.md` (`openapi.py`); bot-obormot checks that every Telegram command declared as `Command("...")` in `bot_obormot/` appears in `docs/commands.md` (`telegram_commands.py`).
-- CLI command check: only the command name (`audiodoc` or `bot-obormot`) and the parser it imports (`audiodoc.cli` or `bot_obormot.cli`) differ.
+`code_paths.py` takes the package directory from `project.name` in `pyproject.toml`. `settings.py` reads `bot_obormot.settings.Settings`, skips the computed fields `DEFAULT_HISTORY_EXCHANGES` and `DEFAULT_SYSTEM_PROMPT` and accepts `BOT_OBORMOT_HOME`, which is documented but is not a setting. `cli_commands.py` checks the `bot-obormot` command against the parser of `bot_obormot.cli`.
 
 ## Dependency updates
 

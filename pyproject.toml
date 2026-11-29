@@ -1,4 +1,3 @@
-# VENDORED: keep identical in bot-obormot and audiodoc. Source of truth: audiodoc.
 [build-system]
 requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
@@ -85,7 +84,6 @@ markers = [
 py-version = "3.11"
 jobs = 0
 persistent = false
-extension-pkg-allow-list = ["av"]
 fail-under = 10.0
 # Informational messages fail the run except I0011 and I0020, which only report
 # that a narrow, reasoned "# pylint: disable" is in use.
@@ -168,7 +166,6 @@ no-docstring-rgx = "^(_|test_)"
 overgeneral-exceptions = ["builtins.BaseException"]
 
 [tool.mypy]
-mypy_path = "typings"
 python_version = "3.11"
 strict = true
 warn_unreachable = true
@@ -208,9 +205,6 @@ known-third-party = ["build"]
 [tool.ruff.lint.per-file-ignores]
 # D103: descriptive test names replace docstrings of test functions.
 "tests/*" = ["S101", "D103"]
-# The stub mirrors the name of the third-party function.
-"typings/pymupdf/*" = ["A001"]
-
 
 [tool.coverage.run]
 branch = true

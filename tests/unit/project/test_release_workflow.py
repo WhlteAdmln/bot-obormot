@@ -1,20 +1,13 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Tests for CI, release automation, vendored files and release metadata."""
+"""Tests for CI, release automation and release metadata."""
 
 import re
 import tomllib
 from pathlib import Path
 
 import pytest
-
-from scripts.check_vendored import (
-    HEADERLESS_VENDORED_FILES,
-    PACKAGE_VENDORED_FILES,
-    VENDORED_FILES,
-    VENDORED_HEADER,
-)
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
 WORKFLOWS = ROOT_DIR / ".github" / "workflows"
@@ -45,11 +38,6 @@ def _release_entry(version: str) -> str:
     return changelog.split(f"## [{version}] - ", maxsplit=1)[1].split(
         "\n## [", maxsplit=1
     )[0]
-
-
-def _first_line(path: Path) -> str:
-    """Return the first line of a text file."""
-    return path.read_text(encoding="utf-8").splitlines()[0]
 
 
 def test_ci_declares_the_required_jobs() -> None:
@@ -262,37 +250,6 @@ def test_release_workflow_builds_and_publishes_the_release_assets(
 ) -> None:
     text = _workflow_text("release.yml")
     assert snippet in text, f"the release workflow does not contain {snippet}"
-
-
-def test_headerless_vendored_files_exist() -> None:
-    missing = [
-        relative_path
-        for relative_path in HEADERLESS_VENDORED_FILES
-        if not (ROOT_DIR / relative_path).is_file()
-    ]
-    expected_empty: list[str] = []
-    assert missing == expected_empty, "some headerless vendored files are missing"
-
-
-def test_project_vendored_files_have_required_headers() -> None:
-    without_header = [
-        relative_path
-        for relative_path in VENDORED_FILES
-        if _first_line(ROOT_DIR / relative_path) != VENDORED_HEADER
-    ]
-    expected_empty: list[str] = []
-    assert without_header == expected_empty, "some vendored files lack the header"
-
-
-def test_package_vendored_files_have_required_headers() -> None:
-    package_dir = ROOT_DIR / "bot_obormot"
-    without_header = [
-        filename
-        for filename in PACKAGE_VENDORED_FILES
-        if _first_line(package_dir / filename) != VENDORED_HEADER
-    ]
-    expected_empty: list[str] = []
-    assert without_header == expected_empty, "some package files lack the header"
 
 
 def test_version_prepares_release_031() -> None:

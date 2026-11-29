@@ -83,25 +83,9 @@
         "aiogram",
         "aiohttp",
         "aiosqlite",
-        "av",
-        "beautifulsoup4",
         "defusedxml",
-        "ebooklib",
-        "faster-whisper",
-        "fastapi",
-        "numpy",
-        "odfpy",
-        "openpyxl",
         "pillow",
-        "pydantic",
-        "pymupdf",
-        "pytesseract",
-        "python-docx",
-        "python-multipart",
-        "python-pptx",
-        "starlette",
-        "striprtf",
-        "uvicorn"
+        "pydantic"
       ],
       "matchUpdateTypes": ["minor"],
       "automerge": false
@@ -132,14 +116,6 @@
       "description": "These packages pin each other exactly, so they move in one pull request.",
       "matchPackageNames": ["pydantic", "pydantic-core", "pydantic_core"],
       "groupName": "pydantic"
-    },
-    {
-      "matchPackageNames": ["pymupdf", "pymupdf-layout", "pymupdf4llm"],
-      "groupName": "pymupdf"
-    },
-    {
-      "matchPackageNames": ["httpx2", "httpcore2"],
-      "groupName": "httpx2"
     },
     {
       "description": "Workflow actions run with the repository token and publish releases; a human merges them.",

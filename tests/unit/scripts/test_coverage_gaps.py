@@ -12,7 +12,7 @@ from scripts.coverage_gaps import find_coverage_gaps, main
 
 def _write_report(path: Path, classes: str) -> None:
     path.write_text(
-        "<coverage><sources><source>/repo/audiodoc</source></sources>"
+        "<coverage><sources><source>/repo/bot_obormot</source></sources>"
         "<packages><package><classes>"
         f"{classes}"
         "</classes></package></packages></coverage>",
@@ -45,8 +45,8 @@ def test_find_coverage_gaps_combines_statement_and_branch_coverage(
     )
 
     expected = [
-        (50.0, "audiodoc/plain.py"),
-        (60.0, "audiodoc/branchy.py"),
+        (50.0, "bot_obormot/plain.py"),
+        (60.0, "bot_obormot/branchy.py"),
     ]
     assert find_coverage_gaps(report) == expected, "the coverage gaps differ"
 
@@ -77,7 +77,7 @@ def test_find_coverage_gaps_keeps_the_first_files_in_order(tmp_path: Path) -> No
 
     results = find_coverage_gaps(report)
 
-    expected = [f"audiodoc/mod_{index:02d}.py" for index in range(15)]
+    expected = [f"bot_obormot/mod_{index:02d}.py" for index in range(15)]
     assert [name for _, name in results] == expected, "the kept files differ"
 
 
@@ -179,5 +179,7 @@ def test_main_prints_requested_number_of_files(
 
     main()
 
-    expected_out = "Files with lowest coverage (up to 1):\n 50.000% audiodoc/plain.py\n"
+    expected_out = (
+        "Files with lowest coverage (up to 1):\n 50.000% bot_obormot/plain.py\n"
+    )
     assert capsys.readouterr().out == expected_out, "the printed report differs"

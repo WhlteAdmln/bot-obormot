@@ -11,8 +11,9 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
+from http.client import HTTPMessage
 from pathlib import Path
-from typing import Literal
+from typing import IO, Literal
 from urllib.parse import urlsplit
 
 from bot_obormot.config.token import is_valid_bot_token
@@ -26,7 +27,8 @@ FAIL_STATUS: CheckStatus = "FAIL"
 
 MIN_PYTHON = (3, 11)
 HTTP_TIMEOUT_SECONDS = 3.0
-HTTP_OK_LIMIT = 400
+HTTP_SUCCESS_LIMIT = 300
+AUTHORIZATION_HEADER = "Authorization"
 PRIVATE_MODE_MASK = 0o077
 PLACEHOLDER_PREFIXES = ("YOUR_", "REPLACE_WITH")
 _SKIPPED_OFFLINE = "Skipped (--offline)."
@@ -185,11 +187,33 @@ def _display_url(url: str) -> str:
     return f"{parts.scheme}://{parts.hostname}{port}"
 
 
-def _open_status(request: urllib.request.Request, timeout: float) -> int:
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject HTTP redirects for requests that carry credentials."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> None:
+        """Decline the redirect so urllib reports its original HTTP status."""
+        del req, fp, code, msg, headers, newurl
+
+
+def _open_status(
+    request: urllib.request.Request, timeout: float, *, follow_redirects: bool
+) -> int:
     """Open the request and return its HTTP status."""
-    with urllib.request.urlopen(  # noqa: S310 - fetch_status allows only http(s).
-        request, timeout=timeout
-    ) as response:
+    if follow_redirects:
+        with urllib.request.urlopen(  # noqa: S310 - fetch_status allows only http(s).
+            request, timeout=timeout
+        ) as response:
+            return int(response.status)
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    with opener.open(request, timeout=timeout) as response:
         return int(response.status)
 
 
@@ -201,8 +225,11 @@ def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
     request = urllib.request.Request(  # noqa: S310 - scheme checked above.
         url, headers=dict(headers), method="GET"
     )
+    has_authorization = any(
+        name.casefold() == AUTHORIZATION_HEADER.casefold() for name in headers
+    )
     try:
-        return _open_status(request, timeout)
+        return _open_status(request, timeout, follow_redirects=not has_authorization)
     except urllib.error.HTTPError as error:
         error.close()
         return int(error.code)
@@ -224,7 +251,7 @@ def _check_http(
         status = fetch_status(url, headers, HTTP_TIMEOUT_SECONDS)
     except (OSError, ValueError) as error:
         return DiagnosticCheck(name, failure, f"{shown} is unreachable: {error}.")
-    if status >= HTTP_OK_LIMIT:
+    if status >= HTTP_SUCCESS_LIMIT:
         return DiagnosticCheck(name, failure, f"{shown} returned HTTP {status}.")
     return DiagnosticCheck(name, "OK", f"{shown} is reachable (HTTP {status}).")
 
@@ -233,7 +260,7 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
     """Check that the OpenAI-compatible server answers on /models."""
     if offline:
         return DiagnosticCheck("LLM server", "OK", _SKIPPED_OFFLINE)
-    headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
+    headers = {AUTHORIZATION_HEADER: f"Bearer {settings.LLM_API_KEY}"}
     return _check_http(
         "LLM server",
         f"{settings.LLM_BASE_URL}/models",

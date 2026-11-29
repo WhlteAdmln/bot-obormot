@@ -14,6 +14,8 @@ import pytest
 
 from bot_obormot import doctor
 from bot_obormot.settings import Settings
+from tests.support.fake_http_opener import FakeRedirectOpener
+from tests.support.fake_redirect_servers import FakeRedirectServers
 
 
 def _environ(tmp_path: Path, **overrides: str) -> dict[str, str]:
@@ -450,6 +452,27 @@ def test_fetch_status_returns_the_code_of_an_http_error(
     assert code == expected_code, "the HTTP error code was not returned"
 
 
+def test_fetch_status_rejects_redirects_for_authorization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    api_key = "test-key-for-unit-redirect-check"
+    authorization_header = "Authorization"
+    opener = FakeRedirectOpener()
+    monkeypatch.setattr(
+        doctor.urllib.request,
+        "build_opener",
+        opener.with_redirect_handler,
+    )
+    status = doctor.fetch_status(
+        "https://llm.example/models",
+        {authorization_header: f"Bearer {api_key}"},
+        2.5,
+    )
+    result = (status, opener.redirect_followed)
+    expected = (302, False)
+    assert result == expected, "an authorized request followed a redirect"
+
+
 def test_fetch_status_raises_os_error_when_unreachable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -462,6 +485,61 @@ def test_fetch_status_raises_os_error_when_unreachable(
     with pytest.raises(OSError, match="refused") as caught:
         doctor.fetch_status("https://down.test:4443/health", {}, 0.25)
     assert str(caught.value) == expected, "the unreachable reason was not kept"
+
+
+@pytest.mark.integration
+def test_rejects_authenticated_redirects_without_breaking_public_probes() -> None:
+    api_key = "test-key-for-redirect-check"
+    authorization = f"Bearer {api_key}"
+    redirect_marker = "HTTP 302"
+    with FakeRedirectServers() as servers:
+        redirected_llm_check = doctor.check_llm_server(
+            Settings(LLM_BASE_URL=servers.source_url, LLM_API_KEY=api_key),
+            offline=False,
+        )
+        redirect_destination_authorization = list(
+            servers.destination_authorization_values
+        )
+        direct_llm_check = doctor.check_llm_server(
+            Settings(LLM_BASE_URL=servers.destination_url, LLM_API_KEY=api_key),
+            offline=False,
+        )
+        direct_destination_authorization = list(
+            servers.destination_authorization_values
+        )
+        audio_check = doctor.check_audiodoc(
+            Settings(AUDIODOC_URL=servers.source_url), offline=False
+        )
+        results = (
+            redirected_llm_check.status,
+            redirect_marker in redirected_llm_check.message,
+            servers.source_authorization_values,
+            redirect_destination_authorization,
+            direct_llm_check.status,
+            direct_destination_authorization,
+            servers.destination_authorization_values,
+            audio_check.status,
+        )
+    expected: tuple[
+        doctor.CheckStatus,
+        bool,
+        list[str | None],
+        list[str | None],
+        doctor.CheckStatus,
+        list[str | None],
+        list[str | None],
+        doctor.CheckStatus,
+    ] = (
+        "FAIL",
+        True,
+        [authorization, None],
+        [],
+        "OK",
+        [authorization],
+        [authorization, None],
+        "OK",
+    )
+    assert results == expected, "an authenticated redirect reached its destination"
 
 
 def test_collect_runs_every_check_in_order(

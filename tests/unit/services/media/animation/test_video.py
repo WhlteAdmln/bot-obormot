@@ -109,6 +109,16 @@ def test_extract_video_probes_the_first_video_stream(
     assert streams == expected, "the size probe must read the first video stream"
 
 
+def test_extract_video_maps_ffmpeg_to_the_probed_video_stream(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tools = _extract(monkeypatch)
+    expected = "0:v:0"
+    assert tools.option("ffmpeg", "-map") == expected, (
+        "ffmpeg must decode the first video stream checked by ffprobe"
+    )
+
+
 def test_extract_video_runs_ffmpeg_by_the_resolved_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

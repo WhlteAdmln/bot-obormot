@@ -155,6 +155,8 @@ def _run_ffmpeg(working_directory: Path) -> None:
             "1",
             "-i",
             "animation.webm",
+            "-map",
+            "0:v:0",
             "-filter_script:v",
             "video_filter.txt",
             "-y",

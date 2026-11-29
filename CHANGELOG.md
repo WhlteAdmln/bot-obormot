@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#215](https://github.com/WhlteAdmln/bot-obormot/issues/215) Video frame extraction maps ffmpeg to the first video stream whose dimensions are checked.
 - [#211](https://github.com/WhlteAdmln/bot-obormot/issues/211) `docs/architecture.md` names the text of documents, voice transcripts and file names as what the default system prompt frames as data, matching the prompt, instead of captions.
 
 ## [0.3.1] - 2026-11-26

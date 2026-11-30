@@ -20,19 +20,20 @@ BMP_MAGIC = b"BM"
 VIDEO_TYPES = {"webm", "mp4", "video"}
 # Length of the ISO BMFF header (size + "ftyp" + brand) and of the RIFF header.
 _MIN_HEADER_LENGTH = 12
+_PREFIX_MEDIA_TYPES = (
+    (b"GIF87a", "gif"),
+    (b"GIF89a", "gif"),
+    # TGS is gzip-compressed JSON. validate_tgs performs full stream validation.
+    (GZIP_MAGIC, "tgs"),
+    (EBML_MAGIC, "webm"),
+)
 
 
 def sniff_media_type(data: bytes) -> str | None:
     """Detect a supported media type from the file's leading signature."""
-    if data[:6] in {b"GIF87a", b"GIF89a"}:
-        return "gif"
-
-    # TGS is gzip-compressed JSON. validate_tgs performs full stream validation.
-    if data[:2] == GZIP_MAGIC:
-        return "tgs"
-
-    if data[:4] == EBML_MAGIC:
-        return "webm"
+    for signature, media_type in _PREFIX_MEDIA_TYPES:
+        if data.startswith(signature):
+            return media_type
 
     # ISO Base Media File Format: ftyp box + four-byte major brand.
     if len(data) >= _MIN_HEADER_LENGTH and data[4:8] == FTYP_MARKER:

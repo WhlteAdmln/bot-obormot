@@ -159,10 +159,7 @@ async def handle_message(
 
     info = inspect_message(message)
 
-    if not info.has_content:
-        return
-
-    if message.from_user is None:
+    if not info.has_content or message.from_user is None:
         return
 
     user_id = message.from_user.id

@@ -71,13 +71,13 @@ def build_saved_user_text(
     document_format: str | None,
 ) -> str | None:
     """Build the existing text description of a message for the database."""
+    saved_text: str | None
     if info.has_audio:
-        return _audio_history_text(message, transcribed_text)
-
-    if info.has_media:
-        return _media_history_text(message, info)
-
-    if info.has_document:
-        return _document_history_text(message, info, document_format)
-
-    return text_override if text_override is not None else message.text
+        saved_text = _audio_history_text(message, transcribed_text)
+    elif info.has_media:
+        saved_text = _media_history_text(message, info)
+    elif info.has_document:
+        saved_text = _document_history_text(message, info, document_format)
+    else:
+        saved_text = text_override if text_override is not None else message.text
+    return saved_text

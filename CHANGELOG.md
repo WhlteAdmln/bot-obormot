@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#292](https://github.com/WhlteAdmln/bot-obormot/issues/292) Functions have at most 3 return statements, and ruff and pylint enforce this limit.
 - [#291](https://github.com/WhlteAdmln/bot-obormot/issues/291) Functions above cognitive complexity 10 are split into smaller helpers, and the repeated check names, video file name and Russian document suffix are module constants.
 - [#290](https://github.com/WhlteAdmln/bot-obormot/issues/290) The regular expressions of the documentation and changelog checks run in linear time, and a fenced block in the documentation closes only at a fence at least as long as its opening one.
 - [#289](https://github.com/WhlteAdmln/bot-obormot/issues/289) The regular expressions that parse Markdown, Telegram HTML and fenced code in LLM answers run in linear time without changing what they match.

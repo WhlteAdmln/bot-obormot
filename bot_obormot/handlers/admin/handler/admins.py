@@ -75,23 +75,26 @@ async def cmd_admin_add(
         await message.answer(texts.ACCESS_DENIED)
         return
 
-    argument = (command.args or "").strip()
-
-    if not argument:
-        await message.answer(texts.ADMIN_ID_PROMPT.format(command="admin_add"))
+    user_id = _parse_admin_id(command, "admin_add")
+    if isinstance(user_id, str):
+        await message.answer(user_id)
         return
+
+    await _add_admin(message, user_id, message.from_user.id, settings, database)
+
+
+def _parse_admin_id(command: CommandObject, command_name: str) -> int | str:
+    """Return the positive Telegram ID from the arguments or the error text."""
+    argument = (command.args or "").strip()
+    if not argument:
+        return texts.ADMIN_ID_PROMPT.format(command=command_name)
 
     try:
         user_id = parse_telegram_id(argument)
     except ValueError:
-        await message.answer(texts.TELEGRAM_ID_INTEGER_REQUIRED)
-        return
+        return texts.TELEGRAM_ID_INTEGER_REQUIRED
 
-    if user_id <= 0:
-        await message.answer(texts.TELEGRAM_ID_POSITIVE_REQUIRED)
-        return
-
-    await _add_admin(message, user_id, message.from_user.id, settings, database)
+    return user_id if user_id > 0 else texts.TELEGRAM_ID_POSITIVE_REQUIRED
 
 
 async def _add_admin(
@@ -136,20 +139,9 @@ async def cmd_admin_remove(
         await message.answer(texts.ACCESS_DENIED)
         return
 
-    argument = (command.args or "").strip()
-
-    if not argument:
-        await message.answer(texts.ADMIN_ID_PROMPT.format(command="admin_remove"))
-        return
-
-    try:
-        user_id = parse_telegram_id(argument)
-    except ValueError:
-        await message.answer(texts.TELEGRAM_ID_INTEGER_REQUIRED)
-        return
-
-    if user_id <= 0:
-        await message.answer(texts.TELEGRAM_ID_POSITIVE_REQUIRED)
+    user_id = _parse_admin_id(command, "admin_remove")
+    if isinstance(user_id, str):
+        await message.answer(user_id)
         return
 
     if user_id == settings.SUPERVISOR_ID:

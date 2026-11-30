@@ -125,18 +125,17 @@ def _check_link_target(
 
     destination = _link_destination(source, unquote(parsed.path), root)
     source_name = display_path(source, root)
-    if not destination.exists():
-        return f"{source_name}:{line_number}: broken link '{target}'"
-
     fragment = unquote(parsed.fragment)
-    if _has_missing_anchor(destination, fragment, anchor_cache):
+    error = None
+    if not destination.exists():
+        error = f"{source_name}:{line_number}: broken link '{target}'"
+    elif _has_missing_anchor(destination, fragment, anchor_cache):
         destination_name = display_path(destination, root)
-        return (
+        error = (
             f"{source_name}:{line_number}: missing anchor "
             f"'#{fragment}' in '{destination_name}'"
         )
-
-    return None
+    return error
 
 
 def check_markdown_links(root: Path) -> list[str]:

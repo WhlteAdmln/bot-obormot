@@ -66,16 +66,16 @@ def _select_content(
     document_text: str | None,
 ) -> str | list[ContentPart] | None:
     """Pick the content that matches the kind of message."""
+    content: str | list[ContentPart] | None
     if info.has_audio:
-        return _audio_content(message, transcribed_text)
-
-    if info.has_media:
-        return get_user_content(message, image_urls, info.media_type)
-
-    if info.has_document:
-        return _document_content(message, info, document_text)
-
-    return text_override if text_override is not None else message.text
+        content = _audio_content(message, transcribed_text)
+    elif info.has_media:
+        content = get_user_content(message, image_urls, info.media_type)
+    elif info.has_document:
+        content = _document_content(message, info, document_text)
+    else:
+        content = text_override if text_override is not None else message.text
+    return content
 
 
 def build_user_content(

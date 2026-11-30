@@ -41,10 +41,8 @@ async def user_has_access(
 
     admin_ids = await database.get_admin_ids()
 
-    if is_database_admin(user_id, admin_ids):
-        return True
-
-    if allow_all:
-        return True
-
-    return is_allowlisted(user_id, allowed_users)
+    return (
+        is_database_admin(user_id, admin_ids)
+        or allow_all
+        or is_allowlisted(user_id, allowed_users)
+    )

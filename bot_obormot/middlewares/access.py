@@ -41,15 +41,12 @@ class AccessMiddleware(BaseMiddleware):
         user = data.get("event_from_user")
 
         # Do not process events without a sender.
-        if user is None:
-            return None
-
         # The bot operates only in private chats.
         # History and the system prompt belong to the user, not the chat,
         # so processing group messages could expose them to other people.
         chat = data.get("event_chat")
 
-        if chat is not None and chat.type != ChatType.PRIVATE:
+        if user is None or (chat is not None and chat.type != ChatType.PRIVATE):
             return None
 
         settings: Settings = data["settings"]

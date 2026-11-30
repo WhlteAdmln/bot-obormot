@@ -88,14 +88,15 @@ def _parse_target_limit(args: list[str], settings: Settings) -> tuple[int, int] 
         return texts.TARGET_LIMIT_ARGUMENTS_INVALID
 
     if target_user_id <= 0:
-        return texts.TARGET_USER_ID_POSITIVE_REQUIRED
-
-    if not 1 <= exchange_limit <= settings.MAX_HISTORY_EXCHANGES:
-        return texts.HISTORY_LIMIT_RANGE.format(
+        error = texts.TARGET_USER_ID_POSITIVE_REQUIRED
+    elif not 1 <= exchange_limit <= settings.MAX_HISTORY_EXCHANGES:
+        error = texts.HISTORY_LIMIT_RANGE.format(
             maximum=settings.MAX_HISTORY_EXCHANGES,
         )
+    else:
+        return target_user_id, exchange_limit
 
-    return target_user_id, exchange_limit
+    return error
 
 
 async def _set_user_limit(

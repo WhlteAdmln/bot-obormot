@@ -8,6 +8,11 @@ from aiogram.types import Document, Message, Sticker
 _GIF_MIME_TYPE = "image/gif"
 _WEBM_MIME_TYPE = "video/webm"
 _MP4_MIME_TYPE = "video/mp4"
+_DOCUMENT_MEDIA_TYPES = (
+    (".gif", _GIF_MIME_TYPE, "gif"),
+    (".webm", _WEBM_MIME_TYPE, "webm"),
+    (".mp4", _MP4_MIME_TYPE, "mp4"),
+)
 
 
 def _sticker_media_info(sticker: Sticker) -> tuple[str, str]:
@@ -26,36 +31,24 @@ def _document_media_info(document: Document) -> tuple[str, str] | None:
     filename = (document.file_name or "").lower()
     mime_type = (document.mime_type or "").lower()
 
-    if filename.endswith(".gif") or mime_type == _GIF_MIME_TYPE:
-        return document.file_id, "gif"
-
-    if filename.endswith(".webm") or mime_type == _WEBM_MIME_TYPE:
-        return document.file_id, "webm"
-
-    if filename.endswith(".mp4") or mime_type == _MP4_MIME_TYPE:
-        return document.file_id, "mp4"
+    for suffix, document_mime_type, media_type in _DOCUMENT_MEDIA_TYPES:
+        if filename.endswith(suffix) or mime_type == document_mime_type:
+            return document.file_id, media_type
 
     return None
 
 
 def get_media_info(message: Message) -> tuple[str | None, str | None]:
     """Determine the type and file ID of incoming media."""
+    media_info: tuple[str | None, str | None] = (None, None)
     if message.photo:
-        return message.photo[-1].file_id, "image"
-
-    if message.animation:
-        return message.animation.file_id, "mp4"
-
-    if message.video:
-        return message.video.file_id, "mp4"
-
-    if message.sticker:
-        return _sticker_media_info(message.sticker)
-
-    if message.document:
-        document_info = _document_media_info(message.document)
-
-        if document_info is not None:
-            return document_info
-
-    return None, None
+        media_info = message.photo[-1].file_id, "image"
+    elif message.animation:
+        media_info = message.animation.file_id, "mp4"
+    elif message.video:
+        media_info = message.video.file_id, "mp4"
+    elif message.sticker:
+        media_info = _sticker_media_info(message.sticker)
+    elif message.document:
+        media_info = _document_media_info(message.document) or media_info
+    return media_info

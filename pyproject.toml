@@ -135,6 +135,7 @@ max-args = 6
 max-positional-arguments = 6
 max-statements = 40
 max-branches = 12
+max-returns = 3
 max-complexity = 10
 
 [tool.pylint.broad_try_clause]
@@ -197,6 +198,7 @@ max-complexity = 10
 max-args = 6
 max-statements = 40
 max-branches = 12
+max-returns = 3
 
 [tool.ruff.lint.isort]
 # A leftover build/ directory must not turn the build package into first-party.

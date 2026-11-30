@@ -80,7 +80,11 @@ def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
         return DiagnosticCheck(
             _ENVIRONMENT_FILE, "FAIL", f"Cannot inspect {env_path}: {error}."
         )
+    return _check_env_file_mode(env_path, metadata)
 
+
+def _check_env_file_mode(env_path: Path, metadata: os.stat_result) -> DiagnosticCheck:
+    """Check that the existing .env file is a regular file only the owner reads."""
     if not stat.S_ISREG(metadata.st_mode):
         return DiagnosticCheck(
             _ENVIRONMENT_FILE, "FAIL", f"{env_path} is not a regular file."
@@ -119,16 +123,16 @@ def check_bot_token(environ: Mapping[str, str]) -> DiagnosticCheck:
     """Check the Telegram token format without printing it."""
     token = environ.get("BOT_TOKEN", "").strip()
     if not token:
-        return DiagnosticCheck(_TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN is not set.")
-    if token.startswith(PLACEHOLDER_PREFIXES):
+        problem = "BOT_TOKEN is not set."
+    elif token.startswith(PLACEHOLDER_PREFIXES):
+        problem = "BOT_TOKEN still contains the template value."
+    elif not is_valid_bot_token(token):
+        problem = "BOT_TOKEN has an invalid format."
+    else:
         return DiagnosticCheck(
-            _TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN still contains the template value."
+            _TELEGRAM_CHECK_NAME, "OK", "BOT_TOKEN has a valid format."
         )
-    if not is_valid_bot_token(token):
-        return DiagnosticCheck(
-            _TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN has an invalid format."
-        )
-    return DiagnosticCheck(_TELEGRAM_CHECK_NAME, "OK", "BOT_TOKEN has a valid format.")
+    return DiagnosticCheck(_TELEGRAM_CHECK_NAME, "FAIL", problem)
 
 
 def check_ffmpeg() -> DiagnosticCheck:

@@ -71,15 +71,15 @@ async def process_chat(
     )
     messages = fit.messages
 
-    response_parts = []
+    response_text = ""
 
     async for token in dependencies.llm_client.stream(messages):
-        response_parts.append(token)
+        response_text += token
 
         if on_update is not None:
-            await on_update("".join(response_parts))
+            await on_update(response_text)
 
-    response = "".join(response_parts).strip()
+    response = response_text.strip()
 
     if not response:
         raise LLMEmptyResponseError

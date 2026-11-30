@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#242](https://github.com/WhlteAdmln/bot-obormot/issues/242) `TRANSCRIPTION_BASE_URL`, `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_TIMEOUT`, `DOCUMENT_BASE_URL`, `DOCUMENT_API_KEY` and `DOCUMENT_TIMEOUT` configure audio and documents separately, and `doctor` checks each configured base URL.
 - [#241](https://github.com/WhlteAdmln/bot-obormot/issues/241) `docs/backend-api.md` and `docs/backend-api.openapi.json` describe the requests the bot sends to the transcription and document backend and the responses it accepts, and the contract tests check the bot against them instead of a copy of the audiodoc contract.
 - [#225](https://github.com/WhlteAdmln/bot-obormot/issues/225) `normalize_messages()` also neutralizes the full-width `<｜…｜>` control tokens of DeepSeek and the `[SYSTEM_PROMPT]`, `[TOOL_CALLS]` and `[AVAILABLE_TOOLS]` tokens of Mistral in non-system messages.
 - [#232](https://github.com/WhlteAdmln/bot-obormot/issues/232) Tests check that a message after the expired window completes the previous aggregation and is returned on its own, and that a failed wait releases the collected text and forgets the aggregation.
@@ -31,6 +32,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - [#196](https://github.com/WhlteAdmln/bot-obormot/issues/196) `Dockerfile` pins the `python:3.12-slim` base image by digest, so every build of a commit uses the same base and Renovate proposes digest updates.
 - [#200](https://github.com/WhlteAdmln/bot-obormot/issues/200) `LLMClient.health_check` maps its network errors to the failure text in a helper and has three returns instead of four.
 - [#193](https://github.com/WhlteAdmln/bot-obormot/issues/193) `fit_messages_to_context` returns a frozen `ContextFit` with the fitted messages, the prompt token count and the number of dropped history messages instead of a bare list.
+
+### Deprecated
+
+- [#242](https://github.com/WhlteAdmln/bot-obormot/issues/242) `AUDIODOC_URL`, `AUDIODOC_AUDIO_KEY`, `AUDIODOC_DOCUMENT_KEY`, `AUDIODOC_AUDIO_TIMEOUT` and `AUDIODOC_DOCUMENT_TIMEOUT` are read only while their new names are unset, and the bot and `config check` warn about them.
 
 ### Fixed
 

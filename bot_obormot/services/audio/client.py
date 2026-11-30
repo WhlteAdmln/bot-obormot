@@ -22,7 +22,7 @@ from bot_obormot.services.audiodoc_http import (
     post_form,
     require_base_url,
 )
-from bot_obormot.settings import Settings
+from bot_obormot.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,12 @@ async def transcribe_audio(
     settings: Settings | None = None,
 ) -> str:
     """Send audio to audiodoc and return the transcribed text."""
-    settings = require_base_url(settings, AudiodocUnavailableError)
+    settings = get_settings() if settings is None else settings
+    base_url = require_base_url(
+        settings.TRANSCRIPTION_BASE_URL,
+        "TRANSCRIPTION_BASE_URL",
+        AudiodocUnavailableError,
+    )
 
     # The filename is also embedded in a multipart header. Normalize it before
     # handing it to aiohttp so CR/LF and other control characters cannot break
@@ -81,8 +86,8 @@ async def transcribe_audio(
 
     form = file_form(audio_data, safe_filename)
 
-    timeout = aiohttp.ClientTimeout(total=settings.AUDIODOC_AUDIO_TIMEOUT)
-    headers = bearer_headers(settings.AUDIODOC_AUDIO_KEY)
+    timeout = aiohttp.ClientTimeout(total=settings.TRANSCRIPTION_TIMEOUT)
+    headers = bearer_headers(settings.TRANSCRIPTION_API_KEY)
 
     logger.info(
         "Sending audio to audiodoc: filename=%s, size=%s",
@@ -92,7 +97,7 @@ async def transcribe_audio(
 
     try:
         result = await _post_audio(
-            endpoint_url(settings.AUDIODOC_URL, "transcribe"),
+            endpoint_url(base_url, "transcribe"),
             form,
             timeout,
             headers,

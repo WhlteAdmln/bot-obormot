@@ -162,8 +162,8 @@ def configure_voice_flow(
     """Configure real clients to use local fake backend servers."""
     return configure_llm_flow(
         llm_base_url,
-        AUDIODOC_URL=audiodoc_base_url.rstrip("/"),
-        AUDIODOC_AUDIO_KEY="whisper-test-key",
+        TRANSCRIPTION_BASE_URL=audiodoc_base_url.rstrip("/"),
+        TRANSCRIPTION_API_KEY="whisper-test-key",
     )
 
 
@@ -175,8 +175,8 @@ def configure_document_flow(
     """Configure real clients to use local fake backend servers."""
     return configure_llm_flow(
         llm_base_url,
-        AUDIODOC_URL=audiodoc_base_url.rstrip("/"),
-        AUDIODOC_DOCUMENT_KEY="document-test-key",
+        DOCUMENT_BASE_URL=audiodoc_base_url.rstrip("/"),
+        DOCUMENT_API_KEY="document-test-key",
     )
 
 

@@ -46,6 +46,20 @@ def test_reports_an_unknown_setting_in_the_example(tmp_path: Path) -> None:
     assert errors == expected, "a name that is not a setting must be reported"
 
 
+def test_reports_a_deprecated_setting_missing_from_the_guide(tmp_path: Path) -> None:
+    _write_settings_files(tmp_path, settings_environment_names())
+    guide = tmp_path / "docs" / "configuration.md"
+    row = "| `AUDIODOC_DOCUMENT_TIMEOUT` | n/a |\n"
+    guide.write_text(
+        guide.read_text(encoding="utf-8").replace(row, ""), encoding="utf-8"
+    )
+    expected = ["docs/configuration.md: missing settings: AUDIODOC_DOCUMENT_TIMEOUT"]
+
+    errors = check_settings(tmp_path)
+
+    assert errors == expected, "an undocumented deprecated name must be reported"
+
+
 def test_reports_missing_settings_files(tmp_path: Path) -> None:
     expected = [".env.example: file not found", "docs/configuration.md: file not found"]
 

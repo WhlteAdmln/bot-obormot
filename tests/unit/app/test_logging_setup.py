@@ -43,7 +43,7 @@ def _formatted_line(monkeypatch: pytest.MonkeyPatch, context_id: str | None) -> 
 
 @pytest.mark.parametrize(
     "key",
-    ["AUDIODOC_AUDIO_KEY", "AUDIODOC_DOCUMENT_KEY"],
+    ["TRANSCRIPTION_API_KEY", "DOCUMENT_API_KEY"],
     ids=["audio", "document"],
 )
 def test_configure_logging_redacts_audiodoc_keys(
@@ -52,9 +52,10 @@ def test_configure_logging_redacts_audiodoc_keys(
     settings = load_settings(
         {
             "SUPERVISOR_ID": "1",
-            "AUDIODOC_URL": "https://audio.test",
-            "AUDIODOC_AUDIO_KEY": "whisper-secret-key",
-            "AUDIODOC_DOCUMENT_KEY": "document-secret-key",
+            "TRANSCRIPTION_BASE_URL": "https://audio.test",
+            "TRANSCRIPTION_API_KEY": "whisper-secret-key",
+            "DOCUMENT_BASE_URL": "https://documents.test",
+            "DOCUMENT_API_KEY": "document-secret-key",
         }
     )
     with caplog.at_level(logging.WARNING):
@@ -79,8 +80,8 @@ def test_configure_logging_installs_the_secrets_filter(
     [
         ("BOT_TOKEN", "bot-token-secret-value"),
         ("LLM_API_KEY", "llm-api-key-secret-value"),
-        ("AUDIODOC_AUDIO_KEY", "audiodoc-audio-secret"),
-        ("AUDIODOC_DOCUMENT_KEY", "audiodoc-document-secret"),
+        ("TRANSCRIPTION_API_KEY", "transcription-api-secret"),
+        ("DOCUMENT_API_KEY", "document-api-secret"),
     ],
     ids=["bot-token", "llm-key", "audio-key", "document-key"],
 )

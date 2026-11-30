@@ -22,7 +22,12 @@ from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
 from bot_obormot.services.media.animation.tgs import log_tgs_support
 from bot_obormot.services.media.safety import configure_pillow_limits
-from bot_obormot.settings import Settings, ignored_setting_warnings, load_settings
+from bot_obormot.settings import (
+    Settings,
+    deprecated_setting_warnings,
+    ignored_setting_warnings,
+    load_settings,
+)
 
 logger = logging.getLogger("bot_obormot.main")
 
@@ -42,6 +47,12 @@ def log_access_mode(settings: Settings) -> None:
 def log_ignored_settings(environ: Mapping[str, str]) -> None:
     """Warn about every setting that is still set but no longer read."""
     for warning in ignored_setting_warnings(environ):
+        logger.warning(warning)
+
+
+def log_deprecated_settings(environ: Mapping[str, str]) -> None:
+    """Warn about every deprecated setting that is still set."""
+    for warning in deprecated_setting_warnings(environ):
         logger.warning(warning)
 
 
@@ -79,6 +90,7 @@ async def main(env_file: Path | None = None) -> None:
     configure_pillow_limits()
     log_tgs_support()
     log_ignored_settings(os.environ)
+    log_deprecated_settings(os.environ)
     log_access_mode(settings)
 
     bot = create_bot(settings)

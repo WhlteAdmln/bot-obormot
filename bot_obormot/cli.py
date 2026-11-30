@@ -31,7 +31,12 @@ from bot_obormot.service import (
     render_service_unit,
     uninstall_service_unit,
 )
-from bot_obormot.settings import ConfigError, ignored_setting_warnings, load_settings
+from bot_obormot.settings import (
+    ConfigError,
+    deprecated_setting_warnings,
+    ignored_setting_warnings,
+    load_settings,
+)
 
 CONFIG_CHECK_COMMAND = "check"
 SERVICE_INSTALL_COMMAND = "install"
@@ -176,7 +181,9 @@ def _handle_config(args: argparse.Namespace, _parser: argparse.ArgumentParser) -
     if args.config_command != CONFIG_CHECK_COMMAND:
         return 2
     load_env_file(args.env_file)
-    for warning in ignored_setting_warnings(os.environ):
+    warnings = ignored_setting_warnings(os.environ)
+    warnings += deprecated_setting_warnings(os.environ)
+    for warning in warnings:
         sys.stdout.write(f"Warning: {warning}\n")
     problems = configuration_problems(os.environ)
     if problems:

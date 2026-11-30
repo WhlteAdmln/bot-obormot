@@ -24,11 +24,12 @@ def _full_environ() -> dict[str, str]:
         "LLM_TOKEN_COUNTING": "ESTIMATE",
         "BOT_OBORMOT_HOME": "/srv/bot-obormot",
         "DATABASE_PATH": " data/custom.db ",
-        "AUDIODOC_URL": " https://audio.test/// ",
-        "AUDIODOC_AUDIO_KEY": " whisper-key ",
-        "AUDIODOC_DOCUMENT_KEY": " document-key ",
-        "AUDIODOC_AUDIO_TIMEOUT": "37",
-        "AUDIODOC_DOCUMENT_TIMEOUT": "61",
+        "TRANSCRIPTION_BASE_URL": " https://audio.test/// ",
+        "TRANSCRIPTION_API_KEY": " whisper-key ",
+        "TRANSCRIPTION_TIMEOUT": "37",
+        "DOCUMENT_BASE_URL": " https://documents.test/v2/ ",
+        "DOCUMENT_API_KEY": " document-key ",
+        "DOCUMENT_TIMEOUT": "61",
     }
 
 
@@ -62,11 +63,12 @@ def _write_prompt(prompt_file: Path, content: bytes | None) -> None:
         ("LLM_CONTEXT_SIZE", 8192),
         ("LLM_TOKEN_COUNTING", "estimate"),
         ("DATABASE_PATH", "/srv/bot-obormot/data/custom.db"),
-        ("AUDIODOC_URL", "https://audio.test"),
-        ("AUDIODOC_AUDIO_KEY", "whisper-key"),
-        ("AUDIODOC_DOCUMENT_KEY", "document-key"),
-        ("AUDIODOC_AUDIO_TIMEOUT", 37),
-        ("AUDIODOC_DOCUMENT_TIMEOUT", 61),
+        ("TRANSCRIPTION_BASE_URL", "https://audio.test"),
+        ("TRANSCRIPTION_API_KEY", "whisper-key"),
+        ("TRANSCRIPTION_TIMEOUT", 37),
+        ("DOCUMENT_BASE_URL", "https://documents.test/v2"),
+        ("DOCUMENT_API_KEY", "document-key"),
+        ("DOCUMENT_TIMEOUT", 61),
     ],
 )
 def test_load_settings_uses_the_supplied_environment(
@@ -80,20 +82,88 @@ def test_load_settings_uses_the_supplied_environment(
 @pytest.mark.parametrize(
     ("attribute", "expected"),
     [
-        ("AUDIODOC_URL", ""),
-        ("AUDIODOC_AUDIO_KEY", ""),
-        ("AUDIODOC_DOCUMENT_KEY", ""),
-        ("AUDIODOC_AUDIO_TIMEOUT", 180),
-        ("AUDIODOC_DOCUMENT_TIMEOUT", 300),
+        ("TRANSCRIPTION_BASE_URL", ""),
+        ("TRANSCRIPTION_API_KEY", ""),
+        ("TRANSCRIPTION_TIMEOUT", 180),
+        ("DOCUMENT_BASE_URL", ""),
+        ("DOCUMENT_API_KEY", ""),
+        ("DOCUMENT_TIMEOUT", 300),
     ],
 )
-def test_load_settings_disables_audiodoc_when_no_url_is_configured(
+def test_load_settings_disables_the_backends_when_no_url_is_configured(
     attribute: str, expected: object
 ) -> None:
     environ = {"SUPERVISOR_ID": "1"}
     settings = load_settings(environ)
     actual = getattr(settings, attribute)
     assert actual == expected, f"{attribute} is not the disabled default"
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "attribute", "expected"),
+    [
+        (
+            "AUDIODOC_URL",
+            " http://10.8.0.1:8000/ ",
+            "TRANSCRIPTION_BASE_URL",
+            "http://10.8.0.1:8000",
+        ),
+        (
+            "AUDIODOC_URL",
+            "https://backend.example.internal",
+            "DOCUMENT_BASE_URL",
+            "https://backend.example.internal",
+        ),
+        (
+            "AUDIODOC_AUDIO_KEY",
+            " старый-ключ-аудио ",
+            "TRANSCRIPTION_API_KEY",
+            "старый-ключ-аудио",
+        ),
+        ("AUDIODOC_DOCUMENT_KEY", "doc-Ключ-7", "DOCUMENT_API_KEY", "doc-Ключ-7"),
+        ("AUDIODOC_AUDIO_TIMEOUT", "93", "TRANSCRIPTION_TIMEOUT", 93),
+        ("AUDIODOC_DOCUMENT_TIMEOUT", "411", "DOCUMENT_TIMEOUT", 411),
+    ],
+)
+def test_load_settings_reads_a_deprecated_name_when_the_new_name_is_unset(
+    name: str, value: str, attribute: str, expected: object
+) -> None:
+    environ = {"SUPERVISOR_ID": "5", name: value}
+    settings = load_settings(environ)
+    actual = getattr(settings, attribute)
+    assert actual == expected, f"{name} did not fill {attribute}"
+
+
+@pytest.mark.parametrize(
+    ("environ", "attribute", "expected"),
+    [
+        (
+            {
+                "AUDIODOC_URL": "http://old.test",
+                "TRANSCRIPTION_BASE_URL": "http://asr.test",
+            },
+            "TRANSCRIPTION_BASE_URL",
+            "http://asr.test",
+        ),
+        (
+            {"AUDIODOC_URL": "http://legacy.test:81", "DOCUMENT_BASE_URL": ""},
+            "DOCUMENT_BASE_URL",
+            "",
+        ),
+        (
+            {"AUDIODOC_DOCUMENT_TIMEOUT": "12", "DOCUMENT_TIMEOUT": "48"},
+            "DOCUMENT_TIMEOUT",
+            48,
+        ),
+    ],
+    ids=["new-url", "empty-new-url", "new-timeout"],
+)
+def test_load_settings_prefers_a_set_new_name_over_the_deprecated_one(
+    environ: dict[str, str], attribute: str, expected: object
+) -> None:
+    settings = load_settings({"SUPERVISOR_ID": "8", **environ})
+    actual = getattr(settings, attribute)
+    assert actual == expected, f"the deprecated name overrode {attribute}"
 
 
 @pytest.mark.parametrize(
@@ -112,6 +182,8 @@ def test_load_settings_disables_audiodoc_when_no_url_is_configured(
         ("MAX_HISTORY_EXCHANGES", "invalid"),
         ("MAX_STORED_EXCHANGES", "0"),
         ("DATABASE_PATH", "   "),
+        ("TRANSCRIPTION_TIMEOUT", "invalid"),
+        ("DOCUMENT_TIMEOUT", "invalid"),
         ("AUDIODOC_AUDIO_TIMEOUT", "invalid"),
         ("AUDIODOC_DOCUMENT_TIMEOUT", "invalid"),
     ],

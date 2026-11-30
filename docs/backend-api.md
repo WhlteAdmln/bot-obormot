@@ -8,11 +8,12 @@ The machine-readable form is [backend-api.openapi.json](backend-api.openapi.json
 
 | Setting | Use |
 | --- | --- |
-| `AUDIODOC_URL` | Base URL; the bot appends the endpoint paths below to it. Empty disables audio and documents. |
-| `AUDIODOC_AUDIO_KEY` | API key of `/transcribe`. |
-| `AUDIODOC_DOCUMENT_KEY` | API key of `/process-document`. |
-| `AUDIODOC_AUDIO_TIMEOUT` | Total time limit of a `/transcribe` request in seconds. |
-| `AUDIODOC_DOCUMENT_TIMEOUT` | Total time limit of a `/process-document` request in seconds. |
+| `TRANSCRIPTION_BASE_URL` | Base URL of the transcription backend; the bot appends `/transcribe` to it. Empty disables audio. |
+| `TRANSCRIPTION_API_KEY` | API key of `/transcribe`. |
+| `TRANSCRIPTION_TIMEOUT` | Total time limit of a `/transcribe` request in seconds. |
+| `DOCUMENT_BASE_URL` | Base URL of the document backend; the bot appends `/process-document` to it. Empty disables documents. |
+| `DOCUMENT_API_KEY` | API key of `/process-document`. |
+| `DOCUMENT_TIMEOUT` | Total time limit of a `/process-document` request in seconds. |
 
 When a key is set, the bot sends it as `Authorization: Bearer <key>`; when it is empty, the bot sends no `Authorization` header. A backend that requires a key answers a missing or wrong key with HTTP 401.
 

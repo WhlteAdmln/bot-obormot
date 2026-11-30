@@ -112,9 +112,9 @@ The video path requires `ffmpeg` and `ffprobe` on `PATH`.
 
 ### audiodoc: audio and documents
 
-- `bot_obormot/services/audio/client.py` sends audio to [audiodoc](https://github.com/WhlteAdmln/audiodoc) and `bot_obormot/services/documents/client.py` sends documents to it and validates the returned structure. Both append their endpoint path (`/transcribe`, `/process-document`) to `AUDIODOC_URL`.
-- audiodoc is optional. Audio and document processing are both disabled when `AUDIODOC_URL` is empty.
-- The `AUDIODOC_*` settings connect both features to the same audiodoc service: `AUDIODOC_URL` is the base URL, and `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` add separate optional Bearer authorization headers. Use HTTPS when audiodoc is remote; API keys do not encrypt HTTP traffic.
+- `bot_obormot/services/audio/client.py` sends audio to [audiodoc](https://github.com/WhlteAdmln/audiodoc) and `bot_obormot/services/documents/client.py` sends documents to it and validates the returned structure. They append their endpoint path to `TRANSCRIPTION_BASE_URL` (`/transcribe`) and `DOCUMENT_BASE_URL` (`/process-document`).
+- audiodoc is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty.
+- Each feature has its own base URL, so the two can use different backends, and `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` add separate optional Bearer authorization headers. The deprecated `AUDIODOC_*` settings fill them while the new names are unset. Use HTTPS when audiodoc is remote; API keys do not encrypt HTTP traffic.
 - See the [audiodoc repository](https://github.com/WhlteAdmln/audiodoc) for supported document formats, server configuration and its guide for connecting the bot.
 - `bot_obormot/common/http_limits.py` reads response bodies incrementally in 64 KiB chunks, with a 2 MiB limit for successful service responses and a 2 KiB limit for HTTP error-body reads.
 

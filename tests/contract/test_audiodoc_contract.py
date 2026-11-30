@@ -29,7 +29,7 @@ from tests.support.fake_audiodoc import (
     FakeRequest,
     FakeResponseOptions,
 )
-from tests.support.settings import make_settings
+from tests.support.settings import make_backend_settings, make_settings
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "audiodoc_responses.json"
 CONTRACT = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
@@ -73,10 +73,8 @@ def _response_errors(path: str, status: int, payload: object) -> list[str]:
 
 
 def _real_client_settings(server: FakeAudiodoc) -> Settings:
-    return make_settings(
-        AUDIODOC_URL=server.base_url.rstrip("/"),
-        AUDIODOC_AUDIO_KEY=server.whisper_api_key,
-        AUDIODOC_DOCUMENT_KEY=server.document_api_key,
+    return make_backend_settings(
+        server.base_url, server.whisper_api_key, server.document_api_key
     )
 
 
@@ -86,8 +84,8 @@ async def _transcribe_with_fake_session(
     payload = CONTRACT["transcribe"]
     session = FakeHTTPSession(FakeHTTPResponse(body=json_body(payload)))
     settings = make_settings(
-        AUDIODOC_URL="http://audiodoc.test",
-        AUDIODOC_AUDIO_KEY="whisper-test-key",
+        TRANSCRIPTION_BASE_URL="http://audiodoc.test",
+        TRANSCRIPTION_API_KEY="whisper-test-key",
     )
     monkeypatch.setattr(aiohttp, "ClientSession", session)
     result = await transcribe_audio(b"audio", "voice.ogg", settings=settings)
@@ -100,8 +98,8 @@ async def _process_with_fake_session(
     payload = CONTRACT["process_document"]
     session = FakeHTTPSession(FakeHTTPResponse(body=json_body(payload)))
     settings = make_settings(
-        AUDIODOC_URL="http://audiodoc.test",
-        AUDIODOC_DOCUMENT_KEY="document-test-key",
+        DOCUMENT_BASE_URL="http://audiodoc.test",
+        DOCUMENT_API_KEY="document-test-key",
     )
     monkeypatch.setattr(aiohttp, "ClientSession", session)
     result = await process_document(

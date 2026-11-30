@@ -35,8 +35,9 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per env v
     DATABASE_PATH: str = "data/bot.db"
     SYSTEM_PROMPT_PATH: str = ""
     DEFAULT_SYSTEM_PROMPT: str = field(default_factory=load_default_system_prompt)
-    AUDIODOC_URL: str = ""
-    AUDIODOC_AUDIO_KEY: str = ""
-    AUDIODOC_DOCUMENT_KEY: str = ""
-    AUDIODOC_AUDIO_TIMEOUT: int = 180
-    AUDIODOC_DOCUMENT_TIMEOUT: int = 300
+    TRANSCRIPTION_BASE_URL: str = ""
+    TRANSCRIPTION_API_KEY: str = ""
+    TRANSCRIPTION_TIMEOUT: int = 180
+    DOCUMENT_BASE_URL: str = ""
+    DOCUMENT_API_KEY: str = ""
+    DOCUMENT_TIMEOUT: int = 300

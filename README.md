@@ -81,7 +81,7 @@ environment. See [docs/configuration.md](docs/configuration.md) for all of them.
 | `LLM_API_KEY` | API key for the LLM server |
 | `LLM_CONTEXT_SIZE` | Set it if the server does not report its context size |
 | `DATABASE_PATH` | SQLite file, relative to the home directory |
-| `AUDIODOC_URL` | Base URL of audiodoc; empty disables audio and documents |
+| `TRANSCRIPTION_BASE_URL`, `DOCUMENT_BASE_URL` | Base URLs of the transcription and document backends; empty disables audio or documents |
 
 LLM server details are in [docs/llm-servers.md](docs/llm-servers.md).
 
@@ -98,10 +98,9 @@ Administrators: `/health`, `/ban`, `/unban`. Supervisor: `/admin`, `/admins`,
 
 1. Install and start audiodoc on a host the bot can reach.
 2. In audiodoc, create separate API keys for audio and for documents.
-3. Set `AUDIODOC_URL` to the audiodoc base URL, for example
-   `http://127.0.0.1:8000`.
-4. Set `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` to the keys from step 2.
-5. Run `bot-obormot doctor`; the audiodoc line should be `OK`. It only shows that audiodoc answers on `/health`, which needs no key, so wrong keys also show `OK`; a voice message or a document checks the keys.
+3. Set `TRANSCRIPTION_BASE_URL` and `DOCUMENT_BASE_URL` to the audiodoc base URL, for example `http://127.0.0.1:8000`.
+4. Set `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` to the keys from step 2.
+5. Run `bot-obormot doctor`; the `Transcription backend` and `Document backend` lines should be `OK`. They only show that audiodoc answers on `/health`, which needs no key, so wrong keys also show `OK`; a voice message or a document checks the keys.
 6. Restart the bot.
 
 Use a private network or HTTPS between the two services. Network layout, key

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#231](https://github.com/WhlteAdmln/bot-obormot/issues/231) Tests check that `safe_edit` edits with and without HTML formatting, ignores the "message is not modified" error and re-raises other Telegram errors, and that `report_error` sends the error text and logs a failed status edit.
 - [#233](https://github.com/WhlteAdmln/bot-obormot/issues/233) Tests check that `sanitize_html` keeps Telegram and numeric entities, decodes other named entities, escapes unknown ones, and keeps custom emoji and expandable blockquotes only with valid attributes.
 - [#230](https://github.com/WhlteAdmln/bot-obormot/issues/230) Tests check that `/unban` refuses a non-administrator and ignores a message without a sender, and that `/health` refuses a non-administrator.
 - [#207](https://github.com/WhlteAdmln/bot-obormot/issues/207) Facade tests check that `/history_clear` and `/forget_me` keep the administrator and block lists unchanged, and `docs/architecture.md` lists this rule among the invariants.

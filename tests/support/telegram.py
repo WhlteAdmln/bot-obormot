@@ -31,10 +31,12 @@ class FakeTelegramSession(BaseSession):
         responses: Mapping[type[TelegramMethod[Any]], TelegramType] | None = None,
         *,
         stream_data: bytes = b"",
+        failures: Mapping[type[TelegramMethod[Any]], Exception] | None = None,
     ) -> None:
-        """Create a fake session with method-specific canned responses."""
+        """Create a fake session with method-specific responses and failures."""
         super().__init__()
         self.responses = dict(responses or {})
+        self.failures = dict(failures or {})
         self.stream_data = stream_data
         self.requests: list[TelegramMethod[TelegramType]] = []
         self.streamed_urls: list[str] = []
@@ -52,10 +54,12 @@ class FakeTelegramSession(BaseSession):
         method: TelegramMethod[TelegramType],
         timeout: int | None = None,
     ) -> TelegramType:
-        """Record a Telegram API request and return its configured response."""
+        """Record a Telegram API request and return or raise its configured result."""
         _ = timeout
         self.requests.append(method)
         method_type = type(method)
+        if method_type in self.failures:
+            raise self.failures[method_type]
         if method_type not in self.responses:
             msg = f"No fake response configured for {method_type.__name__}"
             raise AssertionError(msg)

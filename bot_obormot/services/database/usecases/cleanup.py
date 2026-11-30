@@ -96,6 +96,19 @@ async def _delete_orphan_if_stale(
     return True
 
 
+def _is_orphan(
+    image_path: Path,
+    resolved_images_dir: Path,
+    referenced_paths: set[Path],
+) -> bool:
+    """Check that a file is a managed image that no database row references."""
+    return (
+        image_path.is_file()
+        and is_managed_image_path(image_path, resolved_images_dir)
+        and image_path.resolve() not in referenced_paths
+    )
+
+
 async def _delete_orphan_images(
     resolved_images_dir: Path,
     referenced_paths: set[Path],
@@ -117,13 +130,7 @@ async def _delete_orphan_images(
 
     deleted_orphans = 0
     for image_path in image_files:
-        if not image_path.is_file() or not is_managed_image_path(
-            image_path,
-            resolved_images_dir,
-        ):
-            continue
-        resolved_path = image_path.resolve()
-        if resolved_path in referenced_paths:
+        if not _is_orphan(image_path, resolved_images_dir, referenced_paths):
             continue
         try:
             deleted = await _delete_orphan_if_stale(

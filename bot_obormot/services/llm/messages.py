@@ -120,6 +120,20 @@ def normalize_messages(messages: Sequence[object]) -> list[ChatMessage]:
     return normalized
 
 
+def _without_image_data(part: object) -> object:
+    """Return a copy of a content part with the image base64 data removed."""
+    if not isinstance(part, dict):
+        return part
+
+    prepared_part = dict(part)
+    image_url = prepared_part.get("image_url")
+
+    if prepared_part.get("type") == PART_TYPE_IMAGE_URL and isinstance(image_url, dict):
+        prepared_part["image_url"] = {**image_url, "url": "data:image/jpeg;base64,"}
+
+    return prepared_part
+
+
 def prepare_messages_for_count(
     messages: Sequence[Mapping[str, object]],
 ) -> list[dict[str, object]]:
@@ -131,24 +145,7 @@ def prepare_messages_for_count(
         content = item.get("content")
 
         if isinstance(content, list):
-            prepared_content = []
-            for part in content:
-                if not isinstance(part, dict):
-                    prepared_content.append(part)
-                    continue
-
-                prepared_part = dict(part)
-                if prepared_part.get("type") == PART_TYPE_IMAGE_URL:
-                    image_url = prepared_part.get("image_url")
-                    if isinstance(image_url, dict):
-                        prepared_part["image_url"] = {
-                            **image_url,
-                            "url": "data:image/jpeg;base64,",
-                        }
-
-                prepared_content.append(prepared_part)
-
-            item["content"] = prepared_content
+            item["content"] = [_without_image_data(part) for part in content]
 
         prepared.append(item)
 

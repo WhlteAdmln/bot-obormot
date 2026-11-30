@@ -119,6 +119,30 @@ async def _answer_turn(
     )
 
 
+def _is_plain_text(info: MessageInfo) -> bool:
+    """Check that a message is ordinary text that may be aggregated.
+
+    Media, audio, and documents remain unchanged.
+    """
+    return (
+        info.has_text
+        and not info.has_media
+        and not info.has_audio
+        and not info.has_document
+    )
+
+
+async def _stop_typing(typing_task: asyncio.Task[None]) -> None:
+    """Cancel the typing indicator and wait for it to finish."""
+    if not typing_task.done():
+        typing_task.cancel()
+
+    await asyncio.gather(
+        typing_task,
+        return_exceptions=True,
+    )
+
+
 async def handle_message(
     message: Message,
     settings: Settings | None = None,
@@ -145,14 +169,7 @@ async def handle_message(
 
     aggregated_text: str | None = None
 
-    # Aggregate only ordinary text messages.
-    # Media, audio, and documents remain unchanged.
-    if (
-        info.has_text
-        and not info.has_media
-        and not info.has_audio
-        and not info.has_document
-    ):
+    if _is_plain_text(info):
         aggregated_text = await chat_runtime.message_aggregator.collect(message)
 
         # This is a continuation of the previous part.
@@ -219,13 +236,7 @@ async def handle_message(
             )
 
         finally:
-            if not typing_task.done():
-                typing_task.cancel()
-
-            await asyncio.gather(
-                typing_task,
-                return_exceptions=True,
-            )
+            await _stop_typing(typing_task)
 
 
 def create_router(runtime: ChatRuntime) -> Router:

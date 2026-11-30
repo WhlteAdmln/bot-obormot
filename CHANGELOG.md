@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#291](https://github.com/WhlteAdmln/bot-obormot/issues/291) Functions above cognitive complexity 10 are split into smaller helpers, and the repeated check names, video file name and Russian document suffix are module constants.
 - [#290](https://github.com/WhlteAdmln/bot-obormot/issues/290) The regular expressions of the documentation and changelog checks run in linear time, and a fenced block in the documentation closes only at a fence at least as long as its opening one.
 - [#289](https://github.com/WhlteAdmln/bot-obormot/issues/289) The regular expressions that parse Markdown, Telegram HTML and fenced code in LLM answers run in linear time without changing what they match.
 - [#283](https://github.com/WhlteAdmln/bot-obormot/issues/283) `CONTRIBUTING.md` says the integration tests use the fake LLM and backend servers of `tests/support/` instead of naming audiodoc.

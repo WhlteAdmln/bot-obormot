@@ -6,6 +6,10 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CHANGELOG_FILE = "CHANGELOG.md"
@@ -60,6 +64,18 @@ def _check_version_sections(version: str, sections: list[str]) -> list[str]:
     return errors
 
 
+def _lines_outside_fences(text: str) -> Iterator[str]:
+    """Yield the lines that are neither a code fence nor inside one."""
+    fence: str | None = None
+    for line in text.splitlines():
+        fence_match = _FENCE_RE.match(line)
+        if fence_match is not None:
+            marker = fence_match.group(1)[0]
+            fence = None if fence == marker else (fence or marker)
+        elif fence is None:
+            yield line
+
+
 def check_changelog(root: Path = PROJECT_ROOT) -> list[str]:
     """Check the order of the ``###`` sections inside every changelog version.
 
@@ -81,15 +97,8 @@ def check_changelog(root: Path = PROJECT_ROOT) -> list[str]:
 
     versions: list[tuple[str, list[str]]] = []
     errors: list[str] = []
-    fence: str | None = None
-    for line in text.splitlines():
-        fence_match = _FENCE_RE.match(line)
-        if fence_match is not None:
-            marker = fence_match.group(1)[0]
-            fence = None if fence == marker else (fence or marker)
-        elif fence is not None:
-            continue
-        elif (version_match := _VERSION_RE.match(line)) is not None:
+    for line in _lines_outside_fences(text):
+        if (version_match := _VERSION_RE.match(line)) is not None:
             versions.append((version_match.group(1), []))
         elif (section_match := _SECTION_RE.match(line)) is not None:
             if versions:

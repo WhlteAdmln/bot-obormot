@@ -65,6 +65,15 @@ def validate_tgs(data: bytes) -> None:
         msg = TGS_TOO_LARGE_OR_EMPTY
         raise MediaError(msg)
 
+    document = _decode_document(_decompress(data))
+
+    if not _has_valid_canvas(document):
+        msg = TGS_INVALID_SIZE
+        raise MediaError(msg)
+
+
+def _decompress(data: bytes) -> bytes:
+    """Decompress one gzip stream that fits within the JSON size limit."""
     decompressor = zlib.decompressobj(wbits=31)  # 31 = gzip
 
     try:
@@ -88,25 +97,29 @@ def validate_tgs(data: bytes) -> None:
         msg = TGS_INVALID_FILE
         raise MediaError(msg)
 
+    return raw
+
+
+def _decode_document(raw: bytes) -> object:
+    """Parse the decompressed Lottie JSON document."""
     try:
-        document = json.loads(raw)
+        return json.loads(raw)
     except (ValueError, RecursionError) as error:
         msg = TGS_INVALID_CONTENT
         raise MediaError(msg) from error
 
+
+def _has_valid_canvas(document: object) -> bool:
+    """Check that the document declares a canvas within the size limit."""
     width = document.get("w") if isinstance(document, dict) else None
     height = document.get("h") if isinstance(document, dict) else None
 
-    valid_size = all(
+    return all(
         isinstance(side, int)
         and not isinstance(side, bool)
         and 0 < side <= MAX_TGS_SIDE
         for side in (width, height)
     )
-
-    if not valid_size:
-        msg = TGS_INVALID_SIZE
-        raise MediaError(msg)
 
 
 def extract_tgs(data: bytes) -> list[bytes]:

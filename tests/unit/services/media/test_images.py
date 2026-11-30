@@ -121,6 +121,22 @@ def test_prepare_image_applies_exif_rotation() -> None:
 
 
 @pytest.mark.parametrize(
+    ("size", "orientation", "expected"),
+    [((4000, 2000), 6, (768, 1536)), ((3000, 1800), 1, (1536, 922))],
+    ids=["rotated", "upright"],
+)
+def test_prepare_image_bounds_a_large_jpeg_in_its_display_orientation(
+    size: tuple[int, int], orientation: int, expected: tuple[int, int]
+) -> None:
+    exif = Image.Exif()
+    exif[274] = orientation
+    image_data = _encode(Image.new("RGB", size, (90, 30, 150)), "JPEG", exif=exif)
+    assert _prepared(image_data).size == expected, (
+        "a large JPEG must be bounded after the EXIF rotation"
+    )
+
+
+@pytest.mark.parametrize(
     ("mode", "color"),
     [("RGBA", (255, 0, 0, 0)), ("LA", (128, 0))],
     ids=["rgba", "la"],

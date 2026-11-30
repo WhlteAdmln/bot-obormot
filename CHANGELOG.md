@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#223](https://github.com/WhlteAdmln/bot-obormot/issues/223) `prepare_image` reduces a still image to the 1,536-pixel bound before EXIF rotation and color conversion and decodes a JPEG at a reduced scale.
 - [#227](https://github.com/WhlteAdmln/bot-obormot/issues/227) `/admin_add` refuses a blocked user and asks to lift the block with `/unban` first.
 - [#229](https://github.com/WhlteAdmln/bot-obormot/issues/229) `process_chat` appends each streamed token to the accumulated reply text instead of joining all received tokens on every token.
 - [#196](https://github.com/WhlteAdmln/bot-obormot/issues/196) `Dockerfile` pins the `python:3.12-slim` base image by digest, so every build of a commit uses the same base and Renovate proposes digest updates.

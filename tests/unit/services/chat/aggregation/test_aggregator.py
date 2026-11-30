@@ -17,6 +17,7 @@ from bot_obormot.services.chat.aggregation.aggregator import (
 from tests.support.chat_streaming import (
     FakeReplyMessage,
 )
+from tests.support.clock import FakeClock
 
 
 def _message(text: str | None, user_id: int | None = 1) -> SimpleNamespace:
@@ -231,3 +232,80 @@ async def test_aggregator_returns_text_of_messages_without_user() -> None:
     expected_text = "текст"
     result = await aggregator.collect(_message(expected_text, None))
     assert result == expected_text, "a message without user lost its text"
+
+
+async def _collect_after_expired_window(
+    monkeypatch: pytest.MonkeyPatch, first_text: str, late_text: str, user_id: int
+) -> tuple[str | None, str | None]:
+    monkeypatch.setattr(aggregator_module, "MESSAGE_LENGTH_THRESHOLD", 2)
+    monkeypatch.setattr(aggregator_module, "MESSAGE_AGGREGATION_WINDOW", 0.05)
+    monkeypatch.setattr(aggregator_module, "time", FakeClock(0.0, 0.0, 100.0))
+    aggregator = MessageAggregator()
+
+    first = asyncio.create_task(aggregator.collect(_message(first_text, user_id)))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    late = await aggregator.collect(_message(late_text, user_id))
+    completed = await asyncio.wait_for(first, timeout=0.5)
+    await asyncio.gather(*_tasks_named(f"message_aggregation_{user_id}"))
+    return completed, late
+
+
+@pytest.mark.asyncio
+async def test_aggregator_completes_the_expired_aggregation_with_its_parts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    completed, _ = await _collect_after_expired_window(
+        monkeypatch, "давнее начало", "ж", 612
+    )
+
+    expected_text = "давнее начало"
+    assert completed == expected_text, "the expired aggregation lost its parts"
+
+
+@pytest.mark.asyncio
+async def test_aggregator_returns_a_part_after_the_expired_window_on_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, late = await _collect_after_expired_window(monkeypatch, "старый текст", "ю", 613)
+
+    expected_text = "ю"
+    assert late == expected_text, "a late part was absorbed by an expired window"
+
+
+async def _collect_with_failing_waiter(
+    monkeypatch: pytest.MonkeyPatch, text: str, user_id: int
+) -> tuple[MessageAggregator, str | None]:
+    monkeypatch.setattr(aggregator_module, "MESSAGE_LENGTH_THRESHOLD", 2)
+    monkeypatch.setattr(aggregator_module, "MESSAGE_AGGREGATION_WINDOW", 10.0)
+    failure = RuntimeError("часы остановились")
+    monkeypatch.setattr(aggregator_module, "time", FakeClock(3.5, failure, 4.25))
+    aggregator = MessageAggregator()
+
+    result = await asyncio.wait_for(
+        aggregator.collect(_message(text, user_id)), timeout=0.5
+    )
+    return aggregator, result
+
+
+@pytest.mark.asyncio
+async def test_aggregator_releases_the_collected_text_when_waiting_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, result = await _collect_with_failing_waiter(monkeypatch, "прерванный ввод", 731)
+
+    expected_text = "прерванный ввод"
+    assert result == expected_text, "a failed wait did not release the text"
+
+
+@pytest.mark.asyncio
+async def test_aggregator_forgets_the_aggregation_when_waiting_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    aggregator, _ = await _collect_with_failing_waiter(
+        monkeypatch, "сбой ожидания", 732
+    )
+
+    fresh_text = "й"
+    fresh = await aggregator.collect(_message(fresh_text, 732))
+    assert fresh == fresh_text, "an aborted aggregation absorbed a new message"

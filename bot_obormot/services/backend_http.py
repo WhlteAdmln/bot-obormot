@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""HTTP plumbing shared by the audiodoc transcription and document clients."""
+"""HTTP plumbing shared by the transcription and document backend clients."""
 
 import json
 from dataclasses import dataclass
@@ -23,7 +23,7 @@ TRUNCATED_MARKER = " [truncated]"
 
 @dataclass(frozen=True, slots=True)
 class FormResponse:
-    """Status and size-limited body of one audiodoc response."""
+    """Status and size-limited body of one backend response."""
 
     status: int
     body: bytes | None

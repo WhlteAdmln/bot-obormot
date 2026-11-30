@@ -3,13 +3,6 @@
 
 """Public exceptions raised by bot services."""
 
-from bot_obormot.errors.audiodoc import (
-    AudiodocAPIError,
-    AudiodocEmptyAudioError,
-    AudiodocError,
-    AudiodocTimeoutError,
-    AudiodocUnavailableError,
-)
 from bot_obormot.errors.base import (
     AppError,
     DatabaseError,
@@ -32,14 +25,16 @@ from bot_obormot.errors.llm import (
     LLMUnavailableError,
 )
 from bot_obormot.errors.telegram import TelegramError, TelegramFileTooBigError
+from bot_obormot.errors.transcription import (
+    TranscriptionAPIError,
+    TranscriptionEmptyAudioError,
+    TranscriptionError,
+    TranscriptionTimeoutError,
+    TranscriptionUnavailableError,
+)
 
 __all__ = [
     "AppError",
-    "AudiodocAPIError",
-    "AudiodocEmptyAudioError",
-    "AudiodocError",
-    "AudiodocTimeoutError",
-    "AudiodocUnavailableError",
     "DatabaseError",
     "DocumentAPIError",
     "DocumentError",
@@ -55,5 +50,10 @@ __all__ = [
     "MediaError",
     "TelegramError",
     "TelegramFileTooBigError",
+    "TranscriptionAPIError",
+    "TranscriptionEmptyAudioError",
+    "TranscriptionError",
+    "TranscriptionTimeoutError",
+    "TranscriptionUnavailableError",
     "ValidationError",
 ]

@@ -10,12 +10,12 @@ import aiohttp
 
 from bot_obormot.common.text import log_safe
 from bot_obormot.errors import (
-    AudiodocAPIError,
-    AudiodocEmptyAudioError,
-    AudiodocTimeoutError,
-    AudiodocUnavailableError,
+    TranscriptionAPIError,
+    TranscriptionEmptyAudioError,
+    TranscriptionTimeoutError,
+    TranscriptionUnavailableError,
 )
-from bot_obormot.services.audiodoc_http import (
+from bot_obormot.services.backend_http import (
     bearer_headers,
     endpoint_url,
     file_form,
@@ -31,13 +31,13 @@ def _extract_text(result: object) -> str:
     """Returns the transcribed text from the audiodoc response or raises."""
     if not isinstance(result, dict):
         msg = "audiodoc returned an unexpected response"
-        raise AudiodocAPIError(msg)
+        raise TranscriptionAPIError(msg)
 
     text = str(result.get("text", "")).strip()
 
     if not text:
         msg = "No speech detected in audio"
-        raise AudiodocEmptyAudioError(msg)
+        raise TranscriptionEmptyAudioError(msg)
 
     return text
 
@@ -52,17 +52,17 @@ async def _post_audio(
     response = await post_form(url, form, client_timeout, headers)
     if response.status != HTTPStatus.OK:
         msg = f"audiodoc HTTP {response.status}: {response.detail}"
-        raise AudiodocAPIError(msg)
+        raise TranscriptionAPIError(msg)
 
     if response.body is None:
         msg = "audiodoc response is too large"
-        raise AudiodocAPIError(msg)
+        raise TranscriptionAPIError(msg)
 
     try:
         return response.json()
     except ValueError as error:
         msg = "audiodoc returned invalid JSON"
-        raise AudiodocAPIError(msg) from error
+        raise TranscriptionAPIError(msg) from error
 
 
 async def transcribe_audio(
@@ -76,7 +76,7 @@ async def transcribe_audio(
     base_url = require_base_url(
         settings.TRANSCRIPTION_BASE_URL,
         "TRANSCRIPTION_BASE_URL",
-        AudiodocUnavailableError,
+        TranscriptionUnavailableError,
     )
 
     # The filename is also embedded in a multipart header. Normalize it before
@@ -105,11 +105,11 @@ async def transcribe_audio(
 
     except TimeoutError as error:
         msg = "audiodoc request timed out"
-        raise AudiodocTimeoutError(msg) from error
+        raise TranscriptionTimeoutError(msg) from error
 
     except aiohttp.ClientError as error:
         msg = f"audiodoc connection error: {error}"
-        raise AudiodocUnavailableError(msg) from error
+        raise TranscriptionUnavailableError(msg) from error
 
     text = _extract_text(result)
 

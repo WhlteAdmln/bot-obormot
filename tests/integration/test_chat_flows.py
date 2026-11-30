@@ -38,7 +38,7 @@ from tests.support.chat_flows import (
     make_voice_telegram_session,
     open_flow,
 )
-from tests.support.fake_audiodoc import FakeAudiodoc
+from tests.support.fake_backend import FakeBackend
 from tests.support.fake_llm import FakeChatOptions, FakeLLM, FakeLLMOptions
 from tests.support.telegram import FakeTelegramSession, make_message, make_update
 
@@ -139,7 +139,7 @@ async def _run_text_flow(
     return telegram_session, llm_server
 
 
-async def _run_audiodoc_flow(
+async def _run_backend_flow(
     test_db: Database,
     chunks: tuple[str, ...],
     configure: Callable[..., Settings],
@@ -147,14 +147,14 @@ async def _run_audiodoc_flow(
     message: Message,
 ) -> FlowRun:
     async with (
-        FakeAudiodoc() as audiodoc_server,
+        FakeBackend() as backend_server,
         FakeLLM(
             options=FakeLLMOptions(chat=FakeChatOptions(chunks=chunks)),
         ) as llm_server,
     ):
         settings = configure(
             llm_base_url=llm_server.base_url,
-            audiodoc_base_url=audiodoc_server.base_url,
+            backend_base_url=backend_server.base_url,
         )
         async with open_flow(settings, test_db, telegram_session) as (bot, dispatcher):
             await dispatcher.feed_update(bot, make_update(message=message))
@@ -165,7 +165,7 @@ async def _run_voice_flow(
     test_db: Database, user_id: int, chunks: tuple[str, ...]
 ) -> FlowRun:
     audio_data = b"OggS-fake-voice-data"
-    return await _run_audiodoc_flow(
+    return await _run_backend_flow(
         test_db,
         chunks,
         configure_voice_flow,
@@ -178,7 +178,7 @@ async def _run_document_flow(
     test_db: Database, user_id: int, chunks: tuple[str, ...]
 ) -> FlowRun:
     document_data = b"%PDF-1.7\n% fake PDF integration document\n"
-    return await _run_audiodoc_flow(
+    return await _run_backend_flow(
         test_db,
         chunks,
         configure_document_flow,
@@ -288,14 +288,14 @@ async def _run_llm_failure_flow(test_db: Database, user_id: int) -> FlowRun:
 async def _run_document_failure_flow(test_db: Database, user_id: int) -> FlowRun:
     document_data = b"%PDF-1.7\n% unavailable audiodoc integration document\n"
     async with (
-        FakeAudiodoc() as audiodoc_server,
+        FakeBackend() as backend_server,
         FakeLLM() as llm_server,
     ):
         settings = configure_document_flow(
             llm_base_url=llm_server.base_url,
-            audiodoc_base_url=audiodoc_server.base_url,
+            backend_base_url=backend_server.base_url,
         )
-        await audiodoc_server.server.close()
+        await backend_server.server.close()
         telegram_session = make_document_telegram_session(user_id, document_data)
         async with open_flow(settings, test_db, telegram_session) as (bot, dispatcher):
             await dispatcher.feed_update(

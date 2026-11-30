@@ -10,11 +10,6 @@ subclasses before their base classes.
 from dataclasses import dataclass
 
 from bot_obormot.errors import (
-    AudiodocAPIError,
-    AudiodocEmptyAudioError,
-    AudiodocError,
-    AudiodocTimeoutError,
-    AudiodocUnavailableError,
     DatabaseError,
     DocumentAPIError,
     DocumentTimeoutError,
@@ -28,6 +23,11 @@ from bot_obormot.errors import (
     MediaError,
     TelegramError,
     TelegramFileTooBigError,
+    TranscriptionAPIError,
+    TranscriptionEmptyAudioError,
+    TranscriptionError,
+    TranscriptionTimeoutError,
+    TranscriptionUnavailableError,
 )
 
 
@@ -74,31 +74,31 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
         ("user_id", "status", "detail"),
     ),
     ChatErrorRule(
-        AudiodocEmptyAudioError,
+        TranscriptionEmptyAudioError,
         "info",
         "No speech detected in audio from user_id=%s",
         ("user_id",),
     ),
     ChatErrorRule(
-        AudiodocTimeoutError,
+        TranscriptionTimeoutError,
         "warning",
         "audiodoc request timed out for user_id=%s",
         ("user_id",),
     ),
     ChatErrorRule(
-        AudiodocUnavailableError,
+        TranscriptionUnavailableError,
         "error",
         "audiodoc is unavailable for user_id=%s: %s",
         ("user_id", "error"),
     ),
     ChatErrorRule(
-        AudiodocAPIError,
+        TranscriptionAPIError,
         "error",
         "audiodoc API error for user_id=%s: %s",
         ("user_id", "error"),
     ),
     ChatErrorRule(
-        AudiodocError,
+        TranscriptionError,
         "error",
         "audiodoc error for user_id=%s",
         ("user_id",),

@@ -44,7 +44,6 @@ async def fixture_test_db(
     settings = make_settings(
         DATABASE_PATH=str(tmp_path / "history_test.db"),
         SUPERVISOR_ID=999999999,
-        ADMIN_IDS=set(),
         DEFAULT_SYSTEM_PROMPT="Тестовый промпт",
     )
 

@@ -559,6 +559,11 @@ def _patch_main_components(
     monkeypatch.setattr(bootstrap, "log_tgs_support", lambda: calls.append("tgs"))
     monkeypatch.setattr(
         bootstrap,
+        "log_ignored_settings",
+        lambda environ: calls.append(("ignored_settings", environ)),
+    )
+    monkeypatch.setattr(
+        bootstrap,
         "log_access_mode",
         lambda settings: calls.append(("access_mode", settings)),
     )
@@ -649,6 +654,7 @@ def test_bootstrap_main_loads_env_and_passes_settings_down(
         ("logging", settings),
         "pillow_limits",
         "tgs",
+        ("ignored_settings", os.environ),
         ("access_mode", settings),
         ("bot", settings),
         ("llm_client", settings),
@@ -793,6 +799,22 @@ def test_log_access_mode_reports_configured_mode(
         record.levelname == expected_level and expected_message in record.message
         for record in caplog.records
     ), "the access mode was not logged at the expected level"
+
+
+def test_log_ignored_settings_warns_about_admin_ids(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    environ = {"ADMIN_IDS": "7001,7002", "SUPERVISOR_ID": "613"}
+    expected_message = "ADMIN_IDS is ignored"
+    expected_level = "WARNING"
+
+    with caplog.at_level(logging.DEBUG, logger="bot_obormot.main"):
+        bootstrap.log_ignored_settings(environ)
+
+    assert any(
+        record.levelname == expected_level and expected_message in record.message
+        for record in caplog.records
+    ), "the ignored ADMIN_IDS was not logged as a warning"
 
 
 @pytest.fixture(name="created_tokens")

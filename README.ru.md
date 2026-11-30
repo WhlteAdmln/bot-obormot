@@ -76,7 +76,7 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 | --- | --- |
 | `BOT_TOKEN` | Токен Telegram-бота (обязателен) |
 | `SUPERVISOR_ID` | Числовой Telegram ID владельца (обязателен) |
-| `ADMIN_IDS`, `ALLOWED_USERS` | Начальные администраторы и статический список разрешённых |
+| `ALLOWED_USERS` | Статический список разрешённых; администраторы назначаются через `/admin_add` |
 | `ALLOW_ALL_USERS` | `true` открывает бота всем, кто не заблокирован |
 | `LLM_BASE_URL`, `LLM_MODEL` | OpenAI-совместимый сервер и имя модели |
 | `LLM_API_KEY` | API-ключ сервера LLM |

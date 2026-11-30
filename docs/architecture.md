@@ -105,7 +105,7 @@ All application errors derive from `AppError` in `bot_obormot/errors/`. Every co
 - Pillow image processing uses a 40-million-pixel safety limit; GIF logical canvases are limited to 16 million pixels and GIFs to 2,000 frames.
 - At most 3 image jobs run concurrently.
 - TGS files are limited to 256 KiB compressed, 4 MiB decompressed JSON, and a 1,024-pixel canvas side before data is passed to `rlottie`.
-- Video containers are checked as WEBM/MP4. `ffprobe` and `ffmpeg` are limited by a 30-second process timeout; protocol access is restricted to local files; decoding is limited to one thread and to the first video stream, whose size and duration are checked; source video frames are capped at a 3,840 × 2,160 pixel-count budget, duration at 30 seconds, extraction at 6 frames, and one allocation is capped at 1 GiB.
+- Video containers are checked as WEBM/MP4. `ffprobe` and `ffmpeg` are limited by a 30-second process timeout; protocol access is restricted to local files; decoding is limited to one thread and to the first video stream, whose size and duration are checked; source video frames are capped at a 3,840 × 2,160 pixel-count budget, duration at 30 seconds, extraction at 6 frames, and one allocation is capped at 1 GiB. Both programs receive only the locale variables (`LANG`, `LANGUAGE`, `LC_*`) and a `PATH` of their own directory followed by the system default search path, so no token or API key reaches them.
 - At most 2 animation jobs run concurrently.
 
 The video path requires `ffmpeg` and `ffprobe` on `PATH`.

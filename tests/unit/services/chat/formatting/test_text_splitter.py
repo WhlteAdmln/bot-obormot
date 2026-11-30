@@ -116,3 +116,16 @@ def test_plain_splitter_property_joins_back_to_the_text_without_whitespace(
 
     joined = "".join("".join(chunks).split())
     assert joined == "".join(text.split()), "the parts do not join back to the text"
+
+
+def test_markdown_splitter_repeats_a_tilde_fence_in_every_part() -> None:
+    code = "\n".join(f"echo {index}" for index in range(30))
+    chunks = split_markdown_message(f"~~~~sh\n{code}\n~~~~", 90)
+
+    unwrapped = [
+        chunk
+        for chunk in chunks
+        if not (chunk.startswith("~~~~sh\n") and chunk.endswith("\n~~~~"))
+    ]
+    expected_empty: list[str] = []
+    assert unwrapped == expected_empty, "a part lost the tilde fence"

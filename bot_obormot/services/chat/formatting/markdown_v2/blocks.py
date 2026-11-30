@@ -12,17 +12,18 @@ from bot_obormot.services.chat.formatting.markdown_v2.escaping import (
 )
 from bot_obormot.services.chat.formatting.markdown_v2.inline import render_inline
 
-_FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*([^\s`]*)[^\n]*$")
-_HEADING = re.compile(r"^[ ]{0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
-_RULE = re.compile(r"^[ ]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
-_QUOTE = re.compile(r"^[ ]{0,3}>[ ]?(.*)$")
-_BULLET = re.compile(r"^([ \t]*)[-*+][ \t]+(.*)$")
-_NUMBERED = re.compile(r"^([ \t]*)(\d{1,9})([.)])[ \t]+(.*)$")
-_TASK = re.compile(r"^\[([ xX])\][ \t]+(.*)$")
-_TABLE_ROW = re.compile(r"^[ ]{0,3}\|.*\|[ \t]*$")
+_FENCE = re.compile(r"^ {0,3}(`{3,}+|~{3,}+)[ \t]*+([^\s`]*+)[^\n]*$")
+_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]++(.*)$")
+_RULE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+_QUOTE = re.compile(r"^ {0,3}> ?(.*)$")
+_BULLET = re.compile(r"^([ \t]*)[-*+][ \t]++(.*)$")
+_NUMBERED = re.compile(r"^([ \t]*)(\d{1,9})([.)])[ \t]++(.*)$")
+_TASK = re.compile(r"^\[([ xX])\][ \t]++(.*)$")
+_TABLE_ROW = re.compile(r"^ {0,3}\|.*\|[ \t]*$")
 _LANGUAGE = re.compile(r"^[A-Za-z0-9_+#.-]{1,32}$")
 _RULE_TEXT = "──────────"
 _SPACE = " "
+_BLANKS = " \t"
 _BlockParser = Callable[[list[str], int], tuple[str, int] | None]
 
 
@@ -64,13 +65,21 @@ def _parse_fence(lines: list[str], index: int) -> tuple[str, int] | None:
     return f"{header}\n{content}\n```", min(cursor + 1, len(lines))
 
 
+def _strip_closing_hashes(title: str) -> str:
+    """Drop trailing blanks and an optional closing sequence of hashes."""
+    title = title.rstrip(_BLANKS)
+    without_hashes = title.rstrip("#")
+    trimmed = without_hashes.rstrip(_BLANKS)
+    return trimmed if trimmed != without_hashes else title
+
+
 def _parse_heading(lines: list[str], index: int) -> tuple[str, int] | None:
     match = _HEADING.match(lines[index])
 
     if match is None:
         return None
 
-    title = render_inline(match.group(1), frozenset({"bold"}))
+    title = render_inline(_strip_closing_hashes(match.group(1)), frozenset({"bold"}))
     return (f"*{title}*" if title.strip() else ""), index + 1
 
 

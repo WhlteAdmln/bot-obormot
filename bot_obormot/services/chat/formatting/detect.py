@@ -15,10 +15,10 @@ from bot_obormot.services.chat.formatting.tg_html import (
 ResponseFormat = Literal["markdown", "html", "plain"]
 
 _FENCED_CODE = re.compile(
-    r"^[ ]{0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^[ ]{0,3}\1[`~]*[ \t]*$|\Z)",
+    r"^ {0,3}(`{3,}+|~{3,}+)[^\n]*\n.*?(?:^ {0,3}\1[`~]*[ \t]*$|\Z)",
     re.DOTALL | re.MULTILINE,
 )
-_INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.DOTALL)
+_BACKTICK_RUN = re.compile(r"`+")
 
 _MARKDOWN_PATTERNS = tuple(
     re.compile(pattern, re.MULTILINE)
@@ -38,6 +38,42 @@ _MARKDOWN_PATTERNS = tuple(
 )
 
 
+def _remove_inline_code(text: str) -> tuple[str, int]:
+    """Remove every code span and count them in one pass.
+
+    A span opens with a run of backticks and closes at the next run of the
+    same length; runs without such a partner stay in the text.
+    """
+    runs = [match.span() for match in _BACKTICK_RUN.finditer(text)]
+    partners: list[int | None] = [None] * len(runs)
+    next_by_length: dict[int, int] = {}
+
+    for index in range(len(runs) - 1, -1, -1):
+        start, end = runs[index]
+        partners[index] = next_by_length.get(end - start)
+        next_by_length[end - start] = index
+
+    pieces: list[str] = []
+    position = 0
+    count = 0
+    index = 0
+
+    while index < len(runs):
+        closing = partners[index]
+
+        if closing is None:
+            index += 1
+            continue
+
+        pieces.append(text[position : runs[index][0]])
+        position = runs[closing][1]
+        count += 1
+        index = closing + 1
+
+    pieces.append(text[position:])
+    return "".join(pieces), count
+
+
 def _has_markdown_syntax(text: str) -> bool:
     return any(pattern.search(text) for pattern in _MARKDOWN_PATTERNS)
 
@@ -55,7 +91,7 @@ def detect_format(text: str) -> ResponseFormat:
     has_markdown = fence_count > 0
 
     html_masked = mask_preformatted(without_fences)
-    without_code, code_count = _INLINE_CODE.subn("", html_masked)
+    without_code, code_count = _remove_inline_code(html_masked)
     has_markdown = has_markdown or code_count > 0
     has_markdown = has_markdown or _has_markdown_syntax(without_code)
 

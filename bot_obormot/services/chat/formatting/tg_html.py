@@ -5,7 +5,7 @@
 
 import html
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from bot_obormot.services.chat.formatting.links import is_safe_url
 
@@ -36,14 +36,12 @@ TAG_PATTERN = re.compile(
     r"<(/?)(" + "|".join(SUPPORTED_TAGS) + r")(\s[^<>]*)?>",
     re.IGNORECASE,
 )
-_ANY_TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9-]*)(\s[^<>]*?)?\s*(/?)>")
-_ATTRIBUTE = re.compile(
-    r"([a-zA-Z][a-zA-Z0-9-]*)(?:\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+)))?"
-)
-_ENTITY = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
+_ATTRIBUTE_NAME = re.compile(r"[a-zA-Z][a-zA-Z0-9-]*")
+_ATTRIBUTE_VALUE = re.compile(r"\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s\"'>]+))")
+_ENTITY = re.compile(r"&(?:#\d+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);", re.ASCII)
 _TELEGRAM_NAMED_ENTITIES = frozenset({"&lt;", "&gt;", "&amp;", "&quot;"})
 _LANGUAGE_CLASS = re.compile(r"^language-[A-Za-z0-9_+#.-]+$")
-_DIGITS = re.compile(r"^[0-9]+$")
+_DIGITS = re.compile(r"^\d+$", re.ASCII)
 _PREFORMATTED = re.compile(
     r"<(pre|code)\b[^<>]*>.*?</\1\s*>",
     re.DOTALL | re.IGNORECASE,
@@ -108,22 +106,33 @@ def _escape_plain(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def _attributes(text: str) -> Iterator[tuple[str, re.Match[str] | None]]:
+    """Yield every attribute name with the match of its value, if it has one."""
+    position = 0
+
+    while (name := _ATTRIBUTE_NAME.search(text, position)) is not None:
+        value = _ATTRIBUTE_VALUE.match(text, name.end())
+        position = name.end() if value is None else value.end()
+        yield name.group(), value
+
+
 def _attribute_value(text: str, name: str) -> str | None:
-    for match in _ATTRIBUTE.finditer(text):
-        if match.group(1).lower() != name:
+    for attribute, value in _attributes(text):
+        if attribute.lower() != name:
             continue
 
-        for group in (2, 3, 4):
-            if match.group(group) is not None:
-                return html.unescape(match.group(group))
+        if value is None:
+            return ""
 
-        return ""
+        return html.unescape(
+            next(group for group in value.groups() if group is not None)
+        )
 
     return None
 
 
 def _has_attribute(text: str, name: str) -> bool:
-    return any(m.group(1).lower() == name for m in _ATTRIBUTE.finditer(text))
+    return any(attribute.lower() == name for attribute, _ in _attributes(text))
 
 
 def _quote_value(value: str) -> str:

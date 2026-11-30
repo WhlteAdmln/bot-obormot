@@ -47,9 +47,10 @@ def test_form_response_detail_of_a_missing_body_is_empty() -> None:
 
 def test_form_response_rejects_a_non_json_body() -> None:
     body = b"<html>"
+    response = FormResponse(200, body)
     expected = "Expecting value"
     with pytest.raises(ValueError, match="Expecting value") as caught:
-        FormResponse(200, body).json()
+        response.json()
     assert expected in str(caught.value), "an HTML body was parsed as JSON"
 
 

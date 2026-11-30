@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#289](https://github.com/WhlteAdmln/bot-obormot/issues/289) The regular expressions that parse Markdown, Telegram HTML and fenced code in LLM answers run in linear time without changing what they match.
 - [#283](https://github.com/WhlteAdmln/bot-obormot/issues/283) `CONTRIBUTING.md` says the integration tests use the fake LLM and backend servers of `tests/support/` instead of naming audiodoc.
 - [#245](https://github.com/WhlteAdmln/bot-obormot/issues/245) The README, architecture, security documents and pull request template describe a transcription and document backend that follows the backend API, with audiodoc as one implementation.
 - [#243](https://github.com/WhlteAdmln/bot-obormot/issues/243) The transcription errors, their codes and the shared backend HTTP module have backend-neutral names (`Transcription*Error`, `transcription_*`, `services/backend_http.py`) instead of audiodoc names.

@@ -163,3 +163,50 @@ def test_sanitize_html_keeps_language_code_inside_pre() -> None:
     text = '<pre><code class="language-rust">let n = 3;</code></pre>'
     result = sanitize_html(text)
     assert result == text, "the language code block inside pre was changed"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            "<a href='https://e.org/q'>s</a>",
+            '<a href="https://e.org/q">s</a>',
+            id="single-quoted",
+        ),
+        pytest.param(
+            "<a href=https://e.org/u>u</a>",
+            '<a href="https://e.org/u">u</a>',
+            id="unquoted",
+        ),
+        pytest.param(
+            '<a HREF = "https://e.org/x">x</a>',
+            '<a href="https://e.org/x">x</a>',
+            id="spaced-upper",
+        ),
+        pytest.param(
+            "<code class=language-go>c</code>",
+            '<code class="language-go">c</code>',
+            id="unquoted-class",
+        ),
+        pytest.param(
+            "<blockquote expandable>q</blockquote>",
+            "<blockquote expandable>q</blockquote>",
+            id="flag",
+        ),
+    ],
+)
+def test_sanitize_html_reads_every_attribute_syntax(text: str, expected: str) -> None:
+    result = sanitize_html(text)
+    assert result == expected, "an attribute was read wrongly"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param('<tg-emoji emoji-id="١٢٣">e</tg-emoji>', "e", id="emoji-id"),
+        pytest.param("n &#١٢; m", "n &amp;#١٢; m", id="entity"),
+    ],
+)
+def test_sanitize_html_accepts_only_ascii_digits(text: str, expected: str) -> None:
+    result = sanitize_html(text)
+    assert result == expected, "non-ASCII digits were accepted as a number"

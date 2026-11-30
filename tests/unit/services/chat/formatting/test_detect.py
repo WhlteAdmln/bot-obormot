@@ -31,6 +31,11 @@ from bot_obormot.services.chat.formatting import (
         ("Vector<int> и **жирный**", "markdown"),
         ("```py\nx = '<b>a</b>'\n```", "markdown"),
         ("```\n**a**\n```\n<b>x</b>", "plain"),
+        ("вызов ``a ` b`` и <b>x</b>", "plain"),
+        ("одна ` кавычка", "plain"),
+        ("`a`` и <i>y</i>", "html"),
+        ("~~~~\n<b>z</b>\n~~~~~\n", "markdown"),
+        ("````\nкод\n```\nещё", "markdown"),
     ],
 )
 def test_detects_text_format(text: str, expected: str) -> None:

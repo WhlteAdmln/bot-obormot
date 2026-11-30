@@ -7,7 +7,7 @@ import re
 
 from bot_obormot.common.text import utf16_length
 
-_FENCE_OPEN = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[^\n]*$")
+_FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}+|~{3,}+)[^\n]*$")
 _BLANK = re.compile(r"^[ \t]*$")
 
 

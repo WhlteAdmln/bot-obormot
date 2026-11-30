@@ -523,12 +523,13 @@ async def _fit(case: tuple[MeasuringFittingClient, dict[str, object]]) -> _FitCa
     )
 
 
-def _input_budget(case: _FitCase) -> int:
-    client = case.client
+def _input_budget(
+    client: MeasuringFittingClient, messages: list[dict[str, object]]
+) -> int:
     margin = CONTEXT_SAFETY_MARGIN
     if client.counting_mode == COUNTING_MODE_ESTIMATE:
         margin += math.ceil(client.context_size * ESTIMATE_CONTEXT_SAFETY_FACTOR)
-    images = client.count_images(case.fit.messages)
+    images = client.count_images(messages)
     return (
         client.context_size - _MAX_OUTPUT_TOKENS - margin - IMAGE_TOKEN_RESERVE * images
     )
@@ -543,7 +544,8 @@ async def test_fitting_property_keeps_the_prompt_within_the_input_budget(
     fitted = await _fit(case)
 
     tokens = await fitted.client.count_tokens(fitted.fit.messages)
-    assert tokens <= _input_budget(fitted), "the prompt exceeds the input budget"
+    budget = _input_budget(fitted.client, fitted.fit.messages)
+    assert tokens <= budget, "the prompt exceeds the input budget"
 
 
 @pytest.mark.asyncio
@@ -592,3 +594,73 @@ async def test_fitting_property_drops_exactly_the_removed_history_messages(
 
     kept_history = fitted.history[fitted.fit.dropped_history_messages :]
     assert fitted.fit.messages[1:-1] == kept_history, "the dropped count is wrong"
+
+
+def _with_one_more_exchange(case: _FitCase) -> list[dict[str, object]]:
+    dropped = case.history[: case.fit.dropped_history_messages]
+    user_indexes = [
+        index for index, message in enumerate(dropped) if message["role"] == _ROLE_USER
+    ]
+    if not user_indexes:
+        reject()
+    return [
+        text("system", case.system_prompt),
+        *case.history[user_indexes[-1] :],
+        text(_ROLE_USER, case.user_message),
+    ]
+
+
+_LONG_WORDS = st.text(alphabet="klmnopqrst ", min_size=80, max_size=400)
+
+
+@st.composite
+def _overflow_cases(
+    draw: st.DrawFn,
+) -> tuple[MeasuringFittingClient, dict[str, object]]:
+    client = MeasuringFittingClient(
+        draw(st.integers(min_value=1_000, max_value=4_000)),
+        max_tokens=_MAX_OUTPUT_TOKENS,
+        counting_mode=draw(_COUNTING_MODES),
+    )
+    history: list[dict[str, object]] = []
+    for _ in range(draw(st.integers(min_value=4, max_value=12))):
+        history.append(text(_ROLE_USER, draw(_LONG_WORDS)))
+        if draw(st.booleans()):
+            history.append(text(_ROLE_ASSISTANT, draw(_LONG_WORDS)))
+    request = {
+        "system_prompt": draw(st.text(alphabet="uvwxyz ", max_size=40)),
+        "history": history,
+        "user_message": draw(st.text(alphabet="uvwxyz ", max_size=40)),
+    }
+    return client, request
+
+
+@pytest.mark.asyncio
+@hypothesis_settings(max_examples=200, deadline=None)
+@given(case=_overflow_cases())
+async def test_fitting_property_keeps_the_longest_history_that_fits(
+    case: tuple[MeasuringFittingClient, dict[str, object]],
+) -> None:
+    fitted = await _fit(case)
+    longer = _with_one_more_exchange(fitted)
+
+    tokens = await fitted.client.count_tokens(longer)
+    budget = _input_budget(fitted.client, longer)
+    assert tokens > budget, "a longer history would also fit"
+
+
+@pytest.mark.asyncio
+async def test_fitting_counts_the_prompt_a_logarithmic_number_of_times() -> None:
+    client = MeasuringFittingClient(
+        6_000, max_tokens=_MAX_OUTPUT_TOKENS, counting_mode="llamacpp"
+    )
+    history: list[dict[str, object]] = []
+    for day in range(100):
+        history.append(text(_ROLE_USER, f"what was the weather like on day {day}?"))
+        history.append(text(_ROLE_ASSISTANT, f"day {day} was windy with light rain"))
+
+    await fit_messages_to_context(client, "be brief", history, "and tomorrow?")
+
+    expected_max_calls = 8
+    calls = client.counted_prompts
+    assert calls <= expected_max_calls, "the prompt was counted once per exchange"

@@ -43,7 +43,7 @@ Environment:
   BOT_OBORMOT_GITHUB_REPOSITORY  GitHub repository (default: WhlteAdmln/bot-obormot).
   GITHUB_TOKEN                   Optional GitHub API token.
 
-Requires Linux with glibc, Python 3.11+, venv, curl and sha256sum.
+Requires a glibc-based Linux (musl is not tested by CI), Python 3.11+, venv, curl and sha256sum.
 The installer never installs operating system packages; it prints the commands.
 EOF
 }
@@ -127,7 +127,7 @@ esac
 	die "HOME must point to an existing directory."
 
 if command -v apk >/dev/null 2>&1; then
-	die "Alpine Linux is not supported: release wheels require glibc."
+	die "Alpine Linux is not supported: CI does not test musl-based distributions."
 fi
 
 if [ -n "${BOT_OBORMOT_HOME:-}" ]; then

@@ -48,6 +48,9 @@ _PREFORMATTED = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 _BREAK = re.compile(r"<br\s*/?>", re.IGNORECASE)
+_PRE = "pre"
+_CODE = "code"
+_CODE_TAGS = frozenset({_PRE, _CODE})
 
 
 def mask_preformatted(text: str) -> str:
@@ -174,6 +177,32 @@ _OPENERS: dict[str, Callable[[str], str | None]] = {
 }
 
 
+def _is_literal(stack: list[tuple[str, bool]], name: str) -> bool:
+    """Return True when an opening tag lies inside code and must be shown as text.
+
+    Telegram allows no entities inside ``<pre>`` and ``<code>`` except a
+    ``<code>`` directly inside ``<pre>`` that names the language.
+    """
+    if not stack:
+        return False
+
+    parent, kept = stack[-1]
+
+    if not kept or parent not in _CODE_TAGS:
+        return False
+
+    return not (parent == _PRE and name == _CODE)
+
+
+def _close_tag(stack: list[tuple[str, bool]], name: str, raw_tag: str) -> str:
+    """Return the closing tag for the innermost open tag, or the escaped text."""
+    if not stack or stack[-1][0] != name:
+        return _escape_text(raw_tag)
+
+    _, kept = stack.pop()
+    return f"</{name}>" if kept else ""
+
+
 def _open_tag(name: str, raw_attributes: str) -> str | None:
     """Return a clean opening tag or None when the tag must be dropped."""
     opener = _OPENERS.get(name)
@@ -184,7 +213,8 @@ def sanitize_html(text: str) -> str:
     """Return Telegram-safe HTML.
 
     Supported tags are kept with whitelisted attributes, ``<br>`` becomes a
-    newline, everything else is escaped and shown as text.
+    newline, everything else is escaped and shown as text. Tags inside
+    ``<pre>`` and ``<code>`` are shown as text as well.
     """
     text = _BREAK.sub("\n", text)
     result: list[str] = []
@@ -197,12 +227,11 @@ def sanitize_html(text: str) -> str:
         name = match.group(2).lower()
 
         if match.group(1):
-            if stack and stack[-1][0] == name:
-                _, kept = stack.pop()
-                if kept:
-                    result.append(f"</{name}>")
-            else:
-                result.append(_escape_text(match.group(0)))
+            result.append(_close_tag(stack, name, match.group(0)))
+            continue
+
+        if _is_literal(stack, name):
+            result.append(_escape_text(match.group(0)))
             continue
 
         opening = _open_tag(name, match.group(3) or "")

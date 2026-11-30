@@ -204,6 +204,7 @@ def test_extract_video_rejects_invalid_probed_dimensions(
         ("-protocol_whitelist", "file"),
         ("-max_alloc", "1073741824"),
         ("-threads", "1"),
+        ("-map", "0:v:0"),
         ("-filter_script:v", "video_filter.txt"),
     ],
 )

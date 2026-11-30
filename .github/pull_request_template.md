@@ -15,8 +15,8 @@ Closes #
 
 ## Security
 
-- [ ] No secrets, Telegram bot tokens, LLM/audiodoc credentials, or sensitive user data are included.
-- [ ] Telegram access checks, message and file handling, and audiodoc integration preserve security boundaries.
+- [ ] No secrets, Telegram bot tokens, LLM/backend credentials, or sensitive user data are included.
+- [ ] Telegram access checks, message and file handling, and transcription and document backend integration preserve security boundaries.
 - [ ] No unrelated generated files or local environments are included.
 
 ## Checklist

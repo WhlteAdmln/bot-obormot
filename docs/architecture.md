@@ -11,7 +11,7 @@ flowchart LR
     T[Telegram private message] --> M[Middleware: correlation ID, throttle, access, cleanup]
     M --> R[Routers: start, admin, routers, chat]
     R --> C[Chat handler: inspect, aggregate, lock, prepare]
-    C -->|audio and documents| A[audiodoc]
+    C -->|audio and documents| A[Transcription and document backend]
     A --> C
     C --> P[Pipeline: history and context fitting]
     P -->|streaming request| L[LLM server]
@@ -117,12 +117,12 @@ All application errors derive from `AppError` in `bot_obormot/errors/`. Every co
 
 The video path requires `ffmpeg` and `ffprobe` on `PATH`.
 
-### audiodoc: audio and documents
+### Transcription and document backend: audio and documents
 
-- `bot_obormot/services/audio/client.py` sends audio to [audiodoc](https://github.com/WhlteAdmln/audiodoc) and `bot_obormot/services/documents/client.py` sends documents to it and validates the returned structure. They append their endpoint path to `TRANSCRIPTION_BASE_URL` (`/transcribe`) and `DOCUMENT_BASE_URL` (`/process-document`).
-- audiodoc is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty.
-- Each feature has its own base URL, so the two can use different backends, and `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` add separate optional Bearer authorization headers. The deprecated `AUDIODOC_*` settings fill them while the new names are unset. Use HTTPS when audiodoc is remote; API keys do not encrypt HTTP traffic.
-- See the [audiodoc repository](https://github.com/WhlteAdmln/audiodoc) for supported document formats, server configuration and its guide for connecting the bot.
+- `bot_obormot/services/audio/client.py` sends audio to the transcription backend and `bot_obormot/services/documents/client.py` sends documents to the document backend and validates the returned structure. They append their endpoint path to `TRANSCRIPTION_BASE_URL` (`/transcribe`) and `DOCUMENT_BASE_URL` (`/process-document`).
+- The backend is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty.
+- Each feature has its own base URL, so the two can use different backends, and `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` add separate optional Bearer authorization headers. The deprecated `AUDIODOC_*` settings fill them while the new names are unset. Use HTTPS when the backend is remote; API keys do not encrypt HTTP traffic.
+- Both endpoints follow the [backend API](backend-api.md). [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one implementation; its repository describes the supported document formats, its server configuration and its guide for connecting the bot.
 - `bot_obormot/services/backend_http.py` holds the HTTP code both clients share: the endpoint URL, the multipart form, the Bearer header and a POST that reads a size-limited body.
 - `bot_obormot/common/http_limits.py` reads response bodies incrementally in 64 KiB chunks, with a 2 MiB limit for successful service responses and a 2 KiB limit for HTTP error-body reads.
 
@@ -143,7 +143,7 @@ The daily image cleanup removes media references/images older than 30 days and u
 
 ## 7. Logging and security controls
 
-- `bot_obormot/app/logging_setup.py` configures root logging and attaches `SecretsFilter` to root handlers. Telegram token patterns, Bearer values and configured LLM and audiodoc secrets of at least 8 characters are redacted from log messages and exception text; shorter configured secrets are not redacted.
+- `bot_obormot/app/logging_setup.py` configures root logging and attaches `SecretsFilter` to root handlers. Telegram token patterns, Bearer values and configured LLM and backend secrets of at least 8 characters are redacted from log messages and exception text; shorter configured secrets are not redacted.
 - `bot_obormot/common/text.py::log_safe()` escapes CR/LF, replaces non-printable characters, and truncates user-controlled log fields. Audio transcription content is not logged; only the character count is recorded. Service error details are sanitized before logging.
 - `bot_obormot/services/audit.py` writes administrator audit records under the `bot_obormot.audit` logger.
 - `bot_obormot/config/model/` builds `Settings` from the environment (imported as `bot_obormot.settings`); `bot_obormot/app/bootstrap.py` validates the Telegram token format before creating the Bot.
@@ -157,7 +157,7 @@ The application still depends on host-level protection, correct `.env` permissio
 - `requirements-lock.txt` pins the runtime dependency set for reproducible production installs.
 - `requirements-dev.txt` installs the project in editable mode with the `dev` extra (`-e .[dev]`); `make install-dev` applies `requirements-lock.txt` as a constraint.
 
-Run `make check` for the full gate and `make integration` for tests marked `integration`; they run against the fake LLM and audiodoc servers of `tests/support/` and need no LLM server.
+Run `make check` for the full gate and `make integration` for tests marked `integration`; they run against the fake LLM and backend servers of `tests/support/` and need no LLM server.
 
 ## 9. Invariants
 
@@ -172,4 +172,4 @@ Each rule below must hold after every change; the test file next to it checks it
 - `/forget_me` additionally deletes the personal system prompt and history limit and keeps other users' data (`tests/unit/services/database/facade/test_history.py`).
 - `/history_clear` and `/forget_me` keep the administrator and block lists unchanged (`tests/unit/services/database/facade/test_history.py`).
 - Context fitting drops the oldest complete exchanges first, keeps the system prompt and the current message, and finds the longest fitting suffix of the history by bisection over the number of dropped exchanges, so the prompt is counted about log2 of the exchange count times (`tests/unit/services/llm/test_fitting.py`).
-- Secrets are not logged: the Telegram token, Bearer values and configured LLM and audiodoc secrets of at least 8 characters are redacted from log messages and exception text (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).
+- Secrets are not logged: the Telegram token, Bearer values and configured LLM and backend secrets of at least 8 characters are redacted from log messages and exception text (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

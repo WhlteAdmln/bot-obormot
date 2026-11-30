@@ -31,10 +31,11 @@ issue, unless the vulnerability itself prevents upgrading.
 ## Scope and Security Considerations
 
 bot-obormot is a Telegram chatbot that communicates with an LLM server and
-uses audiodoc for audio and document processing. Security reports concerning
+uses a transcription and document backend, such as audiodoc, for audio and
+document processing. Security reports concerning
 the following areas are particularly welcome:
 
-- Telegram bot token, LLM credentials, and audiodoc API key handling.
+- Telegram bot token, LLM credentials, and backend API key handling.
 - Telegram access control and unauthorized access to user or chat data.
 - Prompt construction, LLM interactions, and unintended exposure of secrets
   or private user content.

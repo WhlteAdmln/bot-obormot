@@ -2,8 +2,8 @@
 
 An asynchronous Telegram bot (Python 3.11+, aiogram 3) that gives private-chat
 access to a language model through an OpenAI-compatible API. Conversation
-history lives in SQLite. Audio and documents can optionally be processed by
-[audiodoc](https://github.com/WhlteAdmln/audiodoc).
+history lives in SQLite. Audio and documents can optionally be processed by a
+transcription and document backend, such as [audiodoc](https://github.com/WhlteAdmln/audiodoc).
 
 Russian version: [README.ru.md](README.ru.md).
 
@@ -13,7 +13,7 @@ Russian version: [README.ru.md](README.ru.md).
 - Replies to your message, with Markdown and HTML in the answer shown as Telegram formatting.
 - Per-user history with adjustable limits and per-user system prompts.
 - Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install.
-- Voice messages, audio files and documents through audiodoc (optional).
+- Voice messages, audio files and documents through a transcription and document backend (optional).
 - Supervisor, administrators and an allowlist control who can use the bot.
 - `bot-obormot doctor` checks the installation; the installer upgrades it safely.
 
@@ -94,13 +94,15 @@ Administrators: `/health`, `/ban`, `/unban`. Supervisor: `/admin`, `/admins`,
 `config check`, `doctor` and `service`. Details are in
 [docs/commands.md](docs/commands.md).
 
-## Connecting to audiodoc
+## Connecting a transcription and document backend
+
+The backend can be any server that follows the [backend API](docs/backend-api.md); [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one implementation, and the steps below use it as the example.
 
 1. Install and start audiodoc on a host the bot can reach.
 2. In audiodoc, create separate API keys for audio and for documents.
-3. Set `TRANSCRIPTION_BASE_URL` and `DOCUMENT_BASE_URL` to the audiodoc base URL, for example `http://127.0.0.1:8000`.
+3. Set `TRANSCRIPTION_BASE_URL` and `DOCUMENT_BASE_URL` to the backend base URL, for example `http://127.0.0.1:8000`.
 4. Set `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` to the keys from step 2.
-5. Run `bot-obormot doctor`; the `Transcription backend` and `Document backend` lines should be `OK`. They only show that audiodoc answers on `/health`, which needs no key, so wrong keys also show `OK`; a voice message or a document checks the keys.
+5. Run `bot-obormot doctor`; the `Transcription backend` and `Document backend` lines should be `OK`. They only show that the backend answers on `/health`, which needs no key, so wrong keys also show `OK`; a voice message or a document checks the keys.
 6. Restart the bot.
 
 Use a private network or HTTPS between the two services. Network layout, key

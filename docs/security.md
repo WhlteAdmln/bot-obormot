@@ -13,14 +13,14 @@
 
 - `bot-obormot init` creates `.env` with mode 600 and a new home directory with mode 700; it does not change the mode of an existing home directory. `bot-obormot doctor` warns when `.env` is readable by other users.
 - `bot-obormot config check` and `doctor` never print `BOT_TOKEN` or the API keys. Errors of number, boolean and ID list settings show the rejected value, and errors of `SYSTEM_PROMPT_PATH` show the file path.
-- `BOT_TOKEN`, `LLM_API_KEY` and the audiodoc keys must not be committed or
+- `BOT_TOKEN`, `LLM_API_KEY`, `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` must not be committed or
   posted in issues. Rotate a key if it has leaked.
 - `bot-obormot init --token TOKEN` puts the token in the shell history. Edit the file
   instead when that matters.
 
 ## Network
 
-- Connect to audiodoc over a private network (loopback, WireGuard or HTTPS).
+- Connect to the transcription and document backend over a private network (loopback, WireGuard or HTTPS).
   Do not send API keys over plain HTTP across the internet.
 - The LLM server should not be reachable from the internet.
 

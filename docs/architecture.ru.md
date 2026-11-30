@@ -11,7 +11,7 @@ flowchart LR
     T[Telegram private message] --> M[Middleware: correlation ID, throttle, access, cleanup]
     M --> R[Routers: start, admin, routers, chat]
     R --> C[Chat handler: inspect, aggregate, lock, prepare]
-    C -->|audio and documents| A[audiodoc]
+    C -->|audio and documents| A[Transcription and document backend]
     A --> C
     C --> P[Pipeline: history and context fitting]
     P -->|streaming request| L[LLM server]
@@ -117,12 +117,12 @@ flowchart LR
 
 Для обработки видео `ffmpeg` и `ffprobe` должны быть доступны через `PATH`.
 
-### audiodoc: аудио и документы
+### Бэкенд транскрипции и документов: аудио и документы
 
-- `bot_obormot/services/audio/client.py` отправляет аудио в [audiodoc](https://github.com/WhlteAdmln/audiodoc), а `bot_obormot/services/documents/client.py` отправляет в него документы и проверяет структуру ответа. Они дописывают путь эндпоинта к `TRANSCRIPTION_BASE_URL` (`/transcribe`) и `DOCUMENT_BASE_URL` (`/process-document`).
-- audiodoc необязателен. Обработка аудио отключается, если пуст `TRANSCRIPTION_BASE_URL`, а обработка документов — если пуст `DOCUMENT_BASE_URL`.
-- У каждой функции свой базовый URL, поэтому они могут работать с разными бэкендами, а `TRANSCRIPTION_API_KEY` и `DOCUMENT_API_KEY` добавляют отдельные необязательные Bearer-заголовки. Устаревшие настройки `AUDIODOC_*` заполняют их, пока новые имена не заданы. Для удалённого audiodoc используйте HTTPS: API-ключ не шифрует HTTP-трафик.
-- Поддерживаемые форматы документов, настройки сервера и руководство по подключению бота описаны в [репозитории audiodoc](https://github.com/WhlteAdmln/audiodoc).
+- `bot_obormot/services/audio/client.py` отправляет аудио в бэкенд транскрипции, а `bot_obormot/services/documents/client.py` отправляет документы в бэкенд документов и проверяет структуру ответа. Они дописывают путь эндпоинта к `TRANSCRIPTION_BASE_URL` (`/transcribe`) и `DOCUMENT_BASE_URL` (`/process-document`).
+- Бэкенд необязателен. Обработка аудио отключается, если пуст `TRANSCRIPTION_BASE_URL`, а обработка документов — если пуст `DOCUMENT_BASE_URL`.
+- У каждой функции свой базовый URL, поэтому они могут работать с разными бэкендами, а `TRANSCRIPTION_API_KEY` и `DOCUMENT_API_KEY` добавляют отдельные необязательные Bearer-заголовки. Устаревшие настройки `AUDIODOC_*` заполняют их, пока новые имена не заданы. Для удалённого бэкенда используйте HTTPS: API-ключ не шифрует HTTP-трафик.
+- Оба эндпоинта следуют [API бэкенда](backend-api.md). [audiodoc](https://github.com/WhlteAdmln/audiodoc) — одна из реализаций; в его репозитории описаны поддерживаемые форматы документов, настройки сервера и руководство по подключению бота.
 - `bot_obormot/services/backend_http.py` содержит общий HTTP-код обоих клиентов: URL эндпоинта, multipart-форму, Bearer-заголовок и POST с чтением тела ограниченного размера.
 - `bot_obormot/common/http_limits.py` читает ответы потоково чанками по 64 КиБ: успешное тело ограничено 2 МиБ, чтение тела HTTP-ошибки — 2 КиБ.
 
@@ -143,7 +143,7 @@ flowchart LR
 
 ## 7. Логирование и меры безопасности
 
-- `bot_obormot/app/logging_setup.py` настраивает корневое логирование и устанавливает `SecretsFilter` на root handlers. Шаблоны Telegram-токена, значения Bearer и заданные секреты LLM и audiodoc длиной от 8 символов маскируются в сообщениях лога и тексте исключений; более короткие заданные секреты не маскируются.
+- `bot_obormot/app/logging_setup.py` настраивает корневое логирование и устанавливает `SecretsFilter` на root handlers. Шаблоны Telegram-токена, значения Bearer и заданные секреты LLM и бэкенда длиной от 8 символов маскируются в сообщениях лога и тексте исключений; более короткие заданные секреты не маскируются.
 - `bot_obormot/common/text.py::log_safe()` экранирует CR/LF, заменяет непечатаемые символы и обрезает пользовательские поля логов. Текст распознанной речи не записывается; фиксируется только число символов. Детали ответов сервисов очищаются перед логированием.
 - `bot_obormot/services/audit.py` записывает действия администраторов через логгер `bot_obormot.audit`.
 - `bot_obormot/config/model/` строит `Settings` из окружения (импортируется как `bot_obormot.settings`); `bot_obormot/app/bootstrap.py` проверяет формат Telegram-токена до создания Bot.
@@ -157,7 +157,7 @@ flowchart LR
 - `requirements-lock.txt` закрепляет runtime-зависимости для воспроизводимой production-установки.
 - `requirements-dev.txt` устанавливает проект в editable-режиме с дополнением `dev` (`-e .[dev]`); `make install-dev` применяет `requirements-lock.txt` как ограничение версий.
 
-Для полной проверки выполните `make check`, а тесты с маркером `integration` — `make integration`; они работают с фейковыми серверами LLM и audiodoc из `tests/support/` и не требуют сервера LLM.
+Для полной проверки выполните `make check`, а тесты с маркером `integration` — `make integration`; они работают с фейковыми серверами LLM и бэкенда из `tests/support/` и не требуют сервера LLM.
 
 ## 9. Инварианты
 
@@ -172,4 +172,4 @@ flowchart LR
 - `/forget_me` дополнительно удаляет личный системный промпт и лимит истории и не трогает данные других пользователей (`tests/unit/services/database/facade/test_history.py`).
 - `/history_clear` и `/forget_me` не меняют списки администраторов и заблокированных пользователей (`tests/unit/services/database/facade/test_history.py`).
 - Подгонка контекста сначала удаляет самые старые полные обмены, сохраняет системный промпт и текущее сообщение и находит самый длинный помещающийся хвост истории бинарным поиском по числу удалённых обменов, поэтому промпт подсчитывается примерно log2 от числа обменов раз (`tests/unit/services/llm/test_fitting.py`).
-- Секреты не попадают в логи: токен Telegram, значения Bearer и настроенные секреты LLM и audiodoc длиной от 8 символов вырезаются из сообщений логов и текста исключений (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).
+- Секреты не попадают в логи: токен Telegram, значения Bearer и настроенные секреты LLM и бэкенда длиной от 8 символов вырезаются из сообщений логов и текста исключений (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

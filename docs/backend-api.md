@@ -1,0 +1,66 @@
+# Backend API
+
+The bot sends voice messages, audio files and documents to one HTTP backend that transcribes audio and extracts the text of documents. This page describes the requests the bot sends and the responses it accepts, so any server that follows it can serve the bot. [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one such server.
+
+The machine-readable form is [backend-api.openapi.json](backend-api.openapi.json). The contract tests in `tests/contract/` check the bot's real requests and its handling of every documented status against it.
+
+## Connection
+
+| Setting | Use |
+| --- | --- |
+| `AUDIODOC_URL` | Base URL; the bot appends the endpoint paths below to it. Empty disables audio and documents. |
+| `AUDIODOC_AUDIO_KEY` | API key of `/transcribe`. |
+| `AUDIODOC_DOCUMENT_KEY` | API key of `/process-document`. |
+| `AUDIODOC_AUDIO_TIMEOUT` | Total time limit of a `/transcribe` request in seconds. |
+| `AUDIODOC_DOCUMENT_TIMEOUT` | Total time limit of a `/process-document` request in seconds. |
+
+When a key is set, the bot sends it as `Authorization: Bearer <key>`; when it is empty, the bot sends no `Authorization` header. A backend that requires a key answers a missing or wrong key with HTTP 401.
+
+## Endpoints
+
+| Endpoint | Caller | Request |
+| --- | --- | --- |
+| `GET /health` | `bot-obormot doctor` | No key and no body. Any status below 400 means the backend is reachable; the body is not read and redirects are not followed. |
+| `POST /transcribe` | Voice messages and audio files | `multipart/form-data` with the field `file`: the audio as `application/octet-stream` with the file name of the upload. |
+| `POST /process-document` | Documents | `multipart/form-data` with the field `file`, as above, and the text field `max_characters`, currently `11264`. |
+
+`max_characters` is the most text the bot can use from one document. The backend cuts longer text to this length and reports it with `truncated`.
+
+## Successful responses
+
+A successful response has HTTP 200 and a JSON object of at most 2 MB. A larger or non-JSON body is an error.
+
+`/transcribe` returns:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `text` | string | The recognized text. Required; the bot strips surrounding whitespace, and an empty result means no speech was found. |
+| `language` | string | Detected language. Optional; the bot ignores it. |
+| `duration` | number | Audio duration in seconds. Optional; the bot ignores it. |
+
+`/process-document` returns:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `format` | string | The detected document format. Required. |
+| `text` | string | The extracted text. Required. |
+| `characters` | integer | The number of characters of the extracted text, not negative. Required. |
+| `truncated` | boolean | Whether the text was cut to `max_characters`. Optional; absent means `false`. |
+
+The bot rejects a document response whose required fields are missing or have another type. It ignores fields it does not know.
+
+## Errors
+
+Any status other than 200 is an error. The bot does not parse the error body: it logs its first 2,048 bytes and shows the user a general error message. The backend should answer with a JSON object that has a `detail` message and may add a machine-readable `code`.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The audio cannot be read or is too long, or the document is rejected or its format is not supported. |
+| 401 | The API key is missing or wrong. |
+| 413 | The upload is too large. |
+| 422 | The request is malformed; `detail` may be a list of validation errors. |
+| 500 | Unexpected internal failure. |
+| 503 | The backend is busy, not ready or misses a dependency. |
+| 504 | Processing timed out on the backend. |
+
+A connection failure and a request that exceeds its timeout are reported to the user as an unavailable service and a timeout.

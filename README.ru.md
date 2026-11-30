@@ -112,7 +112,7 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 ## Документация
 
 - [Настройка](docs/configuration.md) и [команды](docs/commands.md)
-- [Серверы LLM](docs/llm-servers.md) и [безопасность](docs/security.md)
+- [Серверы LLM](docs/llm-servers.md), [API бэкенда](docs/backend-api.md) и [безопасность](docs/security.md)
 - [Архитектура](docs/architecture.md) ([на русском](docs/architecture.ru.md))
 - [Участие в разработке](CONTRIBUTING.md), [политика безопасности](SECURITY.md)
   и [журнал изменений](CHANGELOG.md)

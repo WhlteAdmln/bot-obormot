@@ -1,0 +1,335 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Transcription and document backend",
+    "version": "1",
+    "description": "The requests the bot sends to a transcription and document backend and the responses it accepts. See docs/backend-api.md."
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Report that the backend is reachable",
+        "description": "Called without an API key by `bot-obormot doctor`. Any status below 400 counts as reachable; the body is not read and redirects are not followed.",
+        "responses": {
+          "200": {
+            "description": "The backend is reachable."
+          }
+        }
+      }
+    },
+    "/transcribe": {
+      "post": {
+        "summary": "Transcribe audio",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "description": "Sent only when the API key of the feature is set.",
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer \\S+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The recognized text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The audio cannot be read or is too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The backend is busy or not ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Transcription timed out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/process-document": {
+      "post": {
+        "summary": "Extract the text of a document",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "required": false,
+            "description": "Sent only when the API key of the feature is set.",
+            "schema": {
+              "type": "string",
+              "pattern": "^Bearer \\S+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The extracted text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The document is rejected or its format is not supported.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The upload is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The request is malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected internal failure.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The backend is busy or a dependency is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Document processing timed out.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TranscriptionRequest": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "description": "The audio, with the file name of the upload."
+          }
+        }
+      },
+      "DocumentRequest": {
+        "type": "object",
+        "required": [
+          "file",
+          "max_characters"
+        ],
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "description": "The document, with the file name of the upload."
+          },
+          "max_characters": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The most characters of text the bot can use; the backend cuts longer text and sets `truncated`."
+          }
+        }
+      },
+      "TranscriptionResponse": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The recognized text; empty or whitespace means no speech."
+          },
+          "language": {
+            "type": "string",
+            "description": "Detected language; ignored by the bot."
+          },
+          "duration": {
+            "type": "number",
+            "description": "Audio duration in seconds; ignored by the bot."
+          }
+        }
+      },
+      "DocumentResponse": {
+        "type": "object",
+        "required": [
+          "format",
+          "text",
+          "characters"
+        ],
+        "properties": {
+          "format": {
+            "type": "string",
+            "description": "The detected document format."
+          },
+          "text": {
+            "type": "string",
+            "description": "The extracted text."
+          },
+          "characters": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The number of characters of the full text."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Whether the text was cut to `max_characters`; absent means false."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "The bot logs the first 2,048 bytes of an error body and does not parse it.",
+        "properties": {
+          "detail": {
+            "description": "A message, or a list of validation errors for 422."
+          },
+          "code": {
+            "type": "string",
+            "description": "A machine-readable error code."
+          }
+        }
+      }
+    }
+  }
+}

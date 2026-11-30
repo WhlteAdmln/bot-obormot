@@ -33,7 +33,7 @@ from tests.support.settings import make_settings
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "audiodoc_responses.json"
 CONTRACT = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-OPENAPI_PATH = Path(__file__).parent / "audiodoc-openapi.json"
+OPENAPI_PATH = Path(__file__).parents[2] / "docs" / "backend-api.openapi.json"
 OPENAPI: dict[str, Any] = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
 OPENAPI_VALIDATOR = Draft202012Validator(OPENAPI)
 

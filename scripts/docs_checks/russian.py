@@ -6,18 +6,23 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from scripts.docs_checks.markdown import display_path, markdown_files, without_code
+from scripts.docs_checks.markdown import (
+    atx_heading,
+    display_path,
+    markdown_files,
+    without_code,
+)
 
-_H2_RE = re.compile(r"^ {0,3}##(?!#)[ \t]+(.+?)[ \t]*#*[ \t]*$")
+_H2_LEVEL = 2
 
 
 def _h2_headings(path: Path) -> list[str]:
     """Return the ordered H2 headings in a Markdown document."""
     text = without_code(path.read_text(encoding="utf-8"))
     return [
-        match.group(1).strip()
+        heading[1].strip()
         for line in text.splitlines()
-        if (match := _H2_RE.match(line)) is not None
+        if (heading := atx_heading(line)) is not None and heading[0] == _H2_LEVEL
     ]
 
 

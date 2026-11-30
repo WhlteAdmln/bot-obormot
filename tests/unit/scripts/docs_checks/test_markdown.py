@@ -5,7 +5,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import pytest
+
 from scripts.docs_checks.markdown import (
+    atx_heading,
     code_segments,
     display_path,
     markdown_files,
@@ -55,3 +58,46 @@ def test_shows_a_path_outside_the_root_as_it_is(tmp_path: Path) -> None:
     shown = display_path(outside, tmp_path)
 
     assert shown == expected, "a path outside the root is not made relative"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("## Setup guide ##  ", (2, "Setup guide")),
+        ("   # Learn C#", (1, "Learn C")),
+        ("###\tПлан ### b", (3, "План ### b")),
+        ("#### ###", (4, "#")),
+        ("##   ", (2, " ")),
+    ],
+)
+def test_reads_the_level_and_text_of_a_heading(
+    line: str, expected: tuple[int, str]
+) -> None:
+    heading = atx_heading(line)
+
+    assert heading == expected, "the heading text drops the closing hashes"
+
+
+@pytest.mark.parametrize("line", ["####### Seven", "#Tight", "    # Indented", "## "])
+def test_rejects_a_line_that_is_not_a_heading(line: str) -> None:
+    heading = atx_heading(line)
+
+    assert heading is None, "a line that is not an ATX heading has no heading"
+
+
+def test_removes_an_unclosed_backtick_run_and_keeps_a_lone_backtick() -> None:
+    text = "Say ``` now\nand ` stays"
+    expected = "Say  now\nand ` stays"
+
+    cleaned = without_code(text)
+
+    assert cleaned == expected, "only a run of two or more backticks is removed"
+
+
+def test_finds_no_block_closed_by_a_shorter_fence() -> None:
+    text = "````py\nx = 1\n```\nafter"
+    expected_empty: list[str] = []
+
+    segments = code_segments(text)
+
+    assert segments == expected_empty, "a closing fence is as long as the opening one"

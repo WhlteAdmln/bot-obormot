@@ -8,7 +8,12 @@ import re
 from typing import TYPE_CHECKING
 from urllib.parse import unquote, urlsplit
 
-from scripts.docs_checks.markdown import display_path, markdown_files, without_code
+from scripts.docs_checks.markdown import (
+    atx_heading,
+    display_path,
+    markdown_files,
+    without_code,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -49,14 +54,11 @@ def _anchor_names(path: Path) -> set[str]:
     counts: dict[str, int] = {}
 
     for line in text.splitlines():
-        match = re.match(
-            r"^ {0,3}#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$",
-            line,
-        )
-        if match is None:
+        heading = atx_heading(line)
+        if heading is None:
             continue
 
-        slug = _heading_slug(match.group(1))
+        slug = _heading_slug(heading[1])
         if not slug:
             continue
 

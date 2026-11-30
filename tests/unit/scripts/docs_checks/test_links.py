@@ -56,3 +56,13 @@ def test_ignores_links_inside_code(tmp_path: Path) -> None:
     errors = check_markdown_links(tmp_path)
 
     assert errors == expected_empty, "links inside code must not be checked"
+
+
+def test_accepts_an_anchor_to_a_heading_with_closing_hashes(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text("[Go](guide.md#ready-2-go)\n", encoding="utf-8")
+    (tmp_path / "guide.md").write_text("### Ready 2 go ###  \n", encoding="utf-8")
+    expected_empty: list[str] = []
+
+    errors = check_markdown_links(tmp_path)
+
+    assert errors == expected_empty, "closing hashes are not part of the anchor"

@@ -46,3 +46,14 @@ def test_ignores_environment_paths_ending_in_the_command_name(tmp_path: Path) ->
     errors = check_documented_commands(tmp_path)
 
     assert errors == expected_empty, "a path in an environment value is not a call"
+
+
+def test_ignores_a_command_after_a_non_ascii_assignment(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text(
+        "```sh\nПЛЮЩ=1 bot-obormot frobnicate\n```\n", encoding="utf-8"
+    )
+    expected_empty: list[str] = []
+
+    errors = check_documented_commands(tmp_path)
+
+    assert errors == expected_empty, "a non-ASCII name is not an assignment prefix"

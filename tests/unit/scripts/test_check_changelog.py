@@ -116,3 +116,28 @@ def test_reports_a_missing_changelog_file(tmp_path: Path) -> None:
     errors = check_changelog(tmp_path)
 
     assert errors == [expected], "a missing file must be reported"
+
+
+def test_cuts_the_name_at_the_first_parenthesized_suffix(tmp_path: Path) -> None:
+    text = "## [1.7.0] - 2026-07-01\n\n### Fixed (CLI) (late)  \n\n- f\n"
+    (tmp_path / "CHANGELOG.md").write_text(text, encoding="utf-8")
+    expected_empty: list[str] = []
+
+    errors = check_changelog(tmp_path)
+
+    assert errors == expected_empty, "the name ends at the first suffix"
+
+
+def test_keeps_parentheses_without_a_space_in_the_name(tmp_path: Path) -> None:
+    text = "## [0.9.1] - 2026-03-09\n\n### Added(beta)\n\n- b\n"
+    (tmp_path / "CHANGELOG.md").write_text(text, encoding="utf-8")
+    expected = [
+        (
+            "CHANGELOG.md: [0.9.1]: unknown section 'Added(beta)'; expected one of "
+            "Added, Changed, Deprecated, Fixed, Removed, Security"
+        )
+    ]
+
+    errors = check_changelog(tmp_path)
+
+    assert errors == expected, "parentheses without a space stay in the name"

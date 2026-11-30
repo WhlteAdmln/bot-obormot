@@ -25,9 +25,15 @@ _LITERALS = (
     "<</SYS>>",
     "<start_of_turn>",
     "<end_of_turn>",
+    "[SYSTEM_PROMPT]",
+    "[TOOL_CALLS]",
+    "[AVAILABLE_TOOLS]",
 )
 _CONTROL_RE = re.compile(
-    "|".join([r"<\|[^|>\n]{1,64}\|>"] + [re.escape(value) for value in _LITERALS]),
+    "|".join(
+        [r"<\|[^|>\n]{1,64}\|>", r"<\uff5c[^\uff5c>\n]{1,64}\uff5c>"]
+        + [re.escape(value) for value in _LITERALS]
+    ),
     re.IGNORECASE,
 )
 

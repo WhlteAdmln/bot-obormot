@@ -39,11 +39,11 @@ If none of them reports a value, set `LLM_CONTEXT_SIZE` yourself.
 
 | Value | Behavior |
 | --- | --- |
-| `auto` | Probe `/tokenize` once, at the first count. If the probe succeeds, count like `llamacpp`; otherwise estimate until the bot restarts. |
+| `auto` | Probe `/tokenize` and `/apply-template` once, at the first count. If both succeed, count like `llamacpp`; otherwise estimate until the bot restarts. |
 | `llamacpp` | Render the messages with `/apply-template` and count the tokens of the result with `/tokenize`. Plain text is counted with `/tokenize` alone. |
 | `estimate` | Estimate from the text length. Works with every server. |
 
-The probe of `auto` checks only `/tokenize`. After it chose exact counting, a failed `/apply-template` or `/tokenize` call fails the request; the bot does not fall back to an estimate.
+After the probe of `auto` chose exact counting, a failed `/apply-template` or `/tokenize` call fails the request; the bot does not fall back to an estimate.
 
 ## Tested servers
 

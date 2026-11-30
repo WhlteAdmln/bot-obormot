@@ -105,25 +105,44 @@ async def _json_field(
     return value
 
 
-async def _probe_tokenizer(client: TokenizerClient) -> str:
-    """Ask the server to tokenize a probe text and return the resulting mode."""
+async def _probe_field(
+    client: TokenizerClient,
+    endpoint: str,
+    payload: dict[str, object],
+    field: str,
+    kind: type,
+) -> bool:
+    """Return whether the endpoint answers the probe with a field of that type."""
     session = await client.get_session()
     async with session.post(
-        f"{client.get_server_url()}/tokenize",
-        json={
-            "model": client.settings.LLM_MODEL,
-            "content": _PROBE_TEXT,
-            "add_special": False,
-            "parse_special": True,
-        },
+        f"{client.get_server_url()}/{endpoint}",
+        json={"model": client.settings.LLM_MODEL, **payload},
         timeout=aiohttp.ClientTimeout(total=min(5, client.settings.LLM_TIMEOUT)),
     ) as response:
         data = await response.json() if response.status == HTTPStatus.OK else None
-        return (
-            _MODE_LLAMACPP
-            if isinstance(data, dict) and isinstance(data.get("tokens"), list)
-            else COUNTING_MODE_ESTIMATE
-        )
+        return isinstance(data, dict) and isinstance(data.get(field), kind)
+
+
+async def _probe_tokenizer(client: TokenizerClient) -> str:
+    """Probe every endpoint of the llamacpp mode and return the resulting mode."""
+    tokenizes = await _probe_field(
+        client,
+        "tokenize",
+        {"content": _PROBE_TEXT, "add_special": False, "parse_special": True},
+        "tokens",
+        list,
+    )
+    applies_template = tokenizes and await _probe_field(
+        client,
+        "apply-template",
+        {
+            "messages": [{"role": "user", "content": _PROBE_TEXT}],
+            "add_generation_prompt": True,
+        },
+        "prompt",
+        str,
+    )
+    return _MODE_LLAMACPP if applies_template else COUNTING_MODE_ESTIMATE
 
 
 async def get_token_counting_mode(client: TokenizerClient) -> str:
@@ -135,7 +154,7 @@ async def get_token_counting_mode(client: TokenizerClient) -> str:
 
     if mode == COUNTING_MODE_ESTIMATE:
         logger.warning(
-            "LLM server does not expose the llama.cpp tokenizer; "
+            "LLM server does not expose the llama.cpp tokenizer and chat template; "
             "using approximate token counting"
         )
     else:

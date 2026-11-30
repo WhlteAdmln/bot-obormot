@@ -5,12 +5,20 @@
 
 import json
 import logging
+from dataclasses import replace
+from http import HTTPStatus
 
 import pytest
 
 from bot_obormot.errors import LLMAPIError, LLMUnavailableError
 from bot_obormot.services.llm import LLMClient
 from bot_obormot.settings import Settings
+from tests.support.fake_llm import (
+    FakeLLM,
+    FakeLLMOptions,
+    FakeTokenizerOptions,
+    open_llm_client,
+)
 from tests.support.llm_context_tokenizer import (
     FakeResponse,
     FakeSession,
@@ -41,6 +49,58 @@ def _template_session(prompt: str, tokens: list[int]) -> FakeSession:
             FakeResponse({"tokens": tokens}),
         ]
     )
+
+
+def _fake_server_settings(server: FakeLLM) -> Settings:
+    return with_token_counting(
+        replace(
+            Settings(),
+            LLM_BASE_URL=f"{server.base_url}v1",
+            LLM_API_KEY=server.api_key or "",
+            LLM_MODEL=server.model,
+        ),
+        "auto",
+    )
+
+
+@pytest.mark.asyncio
+async def test_auto_mode_estimates_on_a_server_without_apply_template() -> None:
+    options = FakeLLMOptions(
+        tokenizer=FakeTokenizerOptions(apply_template_status=HTTPStatus.NOT_FOUND)
+    )
+    expected_mode = "estimate"
+    async with (
+        FakeLLM(options=options) as server,
+        open_llm_client(_fake_server_settings(server)) as client,
+    ):
+        mode = await client.get_token_counting_mode()
+    assert mode == expected_mode, "a missing chat template still chose exact counting"
+
+
+@pytest.mark.asyncio
+async def test_auto_mode_counts_messages_on_a_server_without_apply_template() -> None:
+    options = FakeLLMOptions(
+        tokenizer=FakeTokenizerOptions(apply_template_status=HTTPStatus.NOT_FOUND)
+    )
+    messages = [{"role": "user", "content": "сколько стоит билет до Казани"}]
+    expected_count = 18
+    async with (
+        FakeLLM(options=options) as server,
+        open_llm_client(_fake_server_settings(server)) as client,
+    ):
+        count = await client.count_tokens(messages)
+    assert count == expected_count, "the message tokens were not estimated"
+
+
+@pytest.mark.asyncio
+async def test_auto_mode_counts_exactly_on_a_server_with_both_endpoints() -> None:
+    expected_mode = "llamacpp"
+    async with (
+        FakeLLM() as server,
+        open_llm_client(_fake_server_settings(server)) as client,
+    ):
+        mode = await client.get_token_counting_mode()
+    assert mode == expected_mode, "a full llama.cpp server did not count exactly"
 
 
 @pytest.mark.asyncio

@@ -27,6 +27,27 @@ def test_shows_image_word_for_image_without_alt_text() -> None:
     assert render_inline(text) == expected, "image without alt text is wrong"
 
 
+def test_shows_label_as_text_for_unsafe_link_scheme() -> None:
+    text = "[нажми сюда](javascript:alert(1))"
+    expected = "нажми сюда"
+
+    assert render_inline(text) == expected, "unsafe link must become text"
+
+
+def test_shows_escaped_url_as_text_for_unsafe_link_without_label() -> None:
+    text = "[](ftp://mirror.example.org/v2.1)"
+    expected = "ftp://mirror\\.example\\.org/v2\\.1"
+
+    assert render_inline(text) == expected, "unsafe empty link must show its URL"
+
+
+def test_shows_image_word_for_unsafe_image_without_alt_text() -> None:
+    text = "![](data:image/png;base64,iVBORw0KGgo=)"
+    expected = "image"
+
+    assert render_inline(text) == expected, "unsafe image must become text"
+
+
 def test_keeps_markup_inside_active_kind_unwrapped() -> None:
     text = "**уже жирный**"
     active = frozenset({"bold"})

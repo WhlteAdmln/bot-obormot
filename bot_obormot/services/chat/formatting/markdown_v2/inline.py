@@ -3,6 +3,7 @@
 
 """Conversion of inline Markdown (emphasis, code spans, links) to MarkdownV2."""
 
+from bot_obormot.services.chat.formatting.links import is_safe_url
 from bot_obormot.services.chat.formatting.markdown_v2.escaping import (
     escape_code,
     escape_text,
@@ -237,6 +238,9 @@ def _link(
         return None
 
     shown = _link_text(label, url, is_image=is_image, active=active)
+
+    if not is_safe_url(url):
+        return shown, end
 
     return f"[{shown}]({escape_url(url)})", end
 

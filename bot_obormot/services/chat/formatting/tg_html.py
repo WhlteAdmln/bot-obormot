@@ -7,6 +7,8 @@ import html
 import re
 from collections.abc import Callable
 
+from bot_obormot.services.chat.formatting.links import is_safe_url
+
 _NUMERIC_ENTITY_MARKER = "#"
 _SPOILER_CLASS = "tg-spoiler"
 
@@ -40,7 +42,6 @@ _ATTRIBUTE = re.compile(
 )
 _ENTITY = re.compile(r"&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
 _TELEGRAM_NAMED_ENTITIES = frozenset({"&lt;", "&gt;", "&amp;", "&quot;"})
-_SAFE_URL = re.compile(r"^(?:https?://|tg://|mailto:)\S+$", re.IGNORECASE)
 _LANGUAGE_CLASS = re.compile(r"^language-[A-Za-z0-9_+#.-]+$")
 _DIGITS = re.compile(r"^[0-9]+$")
 _PREFORMATTED = re.compile(
@@ -132,7 +133,7 @@ def _quote_value(value: str) -> str:
 def _anchor(raw_attributes: str) -> str | None:
     href = _attribute_value(raw_attributes, "href")
 
-    if href is None or not _SAFE_URL.match(href.strip()):
+    if href is None or not is_safe_url(href.strip()):
         return None
 
     return f'<a href="{_quote_value(href.strip())}">'

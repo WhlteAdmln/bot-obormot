@@ -11,6 +11,7 @@ import pytest
 from bot_obormot.errors import DatabaseError, MediaError
 from bot_obormot.services.database import Database
 from bot_obormot.services.database.usecases import exchange as exchange_usecase
+from bot_obormot.services.media.texts import MEDIA_FILE_NOT_SAVED
 from tests.support.database_usecases import USER_ID
 
 
@@ -83,7 +84,7 @@ async def _fail_image_save_and_cleanup(
     monkeypatch.setattr(exchange_usecase, "save_image", fail_save_image)
     monkeypatch.setattr(exchange_usecase, "delete_image", fail_delete_image)
 
-    with pytest.raises(MediaError, match="Could not save or remove media file"):
+    with pytest.raises(MediaError, match=MEDIA_FILE_NOT_SAVED):
         await test_db.add_exchange(
             USER_ID,
             "Сохрани фото",

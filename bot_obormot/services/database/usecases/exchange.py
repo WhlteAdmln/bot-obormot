@@ -13,6 +13,7 @@ import aiosqlite
 
 from bot_obormot.errors import DatabaseError, MediaError
 from bot_obormot.services.database.files.image_storage import delete_image, save_image
+from bot_obormot.services.media.texts import MEDIA_FILE_NOT_SAVED
 
 
 @dataclass(frozen=True)
@@ -165,7 +166,8 @@ async def add_exchange(
             raise DatabaseError(msg) from error
 
         if isinstance(error, OSError):
-            msg = "Could not save or remove media file"
+            context.logger.exception("Could not save or remove media file")
+            msg = MEDIA_FILE_NOT_SAVED
             raise MediaError(msg) from error
 
         raise

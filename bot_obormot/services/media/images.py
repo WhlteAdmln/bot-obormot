@@ -24,8 +24,8 @@ def prepare_image(image_data: bytes) -> str:
             msg = IMAGE_RESOLUTION_TOO_LARGE
             raise MediaError(msg)
 
+        source.thumbnail((MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION))
         image = ImageOps.exif_transpose(source)
-        image.thumbnail((MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION))
 
         if image.mode in {"RGBA", "LA"} or _TRANSPARENCY_KEY in image.info:
             image = image.convert("RGBA")

@@ -127,3 +127,39 @@ def test_sanitize_html_drops_other_blockquote_attributes() -> None:
     expected = "<blockquote>quote 42</blockquote>"
     result = sanitize_html(text)
     assert result == expected, "a blockquote kept an attribute that is not allowed"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        pytest.param(
+            "<code><b>x</b></code> <i>tail</i>",
+            "<code>&lt;b&gt;x&lt;/b&gt;</code> <i>tail</i>",
+            id="bold-in-code",
+        ),
+        pytest.param(
+            '<pre>def f(): <a href="https://q.org">7</a></pre><u>end</u>',
+            '<pre>def f(): &lt;a href="https://q.org"&gt;7&lt;/a&gt;</pre><u>end</u>',
+            id="link-in-pre",
+        ),
+        pytest.param(
+            "<code>a <pre>nested</pre> z</code>",
+            "<code>a &lt;pre&gt;nested&lt;/pre&gt; z</code>",
+            id="pre-in-code",
+        ),
+        pytest.param(
+            "<pre><code><i>row</i></code></pre>",
+            "<pre><code>&lt;i&gt;row&lt;/i&gt;</code></pre>",
+            id="italic-in-pre-code",
+        ),
+    ],
+)
+def test_sanitize_html_shows_tags_inside_code_as_text(text: str, expected: str) -> None:
+    result = sanitize_html(text)
+    assert result == expected, "a tag inside code was kept as an entity"
+
+
+def test_sanitize_html_keeps_language_code_inside_pre() -> None:
+    text = '<pre><code class="language-rust">let n = 3;</code></pre>'
+    result = sanitize_html(text)
+    assert result == text, "the language code block inside pre was changed"

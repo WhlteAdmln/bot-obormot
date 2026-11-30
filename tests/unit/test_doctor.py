@@ -3,17 +3,16 @@
 
 """Tests for the installation diagnostics; every check has success and failure."""
 
-import io
 import sys
-import urllib.error
 from collections.abc import Mapping
-from email.message import Message
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
 
 from bot_obormot import doctor
 from bot_obormot.settings import Settings
+from tests.support.status_server import StatusServer
 
 
 def _environ(tmp_path: Path, **overrides: str) -> dict[str, str]:
@@ -437,31 +436,48 @@ def test_fetch_status_rejects_other_schemes() -> None:
     assert str(caught.value) == expected, "a file URL was not rejected"
 
 
-def test_fetch_status_returns_the_code_of_an_http_error(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def raise_http(*_args: object, **_kwargs: object) -> object:
-        url = "http://auth.test/models"
-        raise urllib.error.HTTPError(url, 401, "no", Message(), io.BytesIO())
+def test_fetch_status_returns_the_code_of_a_success() -> None:
+    expected_code = HTTPStatus.NO_CONTENT
+    with StatusServer(HTTPStatus.NO_CONTENT) as server:
+        code = doctor.fetch_status(f"{server.url}/health", {}, 2.5)
+    assert code == expected_code, "the success code was not returned"
 
-    monkeypatch.setattr(doctor.urllib.request, "urlopen", raise_http)
-    expected_code = 401
-    code = doctor.fetch_status("http://auth.test/models", {}, 2.5)
+
+def test_fetch_status_returns_the_code_of_an_http_error() -> None:
+    expected_code = HTTPStatus.UNAUTHORIZED
+    with StatusServer(HTTPStatus.UNAUTHORIZED) as server:
+        code = doctor.fetch_status(f"{server.url}/models", {}, 2.5)
     assert code == expected_code, "the HTTP error code was not returned"
 
 
-def test_fetch_status_raises_os_error_when_unreachable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def raise_url(*_args: object, **_kwargs: object) -> object:
-        reason = "refused"
-        raise urllib.error.URLError(reason)
+def test_fetch_status_returns_the_code_of_a_redirect() -> None:
+    expected_code = HTTPStatus.FOUND
+    with (
+        StatusServer(HTTPStatus.OK) as target,
+        StatusServer(HTTPStatus.FOUND, f"{target.url}/v2/models") as server,
+    ):
+        code = doctor.fetch_status(f"{server.url}/v1/models", {}, 1.5)
+    assert code == expected_code, "the redirect status was not reported"
 
-    monkeypatch.setattr(doctor.urllib.request, "urlopen", raise_url)
+
+def test_fetch_status_does_not_follow_a_redirect() -> None:
+    headers = {"Authorization": "Bearer sk-73-redirect-probe"}
+    expected_empty: list[str] = []
+    with (
+        StatusServer(HTTPStatus.OK) as target,
+        StatusServer(HTTPStatus.TEMPORARY_REDIRECT, f"{target.url}/x") as server,
+    ):
+        doctor.fetch_status(f"{server.url}/api/models", headers, 1.5)
+    assert target.paths == expected_empty, "the API key reached the redirect host"
+
+
+def test_fetch_status_raises_os_error_when_unreachable() -> None:
+    with StatusServer(HTTPStatus.OK) as server:
+        url = f"{server.url}/health"
     expected = "refused"
-    with pytest.raises(OSError, match="refused") as caught:
-        doctor.fetch_status("https://down.test:4443/health", {}, 0.25)
-    assert str(caught.value) == expected, "the unreachable reason was not kept"
+    with pytest.raises(OSError, match=expected) as caught:
+        doctor.fetch_status(url, {}, 0.75)
+    assert expected in str(caught.value), "the unreachable reason was not kept"
 
 
 def test_collect_runs_every_check_in_order(

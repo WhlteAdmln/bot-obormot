@@ -22,6 +22,7 @@ STICKER_MEDIA_PROMPT = "Посмотри на стикер и опиши его.
 IMAGE_MEDIA_PROMPT = "Посмотри на изображение и опиши, что на нём изображено."
 
 GIF_TOO_MANY_FRAMES = "В GIF слишком много кадров."
+GIF_TOO_LARGE_TO_DECODE = "GIF слишком большой для обработки."
 IMAGE_TOO_LARGE = "Изображение слишком большое по размеру."
 _IMAGE_RESOLUTION_PREFIX = "Изображение имеет слишком большое разрешение"
 _IMAGE_RESOLUTION_SUFFIX = "(максимум 40 миллионов пикселей)."

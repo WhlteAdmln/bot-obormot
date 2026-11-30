@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- [#222](https://github.com/WhlteAdmln/bot-obormot/issues/222) A GIF whose canvas pixels × frame count exceed 500 million is refused before its frames are decoded, so one small file can no longer hold a CPU and an animation slot for minutes.
 - [#221](https://github.com/WhlteAdmln/bot-obormot/issues/221) `ffmpeg` and `ffprobe` receive only `PATH` and the locale variables instead of the whole environment of the bot, so tokens and API keys no longer reach them.
 
 ## [0.3.1] - 2026-11-26

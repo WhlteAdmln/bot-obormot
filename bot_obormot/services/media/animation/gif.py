@@ -10,13 +10,21 @@ from PIL import Image
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.animation.jpeg import image_to_bytes
 from bot_obormot.services.media.animation.sampling import sample_frame_indices
-from bot_obormot.services.media.limits import MAX_GIF_FRAMES, MAX_GIF_PIXELS
+from bot_obormot.services.media.limits import (
+    MAX_GIF_DECODED_PIXELS,
+    MAX_GIF_FRAMES,
+    MAX_GIF_PIXELS,
+)
 from bot_obormot.services.media.safety import check_image_size
-from bot_obormot.services.media.texts import GIF_TOO_MANY_FRAMES, IMAGE_TOO_LARGE
+from bot_obormot.services.media.texts import (
+    GIF_TOO_LARGE_TO_DECODE,
+    GIF_TOO_MANY_FRAMES,
+    IMAGE_TOO_LARGE,
+)
 
 
 def _sample_frames(data: bytes) -> list[bytes]:
-    """Decode evenly spaced GIF frames, enforcing the size and frame limits."""
+    """Decode evenly spaced GIF frames within the size, frame and decoding limits."""
     with Image.open(io.BytesIO(data)) as animation:
         # The logical canvas size is available before frame decoding.
         check_image_size(animation, MAX_GIF_PIXELS)
@@ -29,6 +37,13 @@ def _sample_frames(data: bytes) -> list[bytes]:
 
         if total > MAX_GIF_FRAMES:
             msg = GIF_TOO_MANY_FRAMES
+            raise MediaError(msg)
+
+        # Sampling reaches the last frame, so every frame is decoded.
+        width, height = animation.size
+
+        if width * height * total > MAX_GIF_DECODED_PIXELS:
+            msg = GIF_TOO_LARGE_TO_DECODE
             raise MediaError(msg)
 
         indices = sample_frame_indices(total)

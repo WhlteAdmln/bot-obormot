@@ -6,6 +6,7 @@
 from aiogram.filters import CommandObject
 from aiogram.types import Message
 
+from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.admin import texts
 from bot_obormot.handlers.admin.handler.access import audit_denied, is_supervisor
 from bot_obormot.services.audit import audit
@@ -81,7 +82,7 @@ async def cmd_admin_add(
         return
 
     try:
-        user_id = int(argument)
+        user_id = parse_telegram_id(argument)
     except ValueError:
         await message.answer(texts.TELEGRAM_ID_INTEGER_REQUIRED)
         return
@@ -127,7 +128,7 @@ async def cmd_admin_remove(
         return
 
     try:
-        user_id = int(argument)
+        user_id = parse_telegram_id(argument)
     except ValueError:
         await message.answer(texts.TELEGRAM_ID_INTEGER_REQUIRED)
         return

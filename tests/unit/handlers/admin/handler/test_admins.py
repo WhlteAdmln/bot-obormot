@@ -299,6 +299,7 @@ async def test_admin_add_command_passes_the_parsed_id_to_the_database(
         ("", "Укажи Telegram ID пользователя.\nПример: /admin_add 123456789"),
         ("invalid", "⛔ Telegram ID должен быть целым числом."),
         ("0", "⛔ Telegram ID должен быть положительным числом."),
+        ("9223372036854775808", "⛔ Telegram ID должен быть целым числом."),
         (
             str(SUPERVISOR_ID),
             "ℹ️ Этот пользователь уже является Supervisor.",
@@ -321,7 +322,10 @@ async def test_admin_add_rejects_invalid_arguments_and_supervisor(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("arguments", ["", "invalid", "0", str(SUPERVISOR_ID)])
+@pytest.mark.parametrize(
+    "arguments",
+    ["", "invalid", "0", "99999999999999999999", str(SUPERVISOR_ID)],
+)
 async def test_admin_add_with_rejected_arguments_adds_no_admin(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
@@ -402,6 +406,7 @@ async def test_admin_remove_command_passes_the_parsed_id_to_the_database(
         ("", "Укажи Telegram ID пользователя.\nПример: /admin_remove 123456789"),
         ("invalid", "⛔ Telegram ID должен быть целым числом."),
         ("0", "⛔ Telegram ID должен быть положительным числом."),
+        ("18446744073709551616", "⛔ Telegram ID должен быть целым числом."),
         (str(SUPERVISOR_ID), "⛔ Нельзя удалить Supervisor."),
     ],
 )
@@ -421,7 +426,10 @@ async def test_admin_remove_rejects_invalid_arguments_and_supervisor(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("arguments", ["", "invalid", "0", str(SUPERVISOR_ID)])
+@pytest.mark.parametrize(
+    "arguments",
+    ["", "invalid", "0", "9223372036854775809", str(SUPERVISOR_ID)],
+)
 async def test_admin_remove_with_rejected_arguments_removes_no_admin(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],

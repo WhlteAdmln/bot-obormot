@@ -6,6 +6,7 @@
 from aiogram.filters import CommandObject
 from aiogram.types import Message
 
+from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.admin import texts
 from bot_obormot.handlers.admin.handler.access import (
     audit_denied,
@@ -18,7 +19,7 @@ from bot_obormot.settings import Settings
 
 def _parse_target_id(command: CommandObject) -> int | None:
     try:
-        target_id = int((command.args or "").strip())
+        target_id = parse_telegram_id((command.args or "").strip())
     except ValueError:
         return None
     return target_id if target_id > 0 else None

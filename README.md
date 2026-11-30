@@ -19,7 +19,7 @@ Russian version: [README.ru.md](README.ru.md).
 
 ## Installation
 
-You need Linux with glibc, Python 3.11+ with `venv`, `curl`, `sha256sum` and a bot token from [@BotFather](https://t.me/BotFather). Install `ffmpeg` for video support.
+You need a glibc-based Linux distribution (the installer stops on musl-based ones such as Alpine, since CI does not test them), Python 3.11+ with `venv`, `curl`, `sha256sum` and a bot token from [@BotFather](https://t.me/BotFather). Install `ffmpeg` for video support.
 
 ### Installer (recommended)
 

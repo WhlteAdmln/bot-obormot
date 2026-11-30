@@ -19,7 +19,7 @@ English version: [README.md](README.md).
 
 ## Установка
 
-Нужны Linux с glibc, Python 3.11+ с модулем `venv`, `curl`, `sha256sum` и токен бота от [@BotFather](https://t.me/BotFather). Для видео установите `ffmpeg`.
+Нужны дистрибутив Linux на glibc (на дистрибутивах с musl, например Alpine, установщик останавливается, так как CI их не проверяет), Python 3.11+ с модулем `venv`, `curl`, `sha256sum` и токен бота от [@BotFather](https://t.me/BotFather). Для видео установите `ffmpeg`.
 
 ### Установщик (рекомендуется)
 

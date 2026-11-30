@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#225](https://github.com/WhlteAdmln/bot-obormot/issues/225) `normalize_messages()` also neutralizes the full-width `<｜…｜>` control tokens of DeepSeek and the `[SYSTEM_PROMPT]`, `[TOOL_CALLS]` and `[AVAILABLE_TOOLS]` tokens of Mistral in non-system messages.
 - [#232](https://github.com/WhlteAdmln/bot-obormot/issues/232) Tests check that a message after the expired window completes the previous aggregation and is returned on its own, and that a failed wait releases the collected text and forgets the aggregation.
 - [#231](https://github.com/WhlteAdmln/bot-obormot/issues/231) Tests check that `safe_edit` edits with and without HTML formatting, ignores the "message is not modified" error and re-raises other Telegram errors, and that `report_error` sends the error text and logs a failed status edit.
 - [#233](https://github.com/WhlteAdmln/bot-obormot/issues/233) Tests check that `sanitize_html` keeps Telegram and numeric entities, decodes other named entities, escapes unknown ones, and keeps custom emoji and expandable blockquotes only with valid attributes.

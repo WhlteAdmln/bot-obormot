@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#241](https://github.com/WhlteAdmln/bot-obormot/issues/241) `docs/backend-api.md` and `docs/backend-api.openapi.json` describe the requests the bot sends to the transcription and document backend and the responses it accepts, and the contract tests check the bot against them instead of a copy of the audiodoc contract.
 - [#225](https://github.com/WhlteAdmln/bot-obormot/issues/225) `normalize_messages()` also neutralizes the full-width `<｜…｜>` control tokens of DeepSeek and the `[SYSTEM_PROMPT]`, `[TOOL_CALLS]` and `[AVAILABLE_TOOLS]` tokens of Mistral in non-system messages.
 - [#232](https://github.com/WhlteAdmln/bot-obormot/issues/232) Tests check that a message after the expired window completes the previous aggregation and is returned on its own, and that a failed wait releases the collected text and forgets the aggregation.
 - [#231](https://github.com/WhlteAdmln/bot-obormot/issues/231) Tests check that `safe_edit` edits with and without HTML formatting, ignores the "message is not modified" error and re-raises other Telegram errors, and that `report_error` sends the error text and logs a failed status edit.

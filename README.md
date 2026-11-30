@@ -112,7 +112,7 @@ guide.
 ## Documentation
 
 - [Configuration](docs/configuration.md) and [commands](docs/commands.md)
-- [LLM servers](docs/llm-servers.md) and [security](docs/security.md)
+- [LLM servers](docs/llm-servers.md), [backend API](docs/backend-api.md) and [security](docs/security.md)
 - [Architecture](docs/architecture.md) ([Russian](docs/architecture.ru.md))
 - [Contributing](CONTRIBUTING.md), [security policy](SECURITY.md) and
   [changelog](CHANGELOG.md)

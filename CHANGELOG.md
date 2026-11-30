@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#237](https://github.com/WhlteAdmln/bot-obormot/issues/237) The security guide and the architecture document state what `service install --system`, `init`, `config check`, `doctor`, the installer and the log filter actually do with accounts, modes, setting values, dependencies and short secrets.
 - [#236](https://github.com/WhlteAdmln/bot-obormot/issues/236) The LLM server guide lists `POST /apply-template` and states that `auto` probes the tokenizer once and does not fall back to an estimate after a later failure.
 - [#235](https://github.com/WhlteAdmln/bot-obormot/issues/235) The documentation states the cap of 100 context exchanges, what `/forget_me` keeps, that `--env-file` is read first and where the virtual environment lives.
 - [#220](https://github.com/WhlteAdmln/bot-obormot/issues/220) `bot-obormot doctor` does not follow HTTP redirects, so the LLM API key never reaches the redirect target, and reports the redirect status instead.

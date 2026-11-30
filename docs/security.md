@@ -11,10 +11,8 @@
 
 ## Secrets
 
-- `.env` is created with mode 600 and the home directory with mode 700.
-  `bot-obormot doctor` warns when `.env` is readable by other users.
-- `bot-obormot config check` and `doctor` print the names of invalid settings
-  but never their values.
+- `bot-obormot init` creates `.env` with mode 600 and a new home directory with mode 700; it does not change the mode of an existing home directory. `bot-obormot doctor` warns when `.env` is readable by other users.
+- `bot-obormot config check` and `doctor` never print `BOT_TOKEN` or the API keys. Errors of number, boolean and ID list settings show the rejected value, and errors of `SYSTEM_PROMPT_PATH` show the file path.
 - `BOT_TOKEN`, `LLM_API_KEY` and the audiodoc keys must not be committed or
   posted in issues. Rotate a key if it has leaked.
 - `bot-obormot init --token TOKEN` puts the token in the shell history. Edit the file
@@ -28,12 +26,10 @@
 
 ## Installation
 
-- The installer downloads only GitHub Release assets and verifies their SHA-256
-  checksums before installing.
+- The installer verifies the SHA-256 checksums of the GitHub Release assets (the wheel and `constraints.txt`) before installing. pip downloads the dependencies from PyPI at the versions pinned in `constraints.txt`, without hash checking.
 - Docker: the container runs as an unprivileged user with a read-only root file
   system and no extra capabilities (`compose.yaml`).
-- systemd: `bot-obormot service install --system` adds a service account and a
-  file system sandbox. The user unit runs with your own account.
+- systemd: `bot-obormot service install --system` writes a unit that runs as `User=bot-obormot` and `Group=bot-obormot` with a file system sandbox; it does not create that account, so create it before starting the service. The user unit runs with your own account.
 
 ## Stored data
 

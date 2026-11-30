@@ -135,7 +135,7 @@ The daily image cleanup removes media references/images older than 30 days and u
 
 ## 7. Logging and security controls
 
-- `bot_obormot/app/logging_setup.py` configures root logging and attaches `SecretsFilter` to root handlers. Telegram token patterns and configured LLM and audiodoc secrets are redacted from log messages and exception text.
+- `bot_obormot/app/logging_setup.py` configures root logging and attaches `SecretsFilter` to root handlers. Telegram token patterns, Bearer values and configured LLM and audiodoc secrets of at least 8 characters are redacted from log messages and exception text; shorter configured secrets are not redacted.
 - `bot_obormot/common/text.py::log_safe()` escapes CR/LF, replaces non-printable characters, and truncates user-controlled log fields. Audio transcription content is not logged; only the character count is recorded. Service error details are sanitized before logging.
 - `bot_obormot/services/audit.py` writes administrator audit records under the `bot_obormot.audit` logger.
 - `bot_obormot/config/model/` builds `Settings` from the environment (imported as `bot_obormot.settings`); `bot_obormot/app/bootstrap.py` validates the Telegram token format before creating the Bot.
@@ -164,4 +164,4 @@ Each rule below must hold after every change; the test file next to it checks it
 - `/forget_me` additionally deletes the personal system prompt and history limit and keeps other users' data (`tests/unit/services/database/facade/test_history.py`).
 - `/history_clear` and `/forget_me` keep the administrator and block lists unchanged (`tests/unit/services/database/facade/test_history.py`).
 - Context fitting drops the oldest complete exchanges first, keeps the system prompt and the current message, and finds the longest fitting suffix of the history by bisection over the number of dropped exchanges, so the prompt is counted about log2 of the exchange count times (`tests/unit/services/llm/test_fitting.py`).
-- Secrets are not logged: the Telegram token, Bearer values and configured LLM and audiodoc secrets are redacted from log messages and exception text (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).
+- Secrets are not logged: the Telegram token, Bearer values and configured LLM and audiodoc secrets of at least 8 characters are redacted from log messages and exception text (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

@@ -135,7 +135,7 @@ flowchart LR
 
 ## 7. Логирование и меры безопасности
 
-- `bot_obormot/app/logging_setup.py` настраивает корневое логирование и устанавливает `SecretsFilter` на root handlers. Шаблоны Telegram-токена и заданные секреты LLM и audiodoc маскируются в сообщениях лога и тексте исключений.
+- `bot_obormot/app/logging_setup.py` настраивает корневое логирование и устанавливает `SecretsFilter` на root handlers. Шаблоны Telegram-токена, значения Bearer и заданные секреты LLM и audiodoc длиной от 8 символов маскируются в сообщениях лога и тексте исключений; более короткие заданные секреты не маскируются.
 - `bot_obormot/common/text.py::log_safe()` экранирует CR/LF, заменяет непечатаемые символы и обрезает пользовательские поля логов. Текст распознанной речи не записывается; фиксируется только число символов. Детали ответов сервисов очищаются перед логированием.
 - `bot_obormot/services/audit.py` записывает действия администраторов через логгер `bot_obormot.audit`.
 - `bot_obormot/config/model/` строит `Settings` из окружения (импортируется как `bot_obormot.settings`); `bot_obormot/app/bootstrap.py` проверяет формат Telegram-токена до создания Bot.
@@ -164,4 +164,4 @@ flowchart LR
 - `/forget_me` дополнительно удаляет личный системный промпт и лимит истории и не трогает данные других пользователей (`tests/unit/services/database/facade/test_history.py`).
 - `/history_clear` и `/forget_me` не меняют списки администраторов и заблокированных пользователей (`tests/unit/services/database/facade/test_history.py`).
 - Подгонка контекста сначала удаляет самые старые полные обмены, сохраняет системный промпт и текущее сообщение и находит самый длинный помещающийся хвост истории бинарным поиском по числу удалённых обменов, поэтому промпт подсчитывается примерно log2 от числа обменов раз (`tests/unit/services/llm/test_fitting.py`).
-- Секреты не попадают в логи: токен Telegram, значения Bearer и настроенные секреты LLM и audiodoc вырезаются из сообщений логов и текста исключений (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).
+- Секреты не попадают в логи: токен Telegram, значения Bearer и настроенные секреты LLM и audiodoc длиной от 8 символов вырезаются из сообщений логов и текста исключений (`tests/unit/test_log_filters.py`, `tests/unit/app/test_logging_setup.py`).

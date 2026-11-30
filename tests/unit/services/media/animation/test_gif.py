@@ -12,7 +12,11 @@ from PIL import Image
 
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.animation import gif
-from bot_obormot.services.media.texts import GIF_TOO_MANY_FRAMES, IMAGE_TOO_LARGE
+from bot_obormot.services.media.texts import (
+    GIF_TOO_LARGE_TO_DECODE,
+    GIF_TOO_MANY_FRAMES,
+    IMAGE_TOO_LARGE,
+)
 
 
 def _tiny_gif(width: int, height: int) -> bytes:
@@ -87,4 +91,25 @@ def test_gif_at_the_frame_count_limit_is_accepted(
     expected_empty = ""
     assert _refusal(_animated_gif(3, (2, 2))) == expected_empty, (
         "a GIF at the limit must pass"
+    )
+
+
+def test_gif_over_the_decoded_pixel_limit_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    limit = 5 * 3 * 4 - 1
+    monkeypatch.setattr(gif, "MAX_GIF_DECODED_PIXELS", limit)
+    assert _refusal(_animated_gif(4, (5, 3))) == GIF_TOO_LARGE_TO_DECODE, (
+        "a GIF over the decoded pixel limit must be refused"
+    )
+
+
+def test_gif_at_the_decoded_pixel_limit_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    limit = 7 * 2 * 3
+    monkeypatch.setattr(gif, "MAX_GIF_DECODED_PIXELS", limit)
+    expected_empty = ""
+    assert _refusal(_animated_gif(3, (7, 2))) == expected_empty, (
+        "a GIF at the decoded pixel limit must pass"
     )

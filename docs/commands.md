@@ -35,7 +35,7 @@ commands than regular users.
 | --- | --- |
 | `/admin` | Open the administration panel. |
 | `/admins` | List the administrators. |
-| `/admin_add ID` | Add an administrator. |
+| `/admin_add ID` | Add an administrator. A blocked user is refused; lift the block with `/unban ID` first. |
 | `/admin_remove ID` | Remove an administrator. |
 
 ## Console commands

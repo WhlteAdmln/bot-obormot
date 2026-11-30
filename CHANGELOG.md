@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#227](https://github.com/WhlteAdmln/bot-obormot/issues/227) `/admin_add` refuses a blocked user and asks to lift the block with `/unban` first.
 - [#229](https://github.com/WhlteAdmln/bot-obormot/issues/229) `process_chat` appends each streamed token to the accumulated reply text instead of joining all received tokens on every token.
 - [#196](https://github.com/WhlteAdmln/bot-obormot/issues/196) `Dockerfile` pins the `python:3.12-slim` base image by digest, so every build of a commit uses the same base and Renovate proposes digest updates.
 - [#200](https://github.com/WhlteAdmln/bot-obormot/issues/200) `LLMClient.health_check` maps its network errors to the failure text in a helper and has three returns instead of four.

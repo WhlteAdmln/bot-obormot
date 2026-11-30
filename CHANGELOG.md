@@ -23,6 +23,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#215](https://github.com/WhlteAdmln/bot-obormot/issues/215) ffmpeg decodes only the first video stream, the one whose resolution was checked, so a file with a larger second stream no longer bypasses the pixel limit.
 - [#211](https://github.com/WhlteAdmln/bot-obormot/issues/211) `docs/architecture.md` names the text of documents, voice transcripts and file names as what the default system prompt frames as data, matching the prompt, instead of captions.
 
 ### Removed

@@ -139,7 +139,7 @@ def _write_filter_script(working_directory: Path, duration: float) -> None:
 
 
 def _run_ffmpeg(working_directory: Path) -> None:
-    """Extract the bounded PNG frames with resource and protocol limits."""
+    """Extract bounded PNG frames of the probed stream with resource limits."""
     result = run_program(
         "ffmpeg",
         [
@@ -155,6 +155,8 @@ def _run_ffmpeg(working_directory: Path) -> None:
             "1",
             "-i",
             "animation.webm",
+            "-map",
+            "0:v:0",
             "-filter_script:v",
             "video_filter.txt",
             "-y",

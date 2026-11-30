@@ -12,9 +12,9 @@ commands than regular users.
 | --- | --- |
 | `/start` | Show the help message and register the command menu. |
 | `/history` | Show the history limit. |
-| `/history_limit N` | Change the number of exchanges that are sent as context, from 1 to 30. Administrators and the supervisor can set up to `MAX_HISTORY_EXCHANGES`. |
+| `/history_limit N` | Change the number of exchanges that are sent as context, from 1 to 30. Administrators and the supervisor can set up to `MAX_HISTORY_EXCHANGES`. At most 100 exchanges are sent as context, whatever the limit. |
 | `/history_clear` | Delete the conversation history. |
-| `/forget_me` | Delete all data stored about the user. |
+| `/forget_me` | Delete the conversation history with its images, the personal system prompt and the personal history limit. The administrator and block lists stay unchanged. |
 | `/prompt` | Show the current system prompt. |
 | `/prompt_set` | Set a personal system prompt. |
 | `/prompt_reset` | Return to the default system prompt. |

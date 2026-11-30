@@ -9,8 +9,9 @@ template. Run `bot-obormot config check` to validate the settings and
 
 The application home directory is `BOT_OBORMOT_HOME` and defaults to
 `~/bot-obormot` (`/data` in the Docker image). Relative paths in the settings
-are resolved against it. The `.env` file is read from the home directory first,
-then from the current working directory. Variables that are already set in the
+are resolved against it. The file given with `--env-file` is read first, then
+`.env` from the home directory, then `.env` from the current working directory;
+a value from an earlier file wins. Variables that are already set in the
 process environment always win over `.env` values.
 
 ## Settings
@@ -47,7 +48,7 @@ See [LLM servers](llm-servers.md) for server compatibility.
 | `LLM_CONTEXT_SIZE` | empty | Context size in tokens. Set it when the server does not report it. |
 | `LLM_TOKEN_COUNTING` | `auto` | `auto`, `llamacpp` or `estimate`. |
 | `LLM_MAX_CONCURRENT_GENERATIONS` | `1` | Number of generations that run at the same time. |
-| `MAX_HISTORY_EXCHANGES` | `1000` | Upper bound of the history limit that administrators and the supervisor can set for themselves and for other users. A regular user can set at most the default limit of 30 exchanges, which is not configurable. |
+| `MAX_HISTORY_EXCHANGES` | `1000` | Upper bound of the history limit that administrators and the supervisor can set for themselves and for other users. A regular user can set at most the default limit of 30 exchanges, which is not configurable. At most 100 exchanges are sent as context, whatever the limit. |
 | `MAX_STORED_EXCHANGES` | `2000` | Number of exchanges kept per user in SQLite. |
 
 ### System prompt
@@ -95,4 +96,4 @@ disable both features.
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `BOT_OBORMOT_HOME` | `~/bot-obormot` | Application home directory. It holds `.env`, `data/` and the virtual environment. |
+| `BOT_OBORMOT_HOME` | `~/bot-obormot` | Application home directory. It holds `.env` and `data/`; `install.sh` also puts the virtual environment there. The Docker image sets it to `/data` and installs the package into the system Python. |

@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#235](https://github.com/WhlteAdmln/bot-obormot/issues/235) The documentation states the cap of 100 context exchanges, what `/forget_me` keeps, that `--env-file` is read first and where the virtual environment lives.
 - [#220](https://github.com/WhlteAdmln/bot-obormot/issues/220) `bot-obormot doctor` does not follow HTTP redirects, so the LLM API key never reaches the redirect target, and reports the redirect status instead.
 - [#219](https://github.com/WhlteAdmln/bot-obormot/issues/219) A malformed LLM stream chunk or a tokenizer reply that is not a JSON object raises `LLMAPIError`, so the user gets the LLM error text and the log names the malformed response.
 - [#218](https://github.com/WhlteAdmln/bot-obormot/issues/218) Tags inside `<pre>` and `<code>` of an HTML reply are shown as text, so Telegram accepts the reply and the rest keeps its formatting.

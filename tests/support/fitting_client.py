@@ -47,6 +47,7 @@ class MeasuringFittingClient:
         self.settings = replace(Settings(), **changes)
         self.context_size = context_size
         self.counting_mode = counting_mode
+        self.counted_prompts = 0
 
     async def get_context_size(self) -> int:
         """Returns the configured context size."""
@@ -68,9 +69,9 @@ class MeasuringFittingClient:
             1 for message in messages for part in _parts(message) if _is_image(part)
         )
 
-    @staticmethod
-    async def count_tokens(messages: Sequence[Mapping[str, object]]) -> int:
+    async def count_tokens(self, messages: Sequence[Mapping[str, object]]) -> int:
         """Counts the tokens of the messages from their text length."""
+        self.counted_prompts += 1
         return sum(
             MESSAGE_OVERHEAD_TOKENS
             + sum(_text_length(part) for part in _parts(message))

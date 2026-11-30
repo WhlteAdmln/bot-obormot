@@ -74,18 +74,126 @@ def _from_first_user_message(history: list[ChatMessage]) -> list[ChatMessage]:
     return []
 
 
+def _exchange_starts(history: list[ChatMessage]) -> tuple[list[int], bool]:
+    """Return the history offsets where kept suffixes may start.
+
+    Offset ``k`` keeps ``history[k:]``; each step drops one user message and
+    the assistant reply after it. The flag is true when the history ends the
+    sequence early because a dropped exchange would not start with a user message.
+    """
+    starts = [0]
+    index = 0
+    while index < len(history):
+        if history[index].get("role") != ROLE_USER:
+            return starts, True
+        index += 1
+        if index < len(history) and history[index].get("role") == ROLE_ASSISTANT:
+            index += 1
+        starts.append(index)
+    return starts, False
+
+
+@dataclass(frozen=True, slots=True)
+class _Budget:
+    """Token budget of the request apart from the image reserve."""
+
+    context_size: int
+    max_tokens: int
+    safety_margin: int
+
+    def available(self, image_count: int) -> int:
+        """Return the prompt tokens available for messages with the images."""
+        reserved = self.max_tokens + self.safety_margin
+        return self.context_size - reserved - IMAGE_TOKEN_RESERVE * image_count
+
+
+@dataclass(frozen=True, slots=True)
+class _Candidates:
+    """Requests that keep a shorter suffix of the history at each step."""
+
+    client: FittingClient
+    budget: _Budget
+    messages: list[ChatMessage]
+    starts: list[int]
+    history_length: int
+
+    async def fit(self, step: int) -> ContextFit | None:
+        """Return the fit of the request after ``step`` dropped exchanges."""
+        candidate = [
+            self.messages[0],
+            *self.messages[1:-1][self.starts[step] :],
+            self.messages[-1],
+        ]
+        available_tokens = self.budget.available(self.client.count_images(candidate))
+        token_count = await self.client.count_tokens(candidate)
+        if token_count > available_tokens:
+            logger.debug("Context overflow: %s dropped exchanges do not fit", step)
+            return None
+        kept_history = len(candidate) - _PINNED_MESSAGES
+        return ContextFit(
+            messages=candidate,
+            prompt_tokens=token_count,
+            dropped_history_messages=self.history_length - kept_history,
+        )
+
+    async def first_fit(self) -> ContextFit | None:
+        """Return the fit with the fewest dropped exchanges, if any step fits.
+
+        The full history is tried first; otherwise the steps are bisected.
+        """
+        fit = await self.fit(0)
+        if fit is not None:
+            return fit
+        # Invariant: step ``low`` does not fit; step ``high`` fits or is past
+        # the last step, and ``fit`` holds the fit of step ``high``.
+        low, high = 0, len(self.starts)
+        while high - low > 1:
+            middle = (low + high) // 2
+            candidate_fit = await self.fit(middle)
+            if candidate_fit is None:
+                low = middle
+            else:
+                high, fit = middle, candidate_fit
+        return fit
+
+
+def _log_fit(fit: ContextFit, client: FittingClient, budget: _Budget) -> None:
+    """Log the token budget of the fitted request."""
+    image_count = client.count_images(fit.messages)
+    logger.info(
+        (
+            "Context fit: prompt_tokens=%s, input_budget=%s, "
+            "context_window=%s, output_reserve=%s, safety_margin=%s, "
+            "images=%s, image_reserve=%s, history_messages=%s"
+        ),
+        fit.prompt_tokens,
+        budget.available(image_count),
+        budget.context_size,
+        budget.max_tokens,
+        budget.safety_margin,
+        image_count,
+        IMAGE_TOKEN_RESERVE * image_count,
+        len(fit.messages) - _PINNED_MESSAGES,
+    )
+
+
 async def fit_messages_to_context(
     client: FittingClient,
     system_prompt: str,
     history: list[ChatMessage],
     user_message: object,
 ) -> ContextFit:
-    """Fit the largest possible history into the model context."""
+    """Fit the largest possible history into the model context.
+
+    The number of dropped exchanges is found by bisection, so the prompt is
+    counted about ``log2(exchanges)`` times instead of once per exchange.
+    """
     context_size = await client.get_context_size()
     counting_mode = await client.get_token_counting_mode()
     safety_margin = CONTEXT_SAFETY_MARGIN
     if counting_mode == COUNTING_MODE_ESTIMATE:
         safety_margin += math.ceil(context_size * ESTIMATE_CONTEXT_SAFETY_FACTOR)
+    budget = _Budget(context_size, client.settings.LLM_MAX_TOKENS, safety_margin)
 
     messages = client.normalize_messages(
         [
@@ -95,67 +203,22 @@ async def fit_messages_to_context(
         ]
     )
 
-    while True:
-        # The number of images changes when older exchanges are removed.
-        image_count = client.count_images(messages)
+    # Dropping exchanges only removes images, so the full history has the
+    # smallest budget.
+    if budget.available(client.count_images(messages)) <= 0:
+        msg = "Not enough context space for the request."
+        raise InputTooLongError(msg)
 
-        image_reserved_tokens = IMAGE_TOKEN_RESERVE * image_count
-        reserved_tokens = (
-            client.settings.LLM_MAX_TOKENS + safety_margin + image_reserved_tokens
-        )
-
-        available_tokens = context_size - reserved_tokens
-
-        if available_tokens <= 0:
-            msg = "Not enough context space for the request."
-            raise InputTooLongError(msg)
-
-        token_count = await client.count_tokens(messages)
-
-        if token_count <= available_tokens:
-            fit = ContextFit(
-                messages=messages,
-                prompt_tokens=token_count,
-                dropped_history_messages=(
-                    len(history) - (len(messages) - _PINNED_MESSAGES)
-                ),
-            )
-            logger.info(
-                (
-                    "Context fit: prompt_tokens=%s, input_budget=%s, "
-                    "context_window=%s, output_reserve=%s, safety_margin=%s, "
-                    "images=%s, image_reserve=%s, history_messages=%s"
-                ),
-                fit.prompt_tokens,
-                available_tokens,
-                context_size,
-                client.settings.LLM_MAX_TOKENS,
-                safety_margin,
-                image_count,
-                image_reserved_tokens,
-                len(fit.messages) - _PINNED_MESSAGES,
-            )
-            return fit
-
-        # Only the system prompt and current user message remain;
-        # even these do not fit into the available context.
-        if len(messages) <= _PINNED_MESSAGES:
-            msg = "Message is too large for the model context."
-            raise InputTooLongError(msg)
-
-        # History must be organized in user/assistant pairs.
-        if messages[1].get("role") != ROLE_USER:
+    starts, invalid_tail = _exchange_starts(messages[1:-1])
+    fit = await _Candidates(client, budget, messages, starts, len(history)).first_fit()
+    if fit is None:
+        if invalid_tail:
             msg = "Invalid history: expected a user message"
             raise LLMUnavailableError(msg)
+        # Only the system prompt and current user message remain;
+        # even these do not fit into the available context.
+        msg = "Message is too large for the model context."
+        raise InputTooLongError(msg)
 
-        # Remove the oldest user message.
-        messages.pop(1)
-
-        # Remove the following assistant response, if present.
-        if (
-            len(messages) > _PINNED_MESSAGES
-            and messages[1].get("role") == ROLE_ASSISTANT
-        ):
-            messages.pop(1)
-
-        logger.debug("Context overflow: removed oldest history exchange")
+    _log_fit(fit, client, budget)
+    return fit

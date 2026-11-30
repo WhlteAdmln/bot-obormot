@@ -29,14 +29,17 @@ flowchart LR
 - `bot_obormot/app/bootstrap.py` applies `umask(0o077)`, configures logging and secret filtering, enables Pillow limits, logs the access mode, validates `BOT_TOKEN`, creates the Bot/Dispatcher, and configures routers.
 - `bot_obormot/app/lifecycle.py` connects SQLite, starts the LLM client, starts the named periodic image-cleanup task, and starts Telegram polling. On shutdown it cancels and awaits cleanup, closes the database connection when its `async with` block exits, and then closes the LLM client and the Telegram session.
 - `bot_obormot/app/background/image_cleanup.py` invokes image cleanup once per day with a 30-day media-retention period and a 24-hour grace period for orphaned images.
+- `bot_obormot/config/prompts.py` loads the default system prompt from the package and the file set by `SYSTEM_PROMPT_PATH`; `bot_obormot/config/token.py` checks the Telegram token format for startup, `init` and `doctor`.
 - `bot_obormot/env_readers.py` holds the environment readers and `load_env_file()`, which loads `<home>/.env` and then `./.env`. The home directory is `BOT_OBORMOT_HOME` (default `~/bot-obormot`); relative paths such as `DATABASE_PATH` resolve against it. `bot_obormot/config/model/` builds `Settings` with `load_settings()`: `schema.py` holds the `Settings` dataclass, `readers.py` the typed readers that collect errors, `loader.py` the validation and `ConfigError`, and `cache.py` the process-wide `get_settings()` cache; nothing reads the environment at import time.
 
 ## 3. Telegram layer, access, and administration
 
 ### Middleware and access rules
 
+- `bot_obormot/middlewares/correlation_id.py` puts the Telegram update ID into the context variable of `bot_obormot/log_context.py`, whose `CorrelationIdFilter` adds it to every log record.
 - `bot_obormot/middlewares/throttle.py` permits up to 10 message events per user in a rolling 10-second window. It keeps a bounded LRU-like record for at most 5,000 users and silently drops excess events.
 - `bot_obormot/middlewares/access.py` rejects events without a sender and ignores non-private chats. Denial notifications are sent at most once per user per 60 seconds; the tracking dictionary is bounded.
+- `bot_obormot/middlewares/temporary_messages/` deletes the temporary service messages of the bot (status notes, the `/start` greeting, the unknown-command reply and the prompt dialog) when the user sends the next message; it keeps the prompt dialog while a new prompt is being entered.
 - `bot_obormot/services/access/roles.py` contains pure Supervisor/admin/allowlist membership helpers.
 - `bot_obormot/services/access/service.py` applies access policy. The Supervisor is always admitted. For other users, persistent SQLite blocks are checked before database-admin, `ALLOW_ALL_USERS`, and `ALLOWED_USERS` admission.
 - `UserLocks` in `bot_obormot/services/chat/locks.py` serializes work per user and counts active/waiting requests. The application creates one instance at startup and passes it to `chat.create_router()` in `ChatRuntime` (`bot_obormot/app/routers.py`). `bot_obormot/handlers/chat/handler.py` allows at most 3 pending/active requests for one user.
@@ -51,15 +54,16 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`, and prompt FSM handling.
 - `bot_obormot/handlers/chat/` — incoming-message coordination and Telegram response delivery.
 - `bot_obormot/handlers/fallback/` — fallback handling for unsupported input/states.
+- `bot_obormot/fsm/` holds the prompt dialog state `PromptStates` and the FSM storage keys of the temporary messages that the handlers and the cleanup middleware share.
 - `bot_obormot/handlers/routers.py` is only a router aggregator. It exports `create_router`; it is not a compatibility-shim collection.
 
-Administrative actions use `bot_obormot/services/audit.py` and emit `AUDIT action=... actor=... target=... result=...` records. Admin add/remove, ban/unban, history-limit changes for another user, and denied calls to administrative handlers are logged.
+Administrative actions use `bot_obormot/services/audit.py` and emit `AUDIT action=... actor=... target=... result=...` records. Admin add/remove, ban/unban, history-limit changes for another user, and calls of `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban` and `/unban` denied for lack of rights are logged. A non-administrator's `/history_limit ID N` and a `/health` refused because the database could not check the rights are not logged.
 
 ## 4. Chat and LLM request pipeline
 
 ### Input preparation
 
-`bot_obormot/services/chat/input/` separates inspection, preparation, content construction, saved-history text, and media/audio/document parts. `prepare_message()` orchestrates audio, media, and document handling. User content and saved text are separate values: multimodal payloads can be sent to the model while the database stores a textual representation plus media references.
+`bot_obormot/services/chat/input/` separates inspection, preparation, content construction, saved-history text, and media/audio/document parts. `prepare_message()` orchestrates audio, media, and document handling. `bot_obormot/services/chat/incoming_log.py` logs the content type of every incoming message, and `bot_obormot/services/telegram/chat_action.py` keeps the "typing" status active while a request is processed. User content and saved text are separate values: multimodal payloads can be sent to the model while the database stores a textual representation plus media references.
 
 Long plain-text messages are combined by `bot_obormot/services/chat/aggregation/aggregator.py`. Only ordinary text messages are aggregated; audio, media, and documents are not. The continuation window is 3 seconds. The aggregator retains strong references to its background tasks and uses `MAX_INPUT_TEXT_LENGTH` as the threshold for refusing further continuation; the final combined text is validated against 12,288 characters.
 
@@ -88,6 +92,7 @@ Responses are delivered by `bot_obormot/services/chat/streaming/` and prepared b
 - **Streaming.** While the model is generating, the partial text is shown without `parse_mode`, because incomplete markup cannot be parsed reliably.
 - **Format detection.** The final text is classified once: Markdown is converted to MarkdownV2 (`parse_mode=MarkdownV2`), Telegram HTML is sanitized to the supported tags and attributes (`parse_mode=HTML`), with tags inside `<pre>` and `<code>` shown as text (except a `<code>` directly inside `<pre>`, which names the language), and plain text is sent without `parse_mode`. Code is ignored during detection. Mixed or ambiguous text (Markdown with HTML tags, unbalanced tags) is sent as plain text. Both MarkdownV2 and HTML keep a link only for the `http`, `https`, `tg` and `mailto` schemes (`formatting/links.py`); any other link is shown as text.
 - **Splitting.** The original text is split to the Telegram limit before conversion, at block boundaries; a fenced code block that has to be split is closed and reopened in every part.
+- **Status edits.** `bot_obormot/services/chat/reporting.py` edits the status message and ignores Telegram's `message is not modified`; it also shows an error to the user and logs a failure to send it.
 - **Fallback.** If Telegram answers `can't parse entities` (or `can't find end of the entity`), the message is sent or edited once more without `parse_mode`, using the original LLM text and the same `reply_parameters`; a failed retry is logged. Other errors are not retried, and network errors or server errors, whose delivery status is unknown, never cause a second message.
 
 ### Error handling
@@ -108,6 +113,8 @@ All application errors derive from `AppError` in `bot_obormot/errors/`. Every co
 - Video containers are checked as WEBM/MP4. `ffprobe` and `ffmpeg` are limited by a 30-second process timeout; protocol access is restricted to local files; decoding is limited to one thread and to the first video stream, whose size and duration are checked; source video frames are capped at a 3,840 × 2,160 pixel-count budget, duration at 30 seconds, extraction at 6 frames, and one allocation is capped at 1 GiB. Both programs receive only the locale variables (`LANG`, `LANGUAGE`, `LC_*`) and a `PATH` of their own directory followed by the system default search path, so no token or API key reaches them.
 - At most 2 animation jobs run concurrently.
 
+`bot_obormot/common/process.py` is the one place that starts external programs (`ffprobe`, `ffmpeg` and `systemctl`): it rejects a program name that is a path or an option, resolves it on `PATH`, runs it without a shell and can narrow its environment as described above.
+
 The video path requires `ffmpeg` and `ffprobe` on `PATH`.
 
 ### audiodoc: audio and documents
@@ -116,6 +123,7 @@ The video path requires `ffmpeg` and `ffprobe` on `PATH`.
 - audiodoc is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty.
 - Each feature has its own base URL, so the two can use different backends, and `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` add separate optional Bearer authorization headers. The deprecated `AUDIODOC_*` settings fill them while the new names are unset. Use HTTPS when audiodoc is remote; API keys do not encrypt HTTP traffic.
 - See the [audiodoc repository](https://github.com/WhlteAdmln/audiodoc) for supported document formats, server configuration and its guide for connecting the bot.
+- `bot_obormot/services/backend_http.py` holds the HTTP code both clients share: the endpoint URL, the multipart form, the Bearer header and a POST that reads a size-limited body.
 - `bot_obormot/common/http_limits.py` reads response bodies incrementally in 64 KiB chunks, with a 2 MiB limit for successful service responses and a 2 KiB limit for HTTP error-body reads.
 
 ## 6. SQLite and local files

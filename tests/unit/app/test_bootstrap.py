@@ -817,6 +817,22 @@ def test_log_ignored_settings_warns_about_admin_ids(
     ), "the ignored ADMIN_IDS was not logged as a warning"
 
 
+def test_log_deprecated_settings_warns_about_an_audiodoc_setting(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    environ = {"AUDIODOC_AUDIO_KEY": "k-Ω-55", "SUPERVISOR_ID": "702"}
+    expected_message = "AUDIODOC_AUDIO_KEY is deprecated"
+    expected_level = "WARNING"
+
+    with caplog.at_level(logging.DEBUG, logger="bot_obormot.main"):
+        bootstrap.log_deprecated_settings(environ)
+
+    assert any(
+        record.levelname == expected_level and expected_message in record.message
+        for record in caplog.records
+    ), "the deprecated AUDIODOC_AUDIO_KEY was not logged as a warning"
+
+
 @pytest.fixture(name="created_tokens")
 def fixture_created_tokens(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace the Telegram Bot class with a recorder of created tokens."""

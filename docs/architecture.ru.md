@@ -112,9 +112,9 @@ flowchart LR
 
 ### audiodoc: аудио и документы
 
-- `bot_obormot/services/audio/client.py` отправляет аудио в [audiodoc](https://github.com/WhlteAdmln/audiodoc), а `bot_obormot/services/documents/client.py` отправляет в него документы и проверяет структуру ответа. Оба клиента дописывают путь эндпоинта (`/transcribe`, `/process-document`) к `AUDIODOC_URL`.
-- audiodoc необязателен. Обработка аудио и документов отключается целиком, если `AUDIODOC_URL` пуст.
-- Настройки `AUDIODOC_*` подключают обе функции к одному сервису audiodoc: `AUDIODOC_URL` — базовый URL, а `AUDIODOC_AUDIO_KEY` и `AUDIODOC_DOCUMENT_KEY` добавляют отдельные необязательные Bearer-заголовки. Для удалённого audiodoc используйте HTTPS: API-ключ не шифрует HTTP-трафик.
+- `bot_obormot/services/audio/client.py` отправляет аудио в [audiodoc](https://github.com/WhlteAdmln/audiodoc), а `bot_obormot/services/documents/client.py` отправляет в него документы и проверяет структуру ответа. Они дописывают путь эндпоинта к `TRANSCRIPTION_BASE_URL` (`/transcribe`) и `DOCUMENT_BASE_URL` (`/process-document`).
+- audiodoc необязателен. Обработка аудио отключается, если пуст `TRANSCRIPTION_BASE_URL`, а обработка документов — если пуст `DOCUMENT_BASE_URL`.
+- У каждой функции свой базовый URL, поэтому они могут работать с разными бэкендами, а `TRANSCRIPTION_API_KEY` и `DOCUMENT_API_KEY` добавляют отдельные необязательные Bearer-заголовки. Устаревшие настройки `AUDIODOC_*` заполняют их, пока новые имена не заданы. Для удалённого audiodoc используйте HTTPS: API-ключ не шифрует HTTP-трафик.
 - Поддерживаемые форматы документов, настройки сервера и руководство по подключению бота описаны в [репозитории audiodoc](https://github.com/WhlteAdmln/audiodoc).
 - `bot_obormot/common/http_limits.py` читает ответы потоково чанками по 64 КиБ: успешное тело ограничено 2 МиБ, чтение тела HTTP-ошибки — 2 КиБ.
 

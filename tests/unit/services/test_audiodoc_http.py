@@ -16,7 +16,6 @@ from bot_obormot.services.audiodoc_http import (
     require_base_url,
 )
 from tests.support.audio_documents import FakeHTTPResponse, FakeHTTPSession
-from tests.support.settings import make_settings
 
 
 def test_endpoint_url_keeps_the_base_path_and_query() -> None:
@@ -31,10 +30,11 @@ def test_bearer_headers_are_empty_without_a_key() -> None:
 
 
 def test_require_base_url_rejects_missing_url() -> None:
-    settings = make_settings(AUDIODOC_URL="")
-    expected = "AUDIODOC_URL is not configured"
+    base_url = ""
+    name = "TRANSCRIPTION_BASE_URL"
+    expected = "TRANSCRIPTION_BASE_URL is not configured"
     with pytest.raises(AudiodocUnavailableError, match="not configured") as caught:
-        require_base_url(settings, AudiodocUnavailableError)
+        require_base_url(base_url, name, AudiodocUnavailableError)
     assert str(caught.value) == expected, "a missing URL was not rejected"
 
 

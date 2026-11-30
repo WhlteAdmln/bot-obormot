@@ -6,6 +6,7 @@
 from collections.abc import Mapping
 from pathlib import Path
 
+from bot_obormot.config.model.deprecated import effective_setting_name
 from bot_obormot.config.model.readers import EnvironmentReader
 from bot_obormot.config.model.schema import Settings
 from bot_obormot.config.prompts import load_system_prompt_file
@@ -27,6 +28,9 @@ class _SettingsLoader:
     def __init__(self, environ: Mapping[str, str]) -> None:
         self.reader = EnvironmentReader(environ)
         self.defaults = Settings()
+
+    def _name(self, name: str) -> str:
+        return effective_setting_name(name, self.reader.environ)
 
     def _read_token_counting(self) -> str:
         value = self.reader.read_str(
@@ -152,28 +156,33 @@ class _SettingsLoader:
             DATABASE_PATH=self._read_database_path(),
             SYSTEM_PROMPT_PATH=system_prompt_path,
             DEFAULT_SYSTEM_PROMPT=self._read_system_prompt(system_prompt_path),
-            AUDIODOC_URL=self.reader.read_str(
-                "AUDIODOC_URL",
-                defaults.AUDIODOC_URL,
+            TRANSCRIPTION_BASE_URL=self.reader.read_str(
+                self._name("TRANSCRIPTION_BASE_URL"),
+                defaults.TRANSCRIPTION_BASE_URL,
                 strip=True,
             ).rstrip("/"),
-            AUDIODOC_AUDIO_KEY=self.reader.read_str(
-                "AUDIODOC_AUDIO_KEY",
-                defaults.AUDIODOC_AUDIO_KEY,
+            TRANSCRIPTION_API_KEY=self.reader.read_str(
+                self._name("TRANSCRIPTION_API_KEY"),
+                defaults.TRANSCRIPTION_API_KEY,
                 strip=True,
             ),
-            AUDIODOC_DOCUMENT_KEY=self.reader.read_str(
-                "AUDIODOC_DOCUMENT_KEY",
-                defaults.AUDIODOC_DOCUMENT_KEY,
+            TRANSCRIPTION_TIMEOUT=self.reader.read_int(
+                self._name("TRANSCRIPTION_TIMEOUT"),
+                defaults.TRANSCRIPTION_TIMEOUT,
+            ),
+            DOCUMENT_BASE_URL=self.reader.read_str(
+                self._name("DOCUMENT_BASE_URL"),
+                defaults.DOCUMENT_BASE_URL,
+                strip=True,
+            ).rstrip("/"),
+            DOCUMENT_API_KEY=self.reader.read_str(
+                self._name("DOCUMENT_API_KEY"),
+                defaults.DOCUMENT_API_KEY,
                 strip=True,
             ),
-            AUDIODOC_AUDIO_TIMEOUT=self.reader.read_int(
-                "AUDIODOC_AUDIO_TIMEOUT",
-                defaults.AUDIODOC_AUDIO_TIMEOUT,
-            ),
-            AUDIODOC_DOCUMENT_TIMEOUT=self.reader.read_int(
-                "AUDIODOC_DOCUMENT_TIMEOUT",
-                defaults.AUDIODOC_DOCUMENT_TIMEOUT,
+            DOCUMENT_TIMEOUT=self.reader.read_int(
+                self._name("DOCUMENT_TIMEOUT"),
+                defaults.DOCUMENT_TIMEOUT,
             ),
         )
 

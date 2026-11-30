@@ -18,7 +18,7 @@ from bot_obormot.services.audio.client import transcribe_audio
 from bot_obormot.services.documents.client import process_document
 from bot_obormot.settings import Settings
 from tests.support.fake_audiodoc import FakeAudiodoc, FakeResponseOptions
-from tests.support.settings import make_settings
+from tests.support.settings import make_backend_settings
 
 _FIXTURE_PATH = (
     Path(__file__).resolve().parents[2]
@@ -30,10 +30,10 @@ _FIXTURE_PATH = (
 
 def _bot_settings(server: FakeAudiodoc, **overrides: object) -> Settings:
     """Build settings that point both real bot clients at the fake server."""
-    return make_settings(
-        AUDIODOC_URL=server.base_url.rstrip("/"),
-        AUDIODOC_AUDIO_KEY=server.whisper_api_key,
-        AUDIODOC_DOCUMENT_KEY=server.document_api_key,
+    return make_backend_settings(
+        server.base_url,
+        server.whisper_api_key,
+        server.document_api_key,
         **overrides,
     )
 
@@ -169,7 +169,7 @@ async def test_fake_audiodoc_can_return_invalid_json() -> None:
 @pytest.mark.asyncio
 async def test_fake_audiodoc_can_delay_a_response() -> None:
     async with FakeAudiodoc() as server:
-        settings = _bot_settings(server, AUDIODOC_AUDIO_TIMEOUT=0.01)
+        settings = _bot_settings(server, TRANSCRIPTION_TIMEOUT=0.01)
         server.set_behavior(
             "transcribe",
             FakeResponseOptions(delay=0.05),

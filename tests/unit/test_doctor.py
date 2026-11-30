@@ -370,17 +370,17 @@ def test_check_llm_server_makes_no_request_offline(
     assert calls == expected_empty, "the offline check made a request"
 
 
-def test_check_audiodoc_passes_when_the_service_answers(
+def test_check_transcription_backend_passes_when_the_service_answers(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 200)
-    settings = Settings(AUDIODOC_URL="http://audio.test:8000")
+    settings = Settings(TRANSCRIPTION_BASE_URL="http://audio.test:8000")
     expected_status = "OK"
-    result = doctor.check_audiodoc(settings, offline=False)
+    result = doctor.check_transcription_backend(settings, offline=False)
     assert result.status == expected_status, "an answering service was rejected"
 
 
-def test_check_audiodoc_requests_the_health_endpoint(
+def test_check_transcription_backend_requests_the_health_endpoint(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     seen: list[str] = []
@@ -391,41 +391,94 @@ def test_check_audiodoc_requests_the_health_endpoint(
         return 200
 
     monkeypatch.setattr(doctor, "fetch_status", fake_status)
-    settings = Settings(AUDIODOC_URL="http://user:pw@audio.test:8000")
+    settings = Settings(TRANSCRIPTION_BASE_URL="http://user:pw@audio.test:8000")
     expected_urls = ["http://user:pw@audio.test:8000/health"]
-    doctor.check_audiodoc(settings, offline=False)
+    doctor.check_transcription_backend(settings, offline=False)
     assert seen == expected_urls, "the health endpoint was not requested"
 
 
-def test_check_audiodoc_hides_url_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_check_transcription_backend_hides_url_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 200)
     url_credential = "pässwort-31"
-    settings = Settings(AUDIODOC_URL=f"http://ivan:{url_credential}@audio.test:8000")
-    result = doctor.check_audiodoc(settings, offline=False)
+    settings = Settings(
+        TRANSCRIPTION_BASE_URL=f"http://ivan:{url_credential}@audio.test:8000"
+    )
+    result = doctor.check_transcription_backend(settings, offline=False)
     assert url_credential not in result.message, "a URL credential leaked"
 
 
-def test_check_audiodoc_warns_for_an_error_status(
+def test_check_transcription_backend_warns_for_an_error_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 500)
-    settings = Settings(AUDIODOC_URL="https://audio.example:8443")
+    settings = Settings(TRANSCRIPTION_BASE_URL="https://audio.example:8443")
     expected_status = "WARN"
-    result = doctor.check_audiodoc(settings, offline=False)
+    result = doctor.check_transcription_backend(settings, offline=False)
     assert result.status == expected_status, "an error status gave no warning"
 
 
-def test_check_audiodoc_passes_when_not_configured() -> None:
+def test_check_transcription_backend_passes_when_not_configured() -> None:
     expected_status = "OK"
-    result = doctor.check_audiodoc(Settings(), offline=False)
+    result = doctor.check_transcription_backend(Settings(), offline=False)
     assert result.status == expected_status, "an unconfigured service was rejected"
 
 
-def test_check_audiodoc_passes_offline(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_check_transcription_backend_passes_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 500)
-    settings = Settings(AUDIODOC_URL="http://192.168.1.50:8000")
+    settings = Settings(TRANSCRIPTION_BASE_URL="http://192.168.1.50:8000")
     expected_status = "OK"
-    result = doctor.check_audiodoc(settings, offline=True)
+    result = doctor.check_transcription_backend(settings, offline=True)
+    assert result.status == expected_status, "the offline check did not pass"
+
+
+def test_check_document_backend_requests_its_own_health_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+
+    def fake_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+        _ = headers, timeout
+        seen.append(url)
+        return 204
+
+    monkeypatch.setattr(doctor, "fetch_status", fake_status)
+    settings = Settings(
+        TRANSCRIPTION_BASE_URL="http://asr.lan:9000",
+        DOCUMENT_BASE_URL="https://docs.lan/engine",
+    )
+    expected_urls = ["https://docs.lan/engine/health"]
+    doctor.check_document_backend(settings, offline=False)
+    assert seen == expected_urls, "the document backend URL was not checked"
+
+
+def test_check_document_backend_warns_for_an_error_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 503)
+    settings = Settings(DOCUMENT_BASE_URL="http://10.8.0.4:8100")
+    expected_status = "WARN"
+    result = doctor.check_document_backend(settings, offline=False)
+    assert result.status == expected_status, "an error status gave no warning"
+
+
+def test_check_document_backend_reports_that_documents_are_disabled() -> None:
+    settings = Settings(TRANSCRIPTION_BASE_URL="http://asr.lan:9000")
+    expected = "Not configured; document processing is disabled."
+    result = doctor.check_document_backend(settings, offline=False)
+    assert result.message == expected, "an empty document URL was not explained"
+
+
+def test_check_document_backend_passes_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 500)
+    settings = Settings(DOCUMENT_BASE_URL="http://172.16.0.9:8000")
+    expected_status = "OK"
+    result = doctor.check_document_backend(settings, offline=True)
     assert result.status == expected_status, "the offline check did not pass"
 
 
@@ -493,7 +546,8 @@ def test_collect_runs_every_check_in_order(
         "Animated stickers",
         "Database",
         "LLM server",
-        "audiodoc",
+        "Transcription backend",
+        "Document backend",
     ]
     checks = doctor.collect_doctor_checks(_environ(tmp_path), offline=True)
     names = [check.name for check in checks]
@@ -522,7 +576,11 @@ def test_collect_makes_no_request_offline(
         return 200
 
     monkeypatch.setattr(doctor, "fetch_status", fake_status)
-    environ = _environ(tmp_path, AUDIODOC_URL="http://audio.test:8000")
+    environ = _environ(
+        tmp_path,
+        TRANSCRIPTION_BASE_URL="http://audio.test:8000",
+        DOCUMENT_BASE_URL="http://documents.test:8001",
+    )
     expected_empty: list[str] = []
     doctor.collect_doctor_checks(environ, offline=True)
     assert calls == expected_empty, "the offline run made a request"
@@ -537,7 +595,9 @@ def test_collect_fails_the_settings_check_for_invalid_settings(tmp_path: Path) -
     assert by_name["Settings"].status == expected_status, "bad settings passed"
 
 
-@pytest.mark.parametrize("name", ["Database", "LLM server", "audiodoc"])
+@pytest.mark.parametrize(
+    "name", ["Database", "LLM server", "Transcription backend", "Document backend"]
+)
 def test_collect_warns_on_dependent_checks_for_invalid_settings(
     tmp_path: Path, name: str
 ) -> None:
@@ -548,7 +608,9 @@ def test_collect_warns_on_dependent_checks_for_invalid_settings(
     assert by_name[name].status == expected_status, f"{name} was not skipped"
 
 
-@pytest.mark.parametrize("name", ["Database", "LLM server", "audiodoc"])
+@pytest.mark.parametrize(
+    "name", ["Database", "LLM server", "Transcription backend", "Document backend"]
+)
 def test_collect_explains_skipped_checks_for_invalid_settings(
     tmp_path: Path, name: str
 ) -> None:

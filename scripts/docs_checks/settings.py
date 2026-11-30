@@ -7,6 +7,7 @@ import re
 from dataclasses import fields
 from typing import TYPE_CHECKING
 
+from bot_obormot.config.model.deprecated import DEPRECATED_SETTING_NAMES
 from bot_obormot.settings import Settings
 
 if TYPE_CHECKING:
@@ -18,10 +19,13 @@ _NON_ENVIRONMENT_FIELDS = frozenset(
 )
 
 # Names documented in docs/configuration.md that are not Settings fields.
-DOCUMENTATION_ONLY_ENV_NAMES = frozenset(
-    {
-        "BOT_OBORMOT_HOME",
-    }
+DOCUMENTATION_ONLY_ENV_NAMES = (
+    frozenset(
+        {
+            "BOT_OBORMOT_HOME",
+        }
+    )
+    | DEPRECATED_SETTING_NAMES
 )
 
 _ENV_ASSIGNMENT_LINE_RE = re.compile(r"(?m)^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=")

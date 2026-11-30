@@ -50,7 +50,7 @@ async def _failure(settings: Settings) -> tuple[str, str]:
 
 async def _sent_filename(monkeypatch: pytest.MonkeyPatch, filename: str) -> str | None:
     session = _install(monkeypatch, FakeHTTPResponse(body=json_body({"text": "ок"})))
-    settings = make_settings(AUDIODOC_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
     await transcribe_audio(b"opus", filename, settings=settings)
     sent, _value = form_fields(session.posts[0]["data"])["file"]
     return sent
@@ -65,9 +65,9 @@ async def _transcribe_forged_name(
         FakeHTTPResponse(body=json_body({"text": "  распознанный текст  "})),
     )
     settings = make_settings(
-        AUDIODOC_URL="http://whisper.test?token=private",
-        AUDIODOC_AUDIO_TIMEOUT=37,
-        AUDIODOC_AUDIO_KEY="",
+        TRANSCRIPTION_BASE_URL="http://whisper.test?token=private",
+        TRANSCRIPTION_TIMEOUT=37,
+        TRANSCRIPTION_API_KEY="",
     )
     with caplog.at_level(logging.INFO, logger="bot_obormot.services.audio.client"):
         result = await transcribe_audio(
@@ -177,7 +177,9 @@ async def test_sends_the_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None
         monkeypatch,
         FakeHTTPResponse(body=json_body({"text": "recognized"})),
     )
-    settings = make_settings(AUDIODOC_URL="http://whisper.test", AUDIODOC_AUDIO_KEY=key)
+    settings = make_settings(
+        TRANSCRIPTION_BASE_URL="http://whisper.test", TRANSCRIPTION_API_KEY=key
+    )
     await transcribe_audio(b"audio", settings=settings)
     expected = {"Authorization": f"Bearer {key}"}
     assert session.options["headers"] == expected, "the bearer key is missing"
@@ -201,9 +203,9 @@ async def test_sends_a_bounded_single_line_filename(
 
 
 @pytest.mark.asyncio
-async def test_rejects_a_missing_audiodoc_url() -> None:
-    settings = make_settings(AUDIODOC_URL="")
-    expected = ("audiodoc_unavailable", "AUDIODOC_URL is not configured")
+async def test_rejects_a_missing_transcription_base_url() -> None:
+    settings = make_settings(TRANSCRIPTION_BASE_URL="")
+    expected = ("audiodoc_unavailable", "TRANSCRIPTION_BASE_URL is not configured")
     assert await _failure(settings) == expected, "a missing URL must be reported"
 
 
@@ -266,7 +268,7 @@ async def test_reports_a_bad_service_response(
     expected: tuple[str, str],
 ) -> None:
     _install(monkeypatch, FakeHTTPResponse(status, body))
-    settings = make_settings(AUDIODOC_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
     assert await _failure(settings) == expected, "the bad response is not reported"
 
 
@@ -277,7 +279,7 @@ async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch,
         FakeHTTPResponse(body=json_body({"text": "response is too long"})),
     )
-    settings = make_settings(AUDIODOC_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
     expected = ("audiodoc_api_error", "audiodoc response is too large")
     assert await _failure(settings) == expected, "an oversized body must be refused"
 
@@ -300,5 +302,5 @@ async def test_translates_a_transport_failure(
     expected: tuple[str, str],
 ) -> None:
     monkeypatch.setattr(aiohttp, "ClientSession", _raising_session(error))
-    settings = make_settings(AUDIODOC_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
     assert await _failure(settings) == expected, "the transport failure is not mapped"

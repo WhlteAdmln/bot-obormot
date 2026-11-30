@@ -32,8 +32,8 @@ def configure_logging(settings: Settings) -> None:
         (
             settings.BOT_TOKEN,
             settings.LLM_API_KEY,
-            settings.AUDIODOC_AUDIO_KEY,
-            settings.AUDIODOC_DOCUMENT_KEY,
+            settings.TRANSCRIPTION_API_KEY,
+            settings.DOCUMENT_API_KEY,
         )
     )
     for handler in root.handlers:

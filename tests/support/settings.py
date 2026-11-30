@@ -22,3 +22,19 @@ def make_settings(**overrides: object) -> Settings:
     )
     changes: dict[str, Any] = dict(overrides)
     return replace(defaults, **changes)
+
+
+def make_backend_settings(
+    base_url: str,
+    transcription_key: str,
+    document_key: str,
+    **overrides: object,
+) -> Settings:
+    """Build test settings that send audio and documents to one backend."""
+    return make_settings(
+        TRANSCRIPTION_BASE_URL=base_url.rstrip("/"),
+        TRANSCRIPTION_API_KEY=transcription_key,
+        DOCUMENT_BASE_URL=base_url.rstrip("/"),
+        DOCUMENT_API_KEY=document_key,
+        **overrides,
+    )

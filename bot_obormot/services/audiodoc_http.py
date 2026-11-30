@@ -16,7 +16,6 @@ from bot_obormot.common.http_limits import (
     read_body_prefix,
     read_limited_body,
 )
-from bot_obormot.settings import Settings, get_settings
 
 MAX_ERROR_DETAIL_CHARS = 1000
 TRUNCATED_MARKER = " [truncated]"
@@ -50,16 +49,12 @@ def endpoint_url(base_url: str, endpoint: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
 
 
-def require_base_url(
-    settings: Settings | None,
-    error: type[Exception],
-) -> Settings:
-    """Return the effective settings or raise ``error`` without AUDIODOC_URL."""
-    effective = get_settings() if settings is None else settings
-    if not effective.AUDIODOC_URL:
-        msg = "AUDIODOC_URL is not configured"
+def require_base_url(base_url: str, name: str, error: type[Exception]) -> str:
+    """Return the base URL or raise ``error`` naming the empty setting ``name``."""
+    if not base_url:
+        msg = f"{name} is not configured"
         raise error(msg)
-    return effective
+    return base_url
 
 
 def file_form(data: bytes, filename: str) -> aiohttp.FormData:

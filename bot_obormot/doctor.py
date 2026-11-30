@@ -31,6 +31,8 @@ PRIVATE_MODE_MASK = 0o077
 PLACEHOLDER_PREFIXES = ("YOUR_", "REPLACE_WITH")
 _SKIPPED_OFFLINE = "Skipped (--offline)."
 _SKIPPED_INVALID = "Skipped because the configuration is invalid."
+_TRANSCRIPTION_BACKEND = "Transcription backend"
+_DOCUMENT_BACKEND = "Document backend"
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,18 +250,36 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
     )
 
 
-def check_audiodoc(settings: Settings, *, offline: bool) -> DiagnosticCheck:
-    """Check that the optional audiodoc service answers on /health."""
-    if not settings.AUDIODOC_URL:
-        return DiagnosticCheck(
-            "audiodoc",
-            "OK",
-            "Not configured; audio and document processing are disabled.",
-        )
+def _check_backend(
+    name: str, base_url: str, feature: str, *, offline: bool
+) -> DiagnosticCheck:
+    """Check that an optional backend answers on /health."""
+    if not base_url:
+        return DiagnosticCheck(name, "OK", f"Not configured; {feature} is disabled.")
     if offline:
-        return DiagnosticCheck("audiodoc", "OK", _SKIPPED_OFFLINE)
-    return _check_http(
-        "audiodoc", f"{settings.AUDIODOC_URL}/health", {}, failure="WARN"
+        return DiagnosticCheck(name, "OK", _SKIPPED_OFFLINE)
+    return _check_http(name, f"{base_url}/health", {}, failure="WARN")
+
+
+def check_transcription_backend(
+    settings: Settings, *, offline: bool
+) -> DiagnosticCheck:
+    """Check that the optional transcription backend answers on /health."""
+    return _check_backend(
+        _TRANSCRIPTION_BACKEND,
+        settings.TRANSCRIPTION_BASE_URL,
+        "audio processing",
+        offline=offline,
+    )
+
+
+def check_document_backend(settings: Settings, *, offline: bool) -> DiagnosticCheck:
+    """Check that the optional document backend answers on /health."""
+    return _check_backend(
+        _DOCUMENT_BACKEND,
+        settings.DOCUMENT_BASE_URL,
+        "document processing",
+        offline=offline,
     )
 
 
@@ -281,7 +301,12 @@ def collect_doctor_checks(
     if settings is None:
         checks.extend(
             DiagnosticCheck(name, "WARN", _SKIPPED_INVALID)
-            for name in ("Database", "LLM server", "audiodoc")
+            for name in (
+                "Database",
+                "LLM server",
+                _TRANSCRIPTION_BACKEND,
+                _DOCUMENT_BACKEND,
+            )
         )
         return checks
 
@@ -289,7 +314,8 @@ def collect_doctor_checks(
         (
             check_database_path(settings),
             check_llm_server(settings, offline=offline),
-            check_audiodoc(settings, offline=offline),
+            check_transcription_backend(settings, offline=offline),
+            check_document_backend(settings, offline=offline),
         )
     )
     return checks

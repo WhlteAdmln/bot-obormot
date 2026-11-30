@@ -82,7 +82,7 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 | `LLM_API_KEY` | API-ключ сервера LLM |
 | `LLM_CONTEXT_SIZE` | Укажите, если сервер не сообщает размер контекста |
 | `DATABASE_PATH` | Файл SQLite относительно домашнего каталога |
-| `AUDIODOC_URL` | Базовый URL audiodoc; пустое значение отключает аудио и документы |
+| `TRANSCRIPTION_BASE_URL`, `DOCUMENT_BASE_URL` | Базовые URL бэкендов расшифровки и документов; пустое значение отключает аудио или документы |
 
 Подробности о серверах LLM — в [docs/llm-servers.md](docs/llm-servers.md).
 
@@ -99,10 +99,9 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 
 1. Установите и запустите audiodoc на хосте, доступном боту.
 2. В audiodoc создайте отдельные API-ключи для аудио и для документов.
-3. Укажите в `AUDIODOC_URL` базовый адрес audiodoc, например
-   `http://127.0.0.1:8000`.
-4. Укажите в `AUDIODOC_AUDIO_KEY` и `AUDIODOC_DOCUMENT_KEY` ключи из шага 2.
-5. Выполните `bot-obormot doctor`; строка audiodoc должна быть `OK`. Она показывает только, что audiodoc отвечает на `/health`, а этот адрес не требует ключа, поэтому и с неверными ключами строка будет `OK`; ключи проверяет голосовое сообщение или документ.
+3. Укажите в `TRANSCRIPTION_BASE_URL` и `DOCUMENT_BASE_URL` базовый адрес audiodoc, например `http://127.0.0.1:8000`.
+4. Укажите в `TRANSCRIPTION_API_KEY` и `DOCUMENT_API_KEY` ключи из шага 2.
+5. Выполните `bot-obormot doctor`; строки `Transcription backend` и `Document backend` должны быть `OK`. Они показывают только, что audiodoc отвечает на `/health`, а этот адрес не требует ключа, поэтому и с неверными ключами строки будут `OK`; ключи проверяет голосовое сообщение или документ.
 6. Перезапустите бота.
 
 Между сервисами используйте частную сеть или HTTPS. Схема сети, ротация ключей

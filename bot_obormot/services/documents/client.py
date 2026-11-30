@@ -27,7 +27,7 @@ from bot_obormot.services.documents.response import (
     DocumentResponse,
     validate_document_response,
 )
-from bot_obormot.settings import Settings
+from bot_obormot.settings import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,12 @@ async def process_document(
     settings: Settings | None = None,
 ) -> DocumentResponse:
     """Send a document to the Document Engine and return the result."""
-    settings = require_base_url(settings, DocumentUnavailableError)
+    settings = get_settings() if settings is None else settings
+    base_url = require_base_url(
+        settings.DOCUMENT_BASE_URL,
+        "DOCUMENT_BASE_URL",
+        DocumentUnavailableError,
+    )
 
     filename = Path(filename or "document").name
     # The name is copied into a multipart header as well as the log.
@@ -80,8 +85,8 @@ async def process_document(
     form = file_form(document_data, safe_filename)
     form.add_field("max_characters", str(MAX_DOCUMENT_TEXT_LENGTH))
 
-    timeout = aiohttp.ClientTimeout(total=settings.AUDIODOC_DOCUMENT_TIMEOUT)
-    headers = bearer_headers(settings.AUDIODOC_DOCUMENT_KEY)
+    timeout = aiohttp.ClientTimeout(total=settings.DOCUMENT_TIMEOUT)
+    headers = bearer_headers(settings.DOCUMENT_API_KEY)
 
     logger.info(
         "Sending document: filename=%s, size=%s",
@@ -91,7 +96,7 @@ async def process_document(
 
     try:
         raw_result = await _post_document(
-            endpoint_url(settings.AUDIODOC_URL, "process-document"),
+            endpoint_url(base_url, "process-document"),
             form,
             timeout,
             headers,

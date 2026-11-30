@@ -78,19 +78,28 @@ cd ~/bot-obormot
 - Keep the file outside the virtual environment, so reinstalling the package
   does not touch it.
 
-### audiodoc (optional)
+### Transcription and document backends (optional)
 
-Audio transcription and document text extraction are provided by
-[audiodoc](https://github.com/WhlteAdmln/audiodoc). Leave `AUDIODOC_URL` empty to
-disable both features.
+Audio transcription and document text extraction are provided by a backend that follows the [backend API](backend-api.md), for example [audiodoc](https://github.com/WhlteAdmln/audiodoc). Each feature has its own base URL, so the two can use different backends; leave a base URL empty to disable its feature.
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `AUDIODOC_URL` | empty | Base URL of audiodoc, for example `http://127.0.0.1:8000`. |
-| `AUDIODOC_AUDIO_KEY` | empty | API key for audio requests, if audiodoc requires one. |
-| `AUDIODOC_DOCUMENT_KEY` | empty | API key for document requests, if audiodoc requires one. |
-| `AUDIODOC_AUDIO_TIMEOUT` | `180` | Audio request timeout in seconds. |
-| `AUDIODOC_DOCUMENT_TIMEOUT` | `300` | Document request timeout in seconds. |
+| `TRANSCRIPTION_BASE_URL` | empty | Base URL of the transcription backend, for example `http://127.0.0.1:8000`. Empty disables audio. |
+| `TRANSCRIPTION_API_KEY` | empty | API key for audio requests, if the backend requires one. |
+| `TRANSCRIPTION_TIMEOUT` | `180` | Audio request timeout in seconds. |
+| `DOCUMENT_BASE_URL` | empty | Base URL of the document backend, for example `http://127.0.0.1:8000`. Empty disables documents. |
+| `DOCUMENT_API_KEY` | empty | API key for document requests, if the backend requires one. |
+| `DOCUMENT_TIMEOUT` | `300` | Document request timeout in seconds. |
+
+The older `AUDIODOC_*` names are deprecated. Each one is read only when the new setting it maps to is not set at all; an empty new setting wins. When one of them still has a value, the bot and `bot-obormot config check` warn that it is deprecated.
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `AUDIODOC_URL` | empty | Deprecated; fills both `TRANSCRIPTION_BASE_URL` and `DOCUMENT_BASE_URL`. |
+| `AUDIODOC_AUDIO_KEY` | empty | Deprecated; fills `TRANSCRIPTION_API_KEY`. |
+| `AUDIODOC_DOCUMENT_KEY` | empty | Deprecated; fills `DOCUMENT_API_KEY`. |
+| `AUDIODOC_AUDIO_TIMEOUT` | `180` | Deprecated; fills `TRANSCRIPTION_TIMEOUT`. |
+| `AUDIODOC_DOCUMENT_TIMEOUT` | `300` | Deprecated; fills `DOCUMENT_TIMEOUT`. |
 
 ## Home directory
 

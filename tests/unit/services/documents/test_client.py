@@ -54,7 +54,7 @@ async def _failure(settings: Settings) -> tuple[str, str]:
 async def _sent_filename(monkeypatch: pytest.MonkeyPatch, filename: str) -> str | None:
     body = json_body({"text": "Текст", "format": "pdf", "characters": 5})
     session = _install(monkeypatch, FakeHTTPResponse(body=body))
-    settings = make_settings(AUDIODOC_URL="http://documents.test")
+    settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
     await process_document(b"%PDF", filename, settings=settings)
     sent, _value = form_fields(session.posts[0]["data"])["file"]
     return sent
@@ -68,9 +68,9 @@ async def _process_forged_name(
         monkeypatch, FakeHTTPResponse(body=json_body(_document_payload()))
     )
     settings = make_settings(
-        AUDIODOC_URL="http://documents.test",
-        AUDIODOC_DOCUMENT_TIMEOUT=61,
-        AUDIODOC_DOCUMENT_KEY="",
+        DOCUMENT_BASE_URL="http://documents.test",
+        DOCUMENT_TIMEOUT=61,
+        DOCUMENT_API_KEY="",
     )
     logger = "bot_obormot.services.documents.client"
     with caplog.at_level(logging.INFO, logger=logger):
@@ -168,8 +168,8 @@ async def test_sends_the_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None
     body = json_body({"text": "Text", "format": "pdf", "characters": 4})
     session = _install(monkeypatch, FakeHTTPResponse(body=body))
     settings = make_settings(
-        AUDIODOC_URL="http://documents.test",
-        AUDIODOC_DOCUMENT_KEY=key,
+        DOCUMENT_BASE_URL="http://documents.test",
+        DOCUMENT_API_KEY=key,
     )
     await process_document(b"document", "file.pdf", settings=settings)
     expected = {"Authorization": f"Bearer {key}"}
@@ -197,8 +197,8 @@ async def test_sends_a_bounded_single_line_basename(
 
 @pytest.mark.asyncio
 async def test_rejects_a_missing_url() -> None:
-    settings = make_settings(AUDIODOC_URL="")
-    expected = ("document_unavailable", "AUDIODOC_URL is not configured")
+    settings = make_settings(DOCUMENT_BASE_URL="")
+    expected = ("document_unavailable", "DOCUMENT_BASE_URL is not configured")
     assert await _failure(settings) == expected, "a missing URL must be reported"
 
 
@@ -234,7 +234,7 @@ async def test_reports_a_bad_service_response(
     monkeypatch: pytest.MonkeyPatch, status: int, body: bytes, expected: str
 ) -> None:
     _install(monkeypatch, FakeHTTPResponse(status, body))
-    settings = make_settings(AUDIODOC_URL="http://documents.test")
+    settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
     failure = ("document_api_error", f"Document Engine {expected}")
     assert await _failure(settings) == failure, "the bad response is not reported"
 
@@ -248,7 +248,7 @@ async def test_rejects_an_oversized_response_as_bad_gateway(
         {"text": "document response is too long", "format": "pdf", "characters": 29}
     )
     _install(monkeypatch, FakeHTTPResponse(body=body))
-    settings = make_settings(AUDIODOC_URL="http://documents.test")
+    settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
     expected = (
         "document_api_error",
         "Document Engine HTTP 502: Document Engine response is too large",
@@ -277,5 +277,5 @@ async def test_maps_a_transport_failure(
     expected: tuple[str, str],
 ) -> None:
     monkeypatch.setattr(aiohttp, "ClientSession", _raising_session(error))
-    settings = make_settings(AUDIODOC_URL="http://documents.test")
+    settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
     assert await _failure(settings) == expected, "the transport failure is not mapped"

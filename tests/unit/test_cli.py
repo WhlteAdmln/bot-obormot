@@ -337,6 +337,23 @@ def test_config_check_passes_with_an_ignored_setting(home: Path) -> None:
     assert actual == 0, "an ignored setting must not fail the check"
 
 
+def test_config_check_warns_about_a_deprecated_setting(
+    capsys: pytest.CaptureFixture[str], home: Path
+) -> None:
+    bot_key = "14142135:" + "Rt" * 20
+    home.mkdir()
+    (home / ".env").write_text(
+        f"BOT_TOKEN={bot_key}\nSUPERVISOR_ID=1414\nAUDIODOC_URL=http://10.8.0.1:8000\n",
+        encoding="utf-8",
+    )
+    cli.main(["config", "check"])
+    expected_out = (
+        "Warning: AUDIODOC_URL is deprecated: use TRANSCRIPTION_BASE_URL and "
+        "DOCUMENT_BASE_URL instead.\nConfiguration is valid.\n"
+    )
+    assert capsys.readouterr().out == expected_out, "the deprecation is missing"
+
+
 @pytest.mark.usefixtures("home")
 def test_init_returns_zero() -> None:
     bot_key = "123456789:" + "A" * 35

@@ -194,6 +194,15 @@ def _is_literal(stack: list[tuple[str, bool]], name: str) -> bool:
     return not (parent == _PRE and name == _CODE)
 
 
+def _close_tag(stack: list[tuple[str, bool]], name: str, raw_tag: str) -> str:
+    """Return the closing tag for the innermost open tag, or the escaped text."""
+    if not stack or stack[-1][0] != name:
+        return _escape_text(raw_tag)
+
+    _, kept = stack.pop()
+    return f"</{name}>" if kept else ""
+
+
 def _open_tag(name: str, raw_attributes: str) -> str | None:
     """Return a clean opening tag or None when the tag must be dropped."""
     opener = _OPENERS.get(name)
@@ -218,12 +227,7 @@ def sanitize_html(text: str) -> str:
         name = match.group(2).lower()
 
         if match.group(1):
-            if stack and stack[-1][0] == name:
-                _, kept = stack.pop()
-                if kept:
-                    result.append(f"</{name}>")
-            else:
-                result.append(_escape_text(match.group(0)))
+            result.append(_close_tag(stack, name, match.group(0)))
             continue
 
         if _is_literal(stack, name):

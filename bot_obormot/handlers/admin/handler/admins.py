@@ -91,6 +91,17 @@ async def cmd_admin_add(
         await message.answer(texts.TELEGRAM_ID_POSITIVE_REQUIRED)
         return
 
+    await _add_admin(message, user_id, message.from_user.id, settings, database)
+
+
+async def _add_admin(
+    message: Message,
+    user_id: int,
+    actor_id: int,
+    settings: Settings,
+    database: Database,
+) -> None:
+    """Add a parsed Telegram ID as an administrator and report the result."""
     if user_id == settings.SUPERVISOR_ID:
         await message.answer(texts.ALREADY_SUPERVISOR)
         return
@@ -102,7 +113,7 @@ async def cmd_admin_add(
     added = await database.add_admin(user_id)
     audit(
         "admin_add",
-        message.from_user.id,
+        actor_id,
         user_id,
         "added" if added else "already",
     )

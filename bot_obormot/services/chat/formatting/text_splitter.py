@@ -4,11 +4,69 @@
 """Splitting of Markdown and plain text without breaking code blocks."""
 
 import re
+from collections.abc import Callable
+from functools import partial
 
 from bot_obormot.common.text import utf16_length
 
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}+|~{3,}+)[^\n]*$")
 _BLANK = re.compile(r"^[ \t]*$")
+
+
+def _closing_fence(marker: str) -> re.Pattern[str]:
+    """Return the pattern of a line that closes a fence opened by *marker*."""
+    return re.compile(rf"^[ ]{{0,3}}{re.escape(marker[0])}{{{len(marker)},}}[ \t]*$")
+
+
+def _fence_end(lines: list[str], start: int, marker: str) -> int:
+    """Return the index of the last line of the fenced block opened at *start*."""
+    closing = _closing_fence(marker)
+    end = start + 1
+    while end < len(lines) and not closing.match(lines[end]):
+        end += 1
+    return min(end, len(lines) - 1)
+
+
+class _BlockCollector:
+    """Collect lines into (block, separator-after) pairs."""
+
+    def __init__(self) -> None:
+        self.blocks: list[tuple[str, str]] = []
+        self._current: list[str] = []
+        self._blank_run = 0
+
+    def _flush(self) -> None:
+        if self._current:
+            self.blocks.append(("\n".join(self._current), "\n"))
+            self._current.clear()
+
+    def _start_block(self) -> None:
+        if self._blank_run and self.blocks:
+            self.blocks[-1] = (self.blocks[-1][0], "\n" * (self._blank_run + 1))
+        self._blank_run = 0
+
+    def add_fence(self, lines: list[str]) -> None:
+        """Add a whole fenced code block as one block."""
+        self._flush()
+        self._start_block()
+        self._current.extend(lines)
+        self._flush()
+
+    def add_blank(self) -> None:
+        """End the current block and count the blank line."""
+        self._flush()
+        self._blank_run += 1
+
+    def add_line(self, line: str) -> None:
+        """Add a non-blank line to the current block."""
+        if not self._current:
+            self._start_block()
+        self._current.append(line)
+
+    def finish(self) -> list[tuple[str, str]]:
+        """End the last block and return all blocks."""
+        self._flush()
+        return self.blocks
 
 
 def _parse_blocks(text: str, *, fences: bool) -> list[tuple[str, str]]:
@@ -17,52 +75,26 @@ def _parse_blocks(text: str, *, fences: bool) -> list[tuple[str, str]]:
     The separator holds the exact newlines that followed the block.
     """
     lines = text.split("\n")
-    blocks: list[tuple[str, str]] = []
-    current: list[str] = []
-    blank_run = 0
+    collector = _BlockCollector()
     index = 0
-
-    def flush() -> None:
-        if current:
-            blocks.append(("\n".join(current), "\n"))
-            current.clear()
-
-    def start_block() -> None:
-        nonlocal blank_run
-        if blank_run and blocks:
-            blocks[-1] = (blocks[-1][0], "\n" * (blank_run + 1))
-        blank_run = 0
 
     while index < len(lines):
         line = lines[index]
         opening = _FENCE_OPEN.match(line) if fences else None
 
         if opening:
-            flush()
-            start_block()
-            marker = opening.group(1)
-            closing = re.compile(
-                rf"^[ ]{{0,3}}{re.escape(marker[0])}{{{len(marker)},}}[ \t]*$"
-            )
-            end = index + 1
-            while end < len(lines) and not closing.match(lines[end]):
-                end += 1
-            end = min(end, len(lines) - 1)
-            current.extend(lines[index : end + 1])
-            flush()
+            end = _fence_end(lines, index, opening.group(1))
+            collector.add_fence(lines[index : end + 1])
             index = end + 1
-        elif _BLANK.match(line):
-            flush()
-            blank_run += 1
-            index += 1
-        else:
-            if not current:
-                start_block()
-            current.append(line)
-            index += 1
+            continue
 
-    flush()
-    return blocks
+        if _BLANK.match(line):
+            collector.add_blank()
+        else:
+            collector.add_line(line)
+        index += 1
+
+    return collector.finish()
 
 
 def _hard_split(text: str, max_length: int) -> list[str]:
@@ -96,6 +128,18 @@ def _hard_split(text: str, max_length: int) -> list[str]:
     return pieces
 
 
+def _fit_piece(
+    piece: str,
+    max_length: int,
+    split: Callable[[str, int], list[str]],
+) -> tuple[list[str], str]:
+    """Return the full parts of an oversized *piece* and the part that is left."""
+    if utf16_length(piece) <= max_length:
+        return [], piece
+    *head, tail = split(piece, max_length)
+    return head, tail
+
+
 def _split_lines(block: str, max_length: int) -> list[str]:
     pieces: list[str] = []
     current = ""
@@ -109,14 +153,9 @@ def _split_lines(block: str, max_length: int) -> list[str]:
 
         if current:
             pieces.append(current)
-            current = ""
 
-        if utf16_length(line) <= max_length:
-            current = line
-        else:
-            *head, tail = _hard_split(line, max_length)
-            pieces.extend(head)
-            current = tail
+        head, current = _fit_piece(line, max_length, _hard_split)
+        pieces.extend(head)
 
     if current:
         pieces.append(current)
@@ -130,9 +169,7 @@ def _split_fenced(block: str, max_length: int) -> list[str]:
     opening = lines[0]
     marker_match = _FENCE_OPEN.match(opening)
     marker = marker_match.group(1) if marker_match else "```"
-    has_closing = len(lines) > 1 and re.match(
-        rf"^[ ]{{0,3}}{re.escape(marker[0])}{{{len(marker)},}}[ \t]*$", lines[-1]
-    )
+    has_closing = len(lines) > 1 and _closing_fence(marker).match(lines[-1])
     body = lines[1:-1] if has_closing else lines[1:]
     budget = max_length - utf16_length(opening) - utf16_length(marker) - 2
 
@@ -184,15 +221,11 @@ def split_markdown_message(
 
         if current:
             chunks.append(current)
-            current = ""
 
-        if utf16_length(block) <= max_length:
-            current = block
-        else:
-            *head, tail = _split_block(block, max_length, fences=fences)
-            chunks.extend(head)
-            current = tail
-
+        head, current = _fit_piece(
+            block, max_length, partial(_split_block, fences=fences)
+        )
+        chunks.extend(head)
         pending_separator = separator
 
     if current:

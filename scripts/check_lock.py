@@ -7,10 +7,14 @@ import argparse
 import sys
 import tomllib
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import InvalidVersion, Version
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _EXACT_OPERATOR = "=="
 _WILDCARD = "*"
@@ -109,6 +113,14 @@ def _parse_lock_entry(
     return (canonicalize_name(requirement.name), version), None
 
 
+def _requirement_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Yield numbered requirement lines without comments, blanks and options."""
+    for line_number, raw_line in enumerate(lines, start=1):
+        line = raw_line.split("#", maxsplit=1)[0].strip()
+        if line and not line.startswith("-"):
+            yield line_number, line
+
+
 def _read_lock(path: Path) -> tuple[dict[str, Version], list[str]]:
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -117,11 +129,7 @@ def _read_lock(path: Path) -> tuple[dict[str, Version], list[str]]:
 
     locked: dict[str, Version] = {}
     errors: list[str] = []
-    for line_number, raw_line in enumerate(lines, start=1):
-        line = raw_line.split("#", maxsplit=1)[0].strip()
-        if not line or line.startswith("-"):
-            continue
-
+    for line_number, line in _requirement_lines(lines):
         entry, error = _parse_lock_entry(path, line_number, line)
         if error is not None:
             errors.append(error)

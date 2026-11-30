@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from scripts.docs_checks.markdown import (
     atx_heading,
@@ -13,7 +14,11 @@ from scripts.docs_checks.markdown import (
     without_code,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
 _H2_LEVEL = 2
+_RUSSIAN_SUFFIX = ".ru.md"
 
 
 def _h2_headings(path: Path) -> list[str]:
@@ -32,15 +37,19 @@ def _section_number(heading: str) -> str | None:
     return match.group(1) if match else None
 
 
+def _russian_files(root: Path) -> Iterator[Path]:
+    """Yield the Russian Markdown documents below *root*."""
+    for path in markdown_files(root):
+        if path.name.endswith(_RUSSIAN_SUFFIX):
+            yield path
+
+
 def check_section_parity(root: Path) -> list[str]:
     """Check that Russian documents match their English twins structurally."""
     errors: list[str] = []
 
-    for russian_path in markdown_files(root):
-        if not russian_path.name.endswith(".ru.md"):
-            continue
-
-        english_path = Path(str(russian_path)[: -len(".ru.md")] + ".md")
+    for russian_path in _russian_files(root):
+        english_path = Path(str(russian_path)[: -len(_RUSSIAN_SUFFIX)] + ".md")
         if not english_path.is_file():
             errors.append(f"{display_path(russian_path, root)}: missing English twin")
             continue
@@ -75,7 +84,7 @@ def check_russian_documents(root: Path) -> list[str]:
     return [
         f"{display_path(path, root)}: no Cyrillic characters"
         for path in markdown_files(root)
-        if path.name.endswith(".ru.md")
+        if path.name.endswith(_RUSSIAN_SUFFIX)
         and re.search(
             r"[\u0400-\u04ff]",
             path.read_text(encoding="utf-8"),

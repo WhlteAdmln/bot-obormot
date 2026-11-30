@@ -29,6 +29,8 @@ from bot_obormot.services.media.texts import (
 _MIN_MP4_HEAD_LENGTH = 8
 # The duration reported by ffprobe for streams without a known length.
 _UNKNOWN_DURATION = "N/A"
+# The name of the input video inside the working directory.
+_INPUT_NAME = "animation.webm"
 
 
 def _check_container(data: bytes) -> None:
@@ -57,7 +59,7 @@ def _probe_dimensions(working_directory: Path) -> tuple[int, int]:
             "stream=width,height",
             "-of",
             "csv=s=x:p=0",
-            "animation.webm",
+            _INPUT_NAME,
         ],
         capture_output=True,
         timeout=PROCESS_TIMEOUT,
@@ -97,7 +99,7 @@ def _probe_duration(working_directory: Path) -> float:
             "format=duration",
             "-of",
             "default=noprint_wrappers=1:nokey=1",
-            "animation.webm",
+            _INPUT_NAME,
         ],
         capture_output=True,
         timeout=PROCESS_TIMEOUT,
@@ -154,7 +156,7 @@ def _run_ffmpeg(working_directory: Path) -> None:
             "-threads",
             "1",
             "-i",
-            "animation.webm",
+            _INPUT_NAME,
             "-map",
             "0:v:0",
             "-filter_script:v",
@@ -196,7 +198,7 @@ def extract_video(data: bytes) -> list[bytes]:
 
     with tempfile.TemporaryDirectory() as temp_dir:
         working_directory = Path(temp_dir)
-        (working_directory / "animation.webm").write_bytes(data)
+        (working_directory / _INPUT_NAME).write_bytes(data)
 
         duration = _probe_duration(working_directory)
         width, height = _probe_dimensions(working_directory)

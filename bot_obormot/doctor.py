@@ -33,6 +33,9 @@ _SKIPPED_OFFLINE = "Skipped (--offline)."
 _SKIPPED_INVALID = "Skipped because the configuration is invalid."
 _TRANSCRIPTION_BACKEND = "Transcription backend"
 _DOCUMENT_BACKEND = "Document backend"
+_ENVIRONMENT_FILE = "Environment file"
+_TELEGRAM_CHECK_NAME = "Telegram token"
+_LLM_SERVER = "LLM server"
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,29 +71,29 @@ def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
         metadata = env_path.lstat()
     except FileNotFoundError:
         return DiagnosticCheck(
-            "Environment file",
+            _ENVIRONMENT_FILE,
             "WARN",
             f"Not found: {env_path}. Using the process environment only. "
             "Run 'bot-obormot init' to create it.",
         )
     except OSError as error:
         return DiagnosticCheck(
-            "Environment file", "FAIL", f"Cannot inspect {env_path}: {error}."
+            _ENVIRONMENT_FILE, "FAIL", f"Cannot inspect {env_path}: {error}."
         )
 
     if not stat.S_ISREG(metadata.st_mode):
         return DiagnosticCheck(
-            "Environment file", "FAIL", f"{env_path} is not a regular file."
+            _ENVIRONMENT_FILE, "FAIL", f"{env_path} is not a regular file."
         )
     if metadata.st_mode & PRIVATE_MODE_MASK:
         mode = stat.S_IMODE(metadata.st_mode)
         return DiagnosticCheck(
-            "Environment file",
+            _ENVIRONMENT_FILE,
             "WARN",
             f"{env_path} is readable by other users (mode {mode:03o}); "
             f"run: chmod 600 {env_path}",
         )
-    return DiagnosticCheck("Environment file", "OK", f"Found {env_path} (mode 600).")
+    return DiagnosticCheck(_ENVIRONMENT_FILE, "OK", f"Found {env_path} (mode 600).")
 
 
 def check_settings(
@@ -116,16 +119,16 @@ def check_bot_token(environ: Mapping[str, str]) -> DiagnosticCheck:
     """Check the Telegram token format without printing it."""
     token = environ.get("BOT_TOKEN", "").strip()
     if not token:
-        return DiagnosticCheck("Telegram token", "FAIL", "BOT_TOKEN is not set.")
+        return DiagnosticCheck(_TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN is not set.")
     if token.startswith(PLACEHOLDER_PREFIXES):
         return DiagnosticCheck(
-            "Telegram token", "FAIL", "BOT_TOKEN still contains the template value."
+            _TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN still contains the template value."
         )
     if not is_valid_bot_token(token):
         return DiagnosticCheck(
-            "Telegram token", "FAIL", "BOT_TOKEN has an invalid format."
+            _TELEGRAM_CHECK_NAME, "FAIL", "BOT_TOKEN has an invalid format."
         )
-    return DiagnosticCheck("Telegram token", "OK", "BOT_TOKEN has a valid format.")
+    return DiagnosticCheck(_TELEGRAM_CHECK_NAME, "OK", "BOT_TOKEN has a valid format.")
 
 
 def check_ffmpeg() -> DiagnosticCheck:
@@ -240,10 +243,10 @@ def _check_http(
 def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
     """Check that the OpenAI-compatible server answers on /models."""
     if offline:
-        return DiagnosticCheck("LLM server", "OK", _SKIPPED_OFFLINE)
+        return DiagnosticCheck(_LLM_SERVER, "OK", _SKIPPED_OFFLINE)
     headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
     return _check_http(
-        "LLM server",
+        _LLM_SERVER,
         f"{settings.LLM_BASE_URL}/models",
         headers,
         failure="FAIL",
@@ -303,7 +306,7 @@ def collect_doctor_checks(
             DiagnosticCheck(name, "WARN", _SKIPPED_INVALID)
             for name in (
                 "Database",
-                "LLM server",
+                _LLM_SERVER,
                 _TRANSCRIPTION_BACKEND,
                 _DOCUMENT_BACKEND,
             )

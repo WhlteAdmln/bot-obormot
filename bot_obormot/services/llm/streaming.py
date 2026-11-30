@@ -174,6 +174,43 @@ def _completion_payload(
     }
 
 
+async def _check_status(response: aiohttp.ClientResponse) -> None:
+    """Raise the API error of a response that did not succeed."""
+    if response.status != HTTPStatus.OK:
+        detail = await response.text()
+        logger.error(
+            "chat/completions failed: HTTP %s: %s",
+            response.status,
+            log_safe(detail, 300),
+        )
+        raise LLMAPIError(response.status, detail)
+
+
+def _event_data(raw_line: bytes) -> str | None:
+    """Return the data of a server-sent ``data:`` line, or None for other lines."""
+    line = raw_line.decode("utf-8").strip()
+
+    if not line or not line.startswith("data:"):
+        return None
+
+    return line[5:].strip()
+
+
+def _decode_chunk(data: str, status: int) -> _StreamChunk | None:
+    """Decode a stream chunk; return None for invalid JSON, raise for bad shape."""
+    try:
+        chunk: object = json.loads(data)
+    except json.JSONDecodeError:
+        logger.warning("Invalid LLM stream chunk: %s", data)
+        return None
+
+    if not _has_chunk_shape(chunk):
+        logger.error("Malformed LLM stream chunk: %s", log_safe(data, 300))
+        raise LLMAPIError(status, "Malformed stream chunk")
+
+    return chunk
+
+
 async def _stream_contents(
     client: StreamingClient,
     url: str,
@@ -184,35 +221,21 @@ async def _stream_contents(
     session = await client.get_session()
 
     async with session.post(url, json=payload) as response:
-        if response.status != HTTPStatus.OK:
-            detail = await response.text()
-            logger.error(
-                "chat/completions failed: HTTP %s: %s",
-                response.status,
-                log_safe(detail, 300),
-            )
-            raise LLMAPIError(response.status, detail)
+        await _check_status(response)
 
         async for raw_line in response.content:
-            line = raw_line.decode("utf-8").strip()
+            data = _event_data(raw_line)
 
-            if not line or not line.startswith("data:"):
+            if data is None:
                 continue
-
-            data = line[5:].strip()
 
             if data == _STREAM_DONE:
                 break
 
-            try:
-                chunk: object = json.loads(data)
-            except json.JSONDecodeError:
-                logger.warning("Invalid LLM stream chunk: %s", data)
-                continue
+            chunk = _decode_chunk(data, response.status)
 
-            if not _has_chunk_shape(chunk):
-                logger.error("Malformed LLM stream chunk: %s", log_safe(data, 300))
-                raise LLMAPIError(response.status, "Malformed stream chunk")
+            if chunk is None:
+                continue
 
             content = state.read(chunk)
 

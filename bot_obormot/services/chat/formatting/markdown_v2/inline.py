@@ -46,6 +46,16 @@ def _skip_code_span(text: str, index: int) -> int:
     return index + ticks if close == -1 else close + ticks
 
 
+def _closes_run(text: str, index: int, start: int, size: int) -> bool:
+    """Check that the marker run at *index* closes a run of exactly *size*."""
+    length = _run_length(text, index)
+    after = text[index + length : index + length + 1]
+    before = text[index - 1] if index > start else ""
+    return (
+        length == size and bool(before) and not before.isspace() and not after.isalnum()
+    )
+
+
 def _closing_run(text: str, start: int, marker: str, size: int) -> int:
     """Find the index of a closing run of exactly *size* markers."""
     index = start
@@ -58,17 +68,9 @@ def _closing_run(text: str, start: int, marker: str, size: int) -> int:
         elif char == _BACKTICK:
             index = _skip_code_span(text, index)
         elif char == marker:
-            length = _run_length(text, index)
-            after = text[index + length : index + length + 1]
-            before = text[index - 1] if index > start else ""
-            if (
-                length == size
-                and before
-                and not before.isspace()
-                and not after.isalnum()
-            ):
+            if _closes_run(text, index, start, size):
                 return index
-            index += length
+            index += _run_length(text, index)
         else:
             index += 1
 
@@ -96,13 +98,12 @@ def _matching_bracket(text: str, index: int) -> int | None:
     return None
 
 
-def _link_destination(text: str, start: int) -> tuple[str, int] | None:
-    """Read ``url`` or ``url "title"`` up to the closing parenthesis."""
+def _destination_bounds(text: str, start: int) -> tuple[int, int | None] | None:
+    """Return the closing parenthesis and the first space at the outer level."""
     depth = 1
     url_end: int | None = None
-    cursor = start
 
-    while cursor < len(text):
+    for cursor in range(start, len(text)):
         char = text[cursor]
         if char == _OPEN_PAREN:
             depth += 1
@@ -111,13 +112,22 @@ def _link_destination(text: str, start: int) -> tuple[str, int] | None:
         elif char.isspace() and depth == 1 and url_end is None:
             url_end = cursor
 
-        if char == _CLOSE_PAREN and depth == 0:
-            end = cursor if url_end is None else url_end
-            return text[start:end], cursor + 1
-
-        cursor += 1
+        if depth == 0:
+            return cursor, url_end
 
     return None
+
+
+def _link_destination(text: str, start: int) -> tuple[str, int] | None:
+    """Read ``url`` or ``url "title"`` up to the closing parenthesis."""
+    bounds = _destination_bounds(text, start)
+
+    if bounds is None:
+        return None
+
+    close, url_end = bounds
+    end = close if url_end is None else url_end
+    return text[start:end], close + 1
 
 
 def _find_link(text: str, index: int) -> tuple[str, str, int] | None:
@@ -244,39 +254,54 @@ def _link(
     return rendered, end
 
 
+def _construct(
+    text: str,
+    index: int,
+    active: frozenset[str],
+) -> tuple[str, int] | None:
+    """Try to read a code span, an emphasis span or a link at *index*."""
+    char = text[index]
+    parsed: tuple[str, int] | None = None
+
+    if char == _BACKTICK:
+        parsed = _code_span(text, index)
+    elif char in _STYLE_MARKERS:
+        parsed = _emphasis(text, index, active)
+    elif (
+        char == _OPEN_BRACKET or text.startswith("![", index)
+    ) and _LINK_KIND not in active:
+        parsed = _link(text, index, active)
+
+    return parsed
+
+
+def _plain(text: str, index: int) -> tuple[str, int]:
+    """Escape the character or the marker run at *index* as plain text."""
+    char = text[index]
+
+    if char == _BACKSLASH and text[index + 1 : index + 2] in _MD_ESCAPABLE:
+        return escape_text(text[index + 1]), index + 2
+
+    if char == _BACKTICK or char in _STYLE_MARKERS:
+        run = _run_length(text, index)
+        return escape_text(text[index : index + run]), index + run
+
+    return escape_text(char), index + 1
+
+
 def render_inline(text: str, active: frozenset[str] = frozenset()) -> str:
     """Convert inline Markdown to MarkdownV2."""
     result: list[str] = []
     index = 0
 
     while index < len(text):
-        char = text[index]
-        parsed: tuple[str, int] | None = None
+        parsed = _construct(text, index, active)
 
-        if char == _BACKSLASH and text[index + 1 : index + 2] in _MD_ESCAPABLE:
-            result.append(escape_text(text[index + 1]))
-            index += 2
-            continue
+        if parsed is None:
+            parsed = _plain(text, index)
 
-        if char == _BACKTICK:
-            parsed = _code_span(text, index)
-        elif char in _STYLE_MARKERS:
-            parsed = _emphasis(text, index, active)
-        elif (
-            char == _OPEN_BRACKET or text.startswith("![", index)
-        ) and _LINK_KIND not in active:
-            parsed = _link(text, index, active)
-
-        if parsed is not None:
-            result.append(parsed[0])
-            index = parsed[1]
-        elif char == _BACKTICK or char in _STYLE_MARKERS:
-            run = _run_length(text, index)
-            result.append(escape_text(text[index : index + run]))
-            index += run
-        else:
-            result.append(escape_text(char))
-            index += 1
+        result.append(parsed[0])
+        index = parsed[1]
 
     return "".join(result)
 

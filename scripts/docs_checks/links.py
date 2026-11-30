@@ -87,6 +87,30 @@ def _link_targets(text: str) -> Iterator[tuple[str, int]]:
         yield html.unescape(match.group(2)), line
 
 
+def _link_destination(source: Path, target_path: str, root: Path) -> Path:
+    """Resolve the file a local link points to."""
+    if not target_path:
+        return source
+    if target_path.startswith("/"):
+        return root / target_path.lstrip("/")
+    return source.parent / target_path
+
+
+def _has_missing_anchor(
+    destination: Path,
+    fragment: str,
+    anchor_cache: dict[Path, set[str]],
+) -> bool:
+    """Check whether a Markdown or HTML destination lacks the linked anchor."""
+    if not fragment or destination.suffix.lower() not in {".md", ".html", ".htm"}:
+        return False
+
+    if destination not in anchor_cache:
+        anchor_cache[destination] = _anchor_names(destination)
+
+    return fragment not in anchor_cache[destination]
+
+
 def _check_link_target(
     source: Path,
     target: str,
@@ -99,29 +123,18 @@ def _check_link_target(
     if parsed.scheme or target.startswith("//"):
         return None
 
-    target_path = unquote(parsed.path)
-    if not target_path:
-        destination = source
-    elif target_path.startswith("/"):
-        destination = root / target_path.lstrip("/")
-    else:
-        destination = source.parent / target_path
-
+    destination = _link_destination(source, unquote(parsed.path), root)
     source_name = display_path(source, root)
     if not destination.exists():
         return f"{source_name}:{line_number}: broken link '{target}'"
 
     fragment = unquote(parsed.fragment)
-    if fragment and destination.suffix.lower() in {".md", ".html", ".htm"}:
-        if destination not in anchor_cache:
-            anchor_cache[destination] = _anchor_names(destination)
-
-        if fragment not in anchor_cache[destination]:
-            destination_name = display_path(destination, root)
-            return (
-                f"{source_name}:{line_number}: missing anchor "
-                f"'#{fragment}' in '{destination_name}'"
-            )
+    if _has_missing_anchor(destination, fragment, anchor_cache):
+        destination_name = display_path(destination, root)
+        return (
+            f"{source_name}:{line_number}: missing anchor "
+            f"'#{fragment}' in '{destination_name}'"
+        )
 
     return None
 

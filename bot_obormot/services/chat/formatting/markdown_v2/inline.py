@@ -239,10 +239,9 @@ def _link(
 
     shown = _link_text(label, url, is_image=is_image, active=active)
 
-    if not is_safe_url(url):
-        return shown, end
+    rendered = f"[{shown}]({escape_url(url)})" if is_safe_url(url) else shown
 
-    return f"[{shown}]({escape_url(url)})", end
+    return rendered, end
 
 
 def render_inline(text: str, active: frozenset[str] = frozenset()) -> str:

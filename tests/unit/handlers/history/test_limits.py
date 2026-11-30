@@ -316,6 +316,11 @@ async def test_history_limit_allows_admin_to_change_target_limit(
             "⚠️ Укажи корректный ID пользователя и целое число лимита.",
         ),
         (
+            HISTORY_ADMIN_ID + 11,
+            "9223372036854775808 10",
+            "⚠️ Укажи корректный ID пользователя и целое число лимита.",
+        ),
+        (
             HISTORY_ADMIN_ID + 5,
             "444000002 0",
             f"⚠️ Допустимый лимит: от 1 до {SETTINGS.MAX_HISTORY_EXCHANGES}.",
@@ -348,6 +353,7 @@ async def test_history_limit_rejects_invalid_target_arguments(
         (HISTORY_ADMIN_ID + 8, "0 15"),
         (HISTORY_ADMIN_ID + 9, "444000003 много"),
         (HISTORY_ADMIN_ID + 10, "444000004 0"),
+        (HISTORY_ADMIN_ID + 12, "99999999999999999999 20"),
     ],
 )
 async def test_history_limit_keeps_invalid_target_limits_unsaved(

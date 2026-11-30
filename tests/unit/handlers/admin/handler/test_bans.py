@@ -268,7 +268,7 @@ async def test_ban_calls_block_user_once_for_the_target(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "arguments",
-    ["", "invalid", "0", "-1"],
+    ["", "invalid", "0", "-1", "99999999999999999999"],
 )
 async def test_ban_rejects_invalid_target_ids(
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
@@ -286,7 +286,7 @@ async def test_ban_rejects_invalid_target_ids(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "arguments",
-    ["", "invalid", "0", "-1"],
+    ["", "invalid", "0", "-1", "99999999999999999999"],
 )
 async def test_ban_blocks_nobody_for_invalid_target_ids(
     access_database: AccessDatabase,
@@ -381,7 +381,7 @@ async def test_unban_calls_unblock_user_for_each_target(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "arguments",
-    ["", "invalid", "0", "-1"],
+    ["", "invalid", "0", "-1", "99999999999999999999"],
 )
 async def test_unban_rejects_invalid_target_ids(
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
@@ -399,7 +399,7 @@ async def test_unban_rejects_invalid_target_ids(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "arguments",
-    ["", "invalid", "0", "-1"],
+    ["", "invalid", "0", "-1", "99999999999999999999"],
 )
 async def test_unban_unblocks_nobody_for_invalid_target_ids(
     access_database: AccessDatabase,

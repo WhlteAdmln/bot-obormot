@@ -9,6 +9,7 @@ from aiogram.filters.command import CommandObject
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
+from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.history import texts
 from bot_obormot.handlers.prompt.handler import send_prompt_status
 from bot_obormot.services.audit import audit
@@ -82,7 +83,7 @@ async def _set_own_limit(
 def _parse_target_limit(args: list[str], settings: Settings) -> tuple[int, int] | str:
     """Return (target user ID, limit) or the user-facing error text."""
     try:
-        target_user_id, exchange_limit = int(args[0]), int(args[1])
+        target_user_id, exchange_limit = parse_telegram_id(args[0]), int(args[1])
     except ValueError:
         return texts.TARGET_LIMIT_ARGUMENTS_INVALID
 

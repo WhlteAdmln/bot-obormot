@@ -343,6 +343,42 @@ async def test_admin_add_with_rejected_arguments_adds_no_admin(
 
 
 @pytest.mark.asyncio
+async def test_admin_add_refuses_a_blocked_user(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    blocked_id = 5170342
+    access_database.blocked_user_ids.add(blocked_id)
+
+    session = await feed_command(
+        dispatcher_runtime,
+        SUPERVISOR_ID,
+        f"/admin_add {blocked_id}",
+    )
+
+    expected_text = (
+        "⛔ Пользователь 5170342 заблокирован. Сначала сними блокировку: /unban 5170342"
+    )
+    expected_texts = [expected_text]
+    assert sent_texts(session) == expected_texts, "a blocked user was not refused"
+
+
+@pytest.mark.asyncio
+async def test_admin_add_with_a_blocked_user_adds_no_admin(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    blocked_id = 6093817
+    access_database.blocked_user_ids.add(blocked_id)
+
+    await feed_command(dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {blocked_id}")
+
+    expected_empty: list[tuple[int, ...]] = []
+    actual_arguments = access_database.log.arguments("add_admin")
+    assert actual_arguments == expected_empty, "a blocked user became an admin"
+
+
+@pytest.mark.asyncio
 async def test_admin_add_propagates_database_failure(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],

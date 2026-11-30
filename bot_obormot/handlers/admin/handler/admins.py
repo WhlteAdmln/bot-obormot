@@ -95,6 +95,10 @@ async def cmd_admin_add(
         await message.answer(texts.ALREADY_SUPERVISOR)
         return
 
+    if user_id in await database.get_blocked_ids():
+        await message.answer(texts.ADMIN_TARGET_BLOCKED.format(user_id=user_id))
+        return
+
     added = await database.add_admin(user_id)
     audit(
         "admin_add",

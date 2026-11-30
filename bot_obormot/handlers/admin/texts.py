@@ -28,6 +28,9 @@ TELEGRAM_ID_INTEGER_REQUIRED = "⛔ Telegram ID должен быть целым
 TELEGRAM_ID_POSITIVE_REQUIRED = "⛔ Telegram ID должен быть положительным числом."
 ALREADY_SUPERVISOR = "ℹ️ Этот пользователь уже является Supervisor."
 ADMIN_ADDED = "✅ Пользователь {user_id} добавлен в список администраторов."
+ADMIN_TARGET_BLOCKED = (
+    "⛔ Пользователь {user_id} заблокирован. Сначала сними блокировку: /unban {user_id}"
+)
 ADMIN_ALREADY_EXISTS = "ℹ️ Пользователь {user_id} уже является администратором."
 SUPERVISOR_CANNOT_BE_REMOVED = "⛔ Нельзя удалить Supervisor."
 ADMIN_REMOVED = "✅ Пользователь {user_id} удалён из списка администраторов."

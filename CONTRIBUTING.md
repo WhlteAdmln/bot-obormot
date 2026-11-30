@@ -17,17 +17,17 @@
 
 | Command | What it does |
 | --- | --- |
-| `make check` | Every CI gate that needs only Python and network access (see [Checks and CI](#checks-and-ci)). |
+| `make check` | Every CI gate that needs only Python and network access, except the integration tests (see [Checks and CI](#checks-and-ci)). |
 | `make integration` | Integration tests (tests marked `integration`); they use the fake LLM and audiodoc servers of `tests/support/` and run locally too. |
-| `make installer` | Real-shell installer tests. |
+| `make installer` | Real-shell installer tests (`tests/unit/project/test_installer.py`); `make test` runs them too, and CI runs them again in its installer smoke test. |
 | `make docs-check` | `scripts/check_docs.py` (see [Documentation checks](#documentation-checks)) and the pre-commit hooks on every file. |
 | `make docker` | Validate `compose.yaml` and build the image. |
 
 ## Checks and CI
 
-`make check` runs every CI gate that needs only Python and network access: lint and documentation checks, mypy, pylint, deptry, vulture, import contracts, `pip check`, unit tests with coverage that fail when a test is skipped (`make test-no-skips`), `pip-audit` of the lock (`make audit`) and a release build with verified checksums (`make release-check`). The test dependencies are the `test` extra of `pyproject.toml`; the `dev` extra includes it, and the CI job with the latest allowed dependencies installs it.
+`make check` runs every CI gate that needs only Python and network access, except the integration tests: lint and documentation checks, mypy, pylint, deptry, vulture, import contracts, `pip check`, unit tests with coverage that fail when a test is skipped (`make test-no-skips`), `pip-audit` of the lock (`make audit`) and a release build with verified checksums (`make release-check`). The test dependencies are the `test` extra of `pyproject.toml`; the `dev` extra includes it, and the CI job with the latest allowed dependencies installs it.
 
-`make lint` also runs `scripts/check_test_layout.py` and `scripts/check_test_rules.py`. The second one fails when a `test_*.py` or `conftest.py` module under `tests/` uses mocks (`unittest.mock`, `mock`, the `mocker` fixture or `assert_called*`), defines a class inside a function, imports `tempfile` or `time.sleep`, when a test function calls `time.sleep`, when a comment inside a test function is not a `# noqa`, `# pylint:`, `# type:` or `# pragma:` pragma followed by a reason, or when a test function has a docstring. It also fails when a test does not have exactly one assert or an assert has no failure message.
+`make lint` runs the documentation checks (`make docs-check`), the ruff lint and format checks, `scripts/check_lock.py`, `scripts/check_test_layout.py`, `scripts/check_test_rules.py`, shfmt and shellcheck of the shell scripts. `scripts/check_test_rules.py` fails when a `test_*.py` or `conftest.py` module under `tests/` uses mocks (`unittest.mock`, `mock`, the `mocker` fixture or `assert_called*`), defines a class inside a function, imports `tempfile` or `time.sleep`, when a test function calls `time.sleep`, when a comment inside a test function is not a `# noqa`, `# pylint:`, `# type:` or `# pragma:` pragma followed by a reason, or when a test function has a docstring. It also fails when a test does not have exactly one assert or an assert has no failure message.
 
 `make check` does not run the integration tests (`make integration`): they start the bot flows in process against the fake LLM and audiodoc servers of `tests/support/`, need no LLM server and run locally too; without a server the token counting falls back to an estimate. CI runs them in its `integration` job, which starts no LLM server.
 

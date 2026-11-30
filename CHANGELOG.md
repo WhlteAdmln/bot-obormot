@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#239](https://github.com/WhlteAdmln/bot-obormot/issues/239) The README says that the audiodoc line of `doctor` does not check the keys, and `CONTRIBUTING.md` describes `make check`, `make lint` and `make installer` as they run.
 - [#244](https://github.com/WhlteAdmln/bot-obormot/issues/244) The README and the installer give the real reason for stopping on Alpine: CI does not test musl-based distributions, while the release dependencies have musl wheels.
 - [#237](https://github.com/WhlteAdmln/bot-obormot/issues/237) The security guide and the architecture document state what `service install --system`, `init`, `config check`, `doctor`, the installer and the log filter actually do with accounts, modes, setting values, dependencies and short secrets.
 - [#236](https://github.com/WhlteAdmln/bot-obormot/issues/236) The LLM server guide lists `POST /apply-template` and states that `auto` probes the tokenizer once and does not fall back to an estimate after a later failure.

@@ -101,7 +101,7 @@ Administrators: `/health`, `/ban`, `/unban`. Supervisor: `/admin`, `/admins`,
 3. Set `AUDIODOC_URL` to the audiodoc base URL, for example
    `http://127.0.0.1:8000`.
 4. Set `AUDIODOC_AUDIO_KEY` and `AUDIODOC_DOCUMENT_KEY` to the keys from step 2.
-5. Run `bot-obormot doctor`; the audiodoc line should be `OK`.
+5. Run `bot-obormot doctor`; the audiodoc line should be `OK`. It only shows that audiodoc answers on `/health`, which needs no key, so wrong keys also show `OK`; a voice message or a document checks the keys.
 6. Restart the bot.
 
 Use a private network or HTTPS between the two services. Network layout, key

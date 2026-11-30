@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import NotRequired, Protocol, TypedDict
+from typing import NotRequired, Protocol, TypedDict, TypeGuard
 
 import aiohttp
 
@@ -131,6 +131,22 @@ class _StreamState:
             raise LLMEmptyResponseError(self.finish_reason)
 
 
+def _has_chunk_shape(chunk: object) -> TypeGuard[_StreamChunk]:
+    """Return whether a decoded chunk has the objects the stream reads."""
+    if not isinstance(chunk, dict):
+        return False
+
+    choices = chunk.get("choices")
+
+    if not choices:
+        return True
+
+    if not isinstance(choices, list) or not isinstance(choices[0], dict):
+        return False
+
+    return isinstance(choices[0].get("delta", {}), dict)
+
+
 @contextmanager
 def _translated_transport_errors() -> Iterator[None]:
     """Translate transport failures into the application's LLM errors."""
@@ -190,11 +206,14 @@ async def _stream_contents(
                 break
 
             try:
-                # The server is trusted to send chunks of the documented shape.
-                chunk: _StreamChunk = json.loads(data)
+                chunk: object = json.loads(data)
             except json.JSONDecodeError:
                 logger.warning("Invalid LLM stream chunk: %s", data)
                 continue
+
+            if not _has_chunk_shape(chunk):
+                logger.error("Malformed LLM stream chunk: %s", log_safe(data, 300))
+                raise LLMAPIError(response.status, "Malformed stream chunk")
 
             content = state.read(chunk)
 

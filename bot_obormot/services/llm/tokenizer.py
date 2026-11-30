@@ -59,6 +59,30 @@ class TokenizerClient(Protocol):
         ...
 
 
+async def _json_object(
+    response: aiohttp.ClientResponse,
+    endpoint: str,
+) -> dict[str, object]:
+    """Decode a JSON object response, or report the malformed response."""
+    cause: ValueError | None = None
+    try:
+        data: object = await response.json()
+    except ValueError as error:
+        data, cause = None, error
+
+    if not isinstance(data, dict):
+        problem = (
+            f"not JSON: {cause}"
+            if cause is not None
+            else f"JSON {type(data).__name__}, not an object"
+        )
+        logger.error("%s returned a malformed response: %s", endpoint, problem)
+        msg = f"Malformed {endpoint} response"
+        raise LLMAPIError(response.status, msg) from cause
+
+    return data
+
+
 async def _probe_tokenizer(client: TokenizerClient) -> str:
     """Ask the server to tokenize a probe text and return the resulting mode."""
     session = await client.get_session()
@@ -172,7 +196,7 @@ async def _count_tokens_llamacpp(
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        template_data = await response.json()
+        template_data = await _json_object(response, "apply-template")
 
     prompt = template_data.get("prompt")
     if not isinstance(prompt, str):
@@ -196,7 +220,7 @@ async def _count_tokens_llamacpp(
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        token_data = await response.json()
+        token_data = await _json_object(response, "tokenize")
 
     tokens = token_data.get("tokens")
     if not isinstance(tokens, list):
@@ -245,7 +269,7 @@ async def _tokenize_text(client: TokenizerClient, text: str) -> int:
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        token_data = await response.json()
+        token_data = await _json_object(response, "tokenize")
 
     tokens = token_data.get("tokens")
     if not isinstance(tokens, list):

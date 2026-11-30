@@ -160,3 +160,35 @@ def test_run_program_narrows_path_to_the_program_directory_and_defpath(
     path = str(fake_run.options[0]["env"]["PATH"])
     expected = os.pathsep.join(("/srv/tools", os.defpath))
     assert path == expected, "PATH must hold the tool directory and defpath only"
+
+
+def test_run_program_keeps_secrets_out_of_a_narrowed_environment(
+    fake_run: FakeProgramRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    credential_variable = "BOT_TOKEN"
+    monkeypatch.setenv(credential_variable, "731942:AAF-kq9Zr")
+    process.run_program("ffmpeg", ["-i", "loop.webm"], narrow_path=True)
+    environment = fake_run.options[0]["env"]
+    assert credential_variable not in environment, "a secret must not reach the program"
+
+
+def test_run_program_passes_only_path_and_locale_in_a_narrowed_environment(
+    fake_run: FakeProgramRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in list(os.environ):
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("LANG", "uk_UA.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "uk:ru")
+    monkeypatch.setenv("LC_NUMERIC", "C")
+    monkeypatch.setenv("LLM_API_KEY", "sk-41f0e7")
+    monkeypatch.setenv("HOME", "/home/obormot")
+    process.run_program("ffprobe", ["intro.mp4"], narrow_path=True)
+    expected = {
+        "LANG": "uk_UA.UTF-8",
+        "LANGUAGE": "uk:ru",
+        "LC_NUMERIC": "C",
+        "PATH": os.pathsep.join(("/srv/tools", os.defpath)),
+    }
+    assert fake_run.options[0]["env"] == expected, (
+        "only PATH and the locale variables may reach the program"
+    )

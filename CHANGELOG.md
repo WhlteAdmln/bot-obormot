@@ -43,6 +43,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - [#234](https://github.com/WhlteAdmln/bot-obormot/issues/234) The Docker build stage no longer installs `build-essential` and `cmake`, which only the `tgs` extra needs and the image does not install.
 - [#240](https://github.com/WhlteAdmln/bot-obormot/issues/240) Development files are no longer kept identical with audiodoc: `scripts/check_vendored.py`, its tests, the `# VENDORED` headers and the settings that only audiodoc needs are gone.
 
+### Security
+
+- [#221](https://github.com/WhlteAdmln/bot-obormot/issues/221) `ffmpeg` and `ffprobe` receive only `PATH` and the locale variables instead of the whole environment of the bot, so tokens and API keys no longer reach them.
+
 ## [0.3.1] - 2026-11-26
 
 ### Added

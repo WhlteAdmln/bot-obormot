@@ -10,6 +10,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 _NUL = "\0"
+_LOCALE_VARIABLES = ("LANG", "LANGUAGE")
+_LOCALE_PREFIX = "LC_"
 
 
 def _validate_argv(name: str, arguments: Sequence[str]) -> None:
@@ -38,8 +40,12 @@ def resolve_program(name: str) -> str:
 
 
 def _narrowed_environment(executable: str) -> dict[str, str]:
-    """Return the environment with PATH cut to the program directory and defpath."""
-    environment = os.environ.copy()
+    """Return the locale variables and a PATH of the program directory and defpath."""
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name in _LOCALE_VARIABLES or name.startswith(_LOCALE_PREFIX)
+    }
     environment["PATH"] = os.pathsep.join((str(Path(executable).parent), os.defpath))
     return environment
 
@@ -55,9 +61,9 @@ def run_program(
 ) -> subprocess.CompletedProcess[bytes]:
     """Run a program from PATH with a validated argv, no shell and no exit check.
 
-    With ``narrow_path``, the program sees a ``PATH`` of its own directory
-    followed by the system default search path; otherwise it inherits the
-    environment.
+    With ``narrow_path``, the program sees only the locale variables (``LANG``,
+    ``LANGUAGE`` and ``LC_*``) and a ``PATH`` of its own directory followed by the
+    system default search path; otherwise it inherits the environment.
     """
     _validate_argv(name, arguments)
     executable = resolve_program(name)

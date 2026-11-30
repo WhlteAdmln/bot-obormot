@@ -244,17 +244,38 @@ async def test_count_text_tokens_empty_text_skips_http(
 
 
 @pytest.mark.asyncio
-async def test_count_text_tokens_rejects_invalid_token_list(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    "payload",
+    [{"tokens": "not-a-list"}, {"count": 7}, {"tokens": None}],
+)
+async def test_count_text_tokens_raises_api_error_for_an_invalid_token_list(
+    monkeypatch: pytest.MonkeyPatch, payload: dict[str, object]
 ) -> None:
-    fake_session = FakeSession([FakeResponse({"tokens": "not-a-list"})])
+    fake_session = FakeSession([FakeResponse(payload)])
     client = make_client(monkeypatch, fake_session)
 
-    with pytest.raises(LLMUnavailableError) as error:
+    with pytest.raises(LLMAPIError) as error:
         await client.count_text_tokens("ЩЁЛК без токенов")
 
-    expected_detail = "invalid token list"
-    assert expected_detail in str(error.value), "the error does not name the problem"
+    expected_detail = "Malformed tokenize response"
+    assert error.value.detail == expected_detail, "the token list is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_text_tokens_logs_the_missing_token_list(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_session = FakeSession([FakeResponse({"tokens": {"0": 12}})])
+    client = make_client(monkeypatch, fake_session)
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
+        pytest.raises(LLMAPIError),
+    ):
+        await client.count_text_tokens("лог без списка")
+
+    expected_log = "tokenize returned a malformed response: no list 'tokens'"
+    assert expected_log in caplog.text, "the log does not name the missing field"
 
 
 @pytest.mark.asyncio
@@ -406,3 +427,57 @@ async def test_count_tokens_raises_api_error_for_a_non_object_tokenize_reply(
 
     expected_detail = "Malformed tokenize response"
     assert error.value.detail == expected_detail, "the tokenize reply is not reported"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"prompt": 404}, {"template": "<s>готово"}],
+)
+async def test_count_tokens_raises_api_error_for_an_invalid_template_prompt(
+    monkeypatch: pytest.MonkeyPatch, payload: dict[str, object]
+) -> None:
+    fake_session = FakeSession([FakeResponse(payload)])
+    client = make_client(monkeypatch, fake_session)
+    messages = _image_message("UFJN", "шаблон без промпта")
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_tokens(messages)
+
+    expected_detail = "Malformed apply-template response"
+    assert error.value.detail == expected_detail, "the template prompt is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_logs_the_missing_template_prompt(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_session = FakeSession([FakeResponse({"prompt": ["<|im_start|>"]})])
+    client = make_client(monkeypatch, fake_session)
+    messages = _image_message("TE9H", "лог шаблона")
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
+        pytest.raises(LLMAPIError),
+    ):
+        await client.count_tokens(messages)
+
+    expected_log = "apply-template returned a malformed response: no str 'prompt'"
+    assert expected_log in caplog.text, "the log does not name the missing field"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_raises_api_error_for_an_invalid_token_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_session = FakeSession(
+        [FakeResponse({"prompt": "промпт"}), FakeResponse({"tokens": 31})]
+    )
+    client = make_client(monkeypatch, fake_session)
+    messages = _image_message("U0VW", "токены числом")
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_tokens(messages)
+
+    expected_detail = "Malformed tokenize response"
+    assert error.value.detail == expected_detail, "the token list is not reported"

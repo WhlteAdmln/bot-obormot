@@ -7,7 +7,7 @@ import logging
 import math
 from collections.abc import Mapping, Sequence
 from http import HTTPStatus
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 import aiohttp
 
@@ -22,6 +22,7 @@ _ESTIMATE_CHARS_PER_TOKEN = 3
 _ESTIMATE_MESSAGE_OVERHEAD = 8
 _PROBE_TEXT = "tokenizer availability check"
 _MODE_LLAMACPP = "llamacpp"
+_FieldT = TypeVar("_FieldT")
 
 
 class TokenizerClient(Protocol):
@@ -81,6 +82,27 @@ async def _json_object(
         raise LLMAPIError(response.status, msg) from cause
 
     return data
+
+
+async def _json_field(
+    response: aiohttp.ClientResponse,
+    endpoint: str,
+    field: str,
+    kind: type[_FieldT],
+) -> _FieldT:
+    """Return a typed field of a JSON object response, or report the response."""
+    value = (await _json_object(response, endpoint)).get(field)
+    if not isinstance(value, kind):
+        logger.error(
+            "%s returned a malformed response: no %s %r",
+            endpoint,
+            kind.__name__,
+            field,
+        )
+        msg = f"Malformed {endpoint} response"
+        raise LLMAPIError(response.status, msg)
+
+    return value
 
 
 async def _probe_tokenizer(client: TokenizerClient) -> str:
@@ -196,12 +218,7 @@ async def _count_tokens_llamacpp(
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        template_data = await _json_object(response, "apply-template")
-
-    prompt = template_data.get("prompt")
-    if not isinstance(prompt, str):
-        msg = "LLM server returned an invalid tokenization prompt"
-        raise LLMUnavailableError(msg)
+        prompt = await _json_field(response, "apply-template", "prompt", str)
 
     async with session.post(
         f"{base_url}/tokenize",
@@ -220,12 +237,8 @@ async def _count_tokens_llamacpp(
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        token_data = await _json_object(response, "tokenize")
+        tokens = await _json_field(response, "tokenize", "tokens", list)
 
-    tokens = token_data.get("tokens")
-    if not isinstance(tokens, list):
-        msg = "LLM server returned an invalid token list"
-        raise LLMUnavailableError(msg)
     return len(tokens)
 
 
@@ -269,12 +282,8 @@ async def _tokenize_text(client: TokenizerClient, text: str) -> int:
                 log_safe(detail, 300),
             )
             raise LLMAPIError(response.status, detail)
-        token_data = await _json_object(response, "tokenize")
+        tokens = await _json_field(response, "tokenize", "tokens", list)
 
-    tokens = token_data.get("tokens")
-    if not isinstance(tokens, list):
-        msg = "LLM server returned an invalid token list"
-        raise LLMUnavailableError(msg)
     return len(tokens)
 
 

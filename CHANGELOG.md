@@ -54,6 +54,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - [#216](https://github.com/WhlteAdmln/bot-obormot/issues/216) `/ban`, `/unban`, `/admin_add`, `/admin_remove` and `/history_limit` reject a user ID above the signed 64-bit range with their invalid-ID message instead of failing without a reply.
 - [#215](https://github.com/WhlteAdmln/bot-obormot/issues/215) ffmpeg decodes only the first video stream, the one whose resolution was checked, so a file with a larger second stream no longer bypasses the pixel limit.
 - [#211](https://github.com/WhlteAdmln/bot-obormot/issues/211) `docs/architecture.md` names the text of documents, voice transcripts and file names as what the default system prompt frames as data, matching the prompt, instead of captions.
+- [#258](https://github.com/WhlteAdmln/bot-obormot/issues/258) A tokenizer reply without a string `prompt` or a list `tokens` raises `LLMAPIError` instead of `LLMUnavailableError`, and the log names the endpoint and the missing field.
 
 ### Removed
 

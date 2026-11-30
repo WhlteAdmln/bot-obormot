@@ -12,6 +12,10 @@ from bot_obormot.errors import MediaError
 from bot_obormot.services import media
 from bot_obormot.services.media import pipeline as media_pipeline
 from bot_obormot.services.media.slots import MediaSlots
+from bot_obormot.services.media.texts import (
+    ANIMATION_HAS_NO_FRAMES,
+    MEDIA_PROCESSING_FAILED,
+)
 from tests.support.media import make_message
 
 
@@ -121,8 +125,8 @@ async def test_process_media_wraps_unexpected_pipeline_errors(
 
     monkeypatch.setattr(media, "extract_animation_frames", fake_extract)
 
-    expected = "Failed to prepare gif media"
-    with pytest.raises(MediaError, match="Failed to prepare") as caught:
+    expected = MEDIA_PROCESSING_FAILED
+    with pytest.raises(MediaError) as caught:
         await media.process_media(
             make_message(),
             "gif",
@@ -130,7 +134,34 @@ async def test_process_media_wraps_unexpected_pipeline_errors(
             downloader=fake_download,
             slots=MediaSlots(),
         )
-    assert str(caught.value) == expected, "the decoder error was not wrapped"
+    assert str(caught.value) == expected, "the decoder error was not given user text"
+
+
+@pytest.mark.asyncio
+async def test_process_media_rejects_animation_without_frames_with_user_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+
+    async def fake_download(_message: object, _file_id: object) -> bytes:
+        return b"GIF89a" + b"empty-reel-3"
+
+    async def fake_extract(
+        _data: object, _media_type: object, _semaphore: object
+    ) -> list[bytes]:
+        return []
+
+    monkeypatch.setattr(media, "extract_animation_frames", fake_extract)
+
+    expected = ANIMATION_HAS_NO_FRAMES
+    with pytest.raises(MediaError) as caught:
+        await media.process_media(
+            make_message(),
+            "gif",
+            "file-id-empty",
+            downloader=fake_download,
+            slots=MediaSlots(),
+        )
+    assert str(caught.value) == expected, "the empty animation got no user text"
 
 
 @pytest.mark.asyncio

@@ -19,6 +19,10 @@ from bot_obormot.services.media.limited import run_limited
 from bot_obormot.services.media.media_types import MEDIA_TYPE_IMAGE
 from bot_obormot.services.media.slots import MediaSlots
 from bot_obormot.services.media.sniff import verify_declared_type
+from bot_obormot.services.media.texts import (
+    ANIMATION_HAS_NO_FRAMES,
+    MEDIA_PROCESSING_FAILED,
+)
 
 logger = logging.getLogger("bot_obormot.services.media")
 
@@ -51,7 +55,7 @@ async def _run_limited(
 def _ensure_frames(frames: list[bytes]) -> None:
     """Rejects an animation that produced no frames."""
     if not frames:
-        msg = "Animation did not produce any frames"
+        msg = ANIMATION_HAS_NO_FRAMES
         raise MediaError(msg)
 
 
@@ -97,5 +101,5 @@ async def process_media(
             "Failed to prepare media for LLM: media_type=%s",
             media_type,
         )
-        msg = f"Failed to prepare {media_type} media"
+        msg = MEDIA_PROCESSING_FAILED
         raise MediaError(msg) from error

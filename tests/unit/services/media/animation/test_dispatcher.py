@@ -11,6 +11,7 @@ import pytest
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media import animation
 from bot_obormot.services.media.animation.dispatcher import dispatch_extraction
+from bot_obormot.services.media.texts import MEDIA_PROCESSING_FAILED
 
 
 def recording_extractors(
@@ -74,7 +75,7 @@ def test_dispatch_extraction_calls_only_the_matching_extractor(
 @pytest.mark.asyncio
 async def test_animation_dispatch_errors_are_wrapped_as_media_error() -> None:
     data = b"data"
-    expected = "Failed to process unknown animation"
-    with pytest.raises(MediaError, match="unknown animation") as caught:
+    expected = MEDIA_PROCESSING_FAILED
+    with pytest.raises(MediaError) as caught:
         await animation.extract_animation_frames(data, "unknown", asyncio.Semaphore(1))
     assert str(caught.value) == expected, "the dispatch error was not wrapped"

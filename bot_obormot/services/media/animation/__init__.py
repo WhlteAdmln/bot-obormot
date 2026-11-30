@@ -17,6 +17,7 @@ from bot_obormot.services.media.animation.limits import (
     PROCESS_TIMEOUT,
 )
 from bot_obormot.services.media.animation.sampling import sample_frame_indices
+from bot_obormot.services.media.texts import MEDIA_PROCESSING_FAILED
 
 logger = logging.getLogger("bot_obormot.services.media.animation")
 
@@ -43,7 +44,7 @@ async def extract_animation_frames(
             "Failed to extract animation frames: format=%s",
             media_type,
         )
-        msg = f"Failed to process {media_type} animation"
+        msg = MEDIA_PROCESSING_FAILED
         raise MediaError(msg) from error
 
 

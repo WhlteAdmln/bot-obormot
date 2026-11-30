@@ -207,6 +207,7 @@ class StreamingResponder:  # pylint: disable=too-many-instance-attributes  # rep
                 "Status update was cancelled",
                 exc_info=True,
             )
+            raise
 
         except Exception:
             logger.debug(

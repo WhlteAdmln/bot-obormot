@@ -185,11 +185,17 @@ def _display_url(url: str) -> str:
     return f"{parts.scheme}://{parts.hostname}{port}"
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects, so the request headers never reach another URL."""
+
+    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+        """Return no new request; urllib then raises the redirect as HTTPError."""
+
+
 def _open_status(request: urllib.request.Request, timeout: float) -> int:
-    """Open the request and return its HTTP status."""
-    with urllib.request.urlopen(  # noqa: S310 - fetch_status allows only http(s).
-        request, timeout=timeout
-    ) as response:
+    """Open the request without following redirects and return its HTTP status."""
+    opener = urllib.request.build_opener(_NoRedirectHandler)
+    with opener.open(request, timeout=timeout) as response:
         return int(response.status)
 
 

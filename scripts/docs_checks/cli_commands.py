@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 _COMMAND_NAME = "bot-obormot"
-_ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*$")
+_ENV_ASSIGNMENT_RE = re.compile(r"^[A-Za-z_]\w*=.*$", re.ASCII)
 
 
 def _command_prefix_is_valid(tokens: list[str]) -> bool:

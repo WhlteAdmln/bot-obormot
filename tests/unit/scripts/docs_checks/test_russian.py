@@ -70,3 +70,17 @@ def test_reports_a_russian_document_without_cyrillic(tmp_path: Path) -> None:
     errors = check_russian_documents(tmp_path)
 
     assert errors == expected, "a Russian document without Cyrillic must be reported"
+
+
+def test_ignores_closing_hashes_and_deeper_headings(tmp_path: Path) -> None:
+    (tmp_path / "setup.md").write_text(
+        "## Setup ##\n### Deep\n## Usage\n", encoding="utf-8"
+    )
+    (tmp_path / "setup.ru.md").write_text(
+        "## Установка\n## Работа ###\n", encoding="utf-8"
+    )
+    expected_empty: list[str] = []
+
+    errors = check_section_parity(tmp_path)
+
+    assert errors == expected_empty, "only H2 headings are compared"

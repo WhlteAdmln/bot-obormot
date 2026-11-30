@@ -12,8 +12,24 @@ CHANGELOG_FILE = "CHANGELOG.md"
 # Keep a Changelog names, ordered as this project writes them.
 SECTION_ORDER = ("Added", "Changed", "Deprecated", "Fixed", "Removed", "Security")
 _VERSION_RE = re.compile(r"^## \[([^\]]+)\]")
-_SECTION_RE = re.compile(r"^### (.+?)(?: \(.*\))?\s*$")
+_SECTION_RE = re.compile(r"^### (.+)")
+_SUFFIX_OPENING = " ("
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+
+
+def _section_name(title: str) -> str:
+    """Return a section title without its parenthesized suffix.
+
+    The suffix starts at the first ``" ("`` after the first character and
+    ends with a closing parenthesis at the end of the line.
+    """
+    stripped = title.rstrip()
+    opening = title.find(_SUFFIX_OPENING, 1)
+
+    if stripped.endswith(")") and 0 < opening < len(stripped) - 2:
+        return title[:opening].strip()
+
+    return stripped.strip()
 
 
 def _check_version_sections(version: str, sections: list[str]) -> list[str]:
@@ -77,7 +93,7 @@ def check_changelog(root: Path = PROJECT_ROOT) -> list[str]:
             versions.append((version_match.group(1), []))
         elif (section_match := _SECTION_RE.match(line)) is not None:
             if versions:
-                versions[-1][1].append(section_match.group(1).strip())
+                versions[-1][1].append(_section_name(section_match.group(1)))
             else:
                 errors.append(
                     f"{CHANGELOG_FILE}: section '{section_match.group(1).strip()}' "

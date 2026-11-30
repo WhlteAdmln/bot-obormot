@@ -142,3 +142,16 @@ async def test_health_denies_user_when_admin_lookup_fails(
     assert sent_texts(session) == expected_texts, (
         "admin lookup failure was not reported"
     )
+
+
+@pytest.mark.asyncio
+async def test_health_denies_a_non_admin(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    access_database.admin_ids = {HISTORY_ADMIN_ID}
+
+    session = await feed_command(dispatcher_runtime, HISTORY_USER_ID + 237, "/health")
+
+    expected_texts = ["⛔ Доступ запрещён."]
+    assert sent_texts(session) == expected_texts, "a non-admin was not refused"

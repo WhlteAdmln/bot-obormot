@@ -191,6 +191,47 @@ async def test_non_admin_ban_is_audited_as_denied(
 
 
 @pytest.mark.asyncio
+async def test_non_admin_cannot_unban() -> None:
+    actor_id = SETTINGS.SUPERVISOR_ID - 52
+    message = await _unban(actor_id, 246813579, AccessDatabase())
+    expected_answers = ["⛔ Доступ запрещён."]
+    assert message.answers == expected_answers, "a non-admin unban was not refused"
+
+
+@pytest.mark.asyncio
+async def test_non_admin_unban_unblocks_nobody() -> None:
+    actor_id = SETTINGS.SUPERVISOR_ID - 63
+    database = AccessDatabase()
+    await _unban(actor_id, 13572468, database)
+    expected_empty: list[tuple[int, ...]] = []
+    unblocked = database.log.arguments("unblock_user")
+    assert unblocked == expected_empty, "a non-admin unblocked a user"
+
+
+@pytest.mark.asyncio
+async def test_non_admin_unban_is_audited_as_denied(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    actor_id = SETTINGS.SUPERVISOR_ID - 78
+    with caplog.at_level(logging.INFO, logger="bot_obormot.audit"):
+        await _unban(actor_id, 11223344, AccessDatabase())
+    expected_line = (
+        f"AUDIT action=admin_denied actor={actor_id} target=None result=denied"
+    )
+    assert expected_line in caplog.text, "the denied unban was not audited"
+
+
+@pytest.mark.asyncio
+async def test_unban_without_sender_sends_no_answer() -> None:
+    message = FakeMessage(None)
+    await bans.cmd_unban(
+        message, SimpleNamespace(args="5551234"), SETTINGS, AccessDatabase()
+    )
+    expected_empty: list[str] = []
+    assert message.answers == expected_empty, "a message without sender got a reply"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "case",
     [

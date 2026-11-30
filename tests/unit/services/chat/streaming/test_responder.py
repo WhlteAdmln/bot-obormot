@@ -371,6 +371,25 @@ async def test_responder_cancel_shows_cancellation_text() -> None:
 
 
 @pytest.mark.asyncio
+async def test_responder_cancel_reraises_cancellation_of_caller() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def safe_edit(_status: object, _text: str, **_kwargs: object) -> None:
+        started.set()
+        await release.wait()
+
+    responder = _responder(safe_edit=safe_edit)
+    await responder.on_update("Q" * 300)
+    task = asyncio.create_task(responder.cancel())
+    await started.wait()
+    task.cancel()
+    release.set()
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled(), "cancel swallowed the cancellation of its task"
+
+
+@pytest.mark.asyncio
 async def test_streaming_message_is_created_as_a_reply() -> None:
     message = FakeReplyMessage()
     reply_message_id = 42

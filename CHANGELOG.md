@@ -42,6 +42,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#288](https://github.com/WhlteAdmln/bot-obormot/issues/288) `StreamingResponder.cancel()` re-raises the cancellation of its task after logging the interrupted status update instead of swallowing it.
 - [#275](https://github.com/WhlteAdmln/bot-obormot/issues/275) The `auto` token counting mode also probes `/apply-template`, so a server without it gets estimated counting instead of failing every chat request.
 - [#238](https://github.com/WhlteAdmln/bot-obormot/issues/238) The architecture document describes the modules it left out, names the denied calls that are audited and has the same content in English and Russian.
 - [#239](https://github.com/WhlteAdmln/bot-obormot/issues/239) The README says that the audiodoc line of `doctor` does not check the keys, and `CONTRIBUTING.md` describes `make check`, `make lint` and `make installer` as they run.

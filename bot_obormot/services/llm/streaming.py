@@ -136,15 +136,14 @@ def _has_chunk_shape(chunk: object) -> TypeGuard[_StreamChunk]:
     if not isinstance(chunk, dict):
         return False
 
-    choices = chunk.get("choices")
+    choices = chunk.get("choices") or []
+    first = choices[0] if isinstance(choices, list) and choices else {}
 
-    if not choices:
-        return True
-
-    if not isinstance(choices, list) or not isinstance(choices[0], dict):
-        return False
-
-    return isinstance(choices[0].get("delta", {}), dict)
+    return (
+        isinstance(choices, list)
+        and isinstance(first, dict)
+        and isinstance(first.get("delta", {}), dict)
+    )
 
 
 @contextmanager

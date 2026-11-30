@@ -16,7 +16,7 @@ from bot_obormot.errors import (
     DocumentTimeoutError,
     DocumentUnavailableError,
 )
-from bot_obormot.services.audiodoc_http import (
+from bot_obormot.services.backend_http import (
     bearer_headers,
     endpoint_url,
     file_form,

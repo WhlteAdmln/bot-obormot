@@ -10,7 +10,7 @@ import aiohttp
 import pytest
 
 from bot_obormot.errors import AppError
-from bot_obormot.services import audiodoc_http
+from bot_obormot.services import backend_http
 from bot_obormot.services.audio import (
     transcribe_audio,
 )
@@ -205,7 +205,7 @@ async def test_sends_a_bounded_single_line_filename(
 @pytest.mark.asyncio
 async def test_rejects_a_missing_transcription_base_url() -> None:
     settings = make_settings(TRANSCRIPTION_BASE_URL="")
-    expected = ("audiodoc_unavailable", "TRANSCRIPTION_BASE_URL is not configured")
+    expected = ("transcription_unavailable", "TRANSCRIPTION_BASE_URL is not configured")
     assert await _failure(settings) == expected, "a missing URL must be reported"
 
 
@@ -216,39 +216,49 @@ async def test_rejects_a_missing_transcription_base_url() -> None:
         (
             503,
             b"backend unavailable",
-            ("audiodoc_api_error", "audiodoc HTTP 503: backend unavailable"),
+            ("transcription_api_error", "audiodoc HTTP 503: backend unavailable"),
         ),
         (
             401,
             b"\xff\xfe",
-            ("audiodoc_api_error", "audiodoc HTTP 401: \ufffd\ufffd"),
+            ("transcription_api_error", "audiodoc HTTP 401: \ufffd\ufffd"),
         ),
         (
             500,
             b"E" * 1500,
-            ("audiodoc_api_error", "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]"),
+            (
+                "transcription_api_error",
+                "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]",
+            ),
         ),
         (
             500,
             b"E" * 3000,
-            ("audiodoc_api_error", "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]"),
+            (
+                "transcription_api_error",
+                "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]",
+            ),
         ),
         (
             200,
             b"<html>gateway</html>",
-            ("audiodoc_api_error", "audiodoc returned invalid JSON"),
+            ("transcription_api_error", "audiodoc returned invalid JSON"),
         ),
         (
             200,
             json_body(["text"]),
-            ("audiodoc_api_error", "audiodoc returned an unexpected response"),
+            ("transcription_api_error", "audiodoc returned an unexpected response"),
         ),
         (
             200,
             json_body({"text": " \n\t "}),
-            ("audiodoc_empty_audio", "No speech detected in audio"),
+            ("transcription_empty_audio", "No speech detected in audio"),
         ),
-        (200, json_body({}), ("audiodoc_empty_audio", "No speech detected in audio")),
+        (
+            200,
+            json_body({}),
+            ("transcription_empty_audio", "No speech detected in audio"),
+        ),
     ],
     ids=[
         "server-error",
@@ -274,13 +284,13 @@ async def test_reports_a_bad_service_response(
 
 @pytest.mark.asyncio
 async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(audiodoc_http, "MAX_SERVICE_RESPONSE_BYTES", 10)
+    monkeypatch.setattr(backend_http, "MAX_SERVICE_RESPONSE_BYTES", 10)
     _install(
         monkeypatch,
         FakeHTTPResponse(body=json_body({"text": "response is too long"})),
     )
     settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
-    expected = ("audiodoc_api_error", "audiodoc response is too large")
+    expected = ("transcription_api_error", "audiodoc response is too large")
     assert await _failure(settings) == expected, "an oversized body must be refused"
 
 
@@ -288,10 +298,13 @@ async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) ->
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (TimeoutError(), ("audiodoc_timeout", "audiodoc request timed out")),
+        (TimeoutError(), ("transcription_timeout", "audiodoc request timed out")),
         (
             aiohttp.ClientConnectionError("connection refused"),
-            ("audiodoc_unavailable", "audiodoc connection error: connection refused"),
+            (
+                "transcription_unavailable",
+                "audiodoc connection error: connection refused",
+            ),
         ),
     ],
     ids=["timeout", "connection-refused"],

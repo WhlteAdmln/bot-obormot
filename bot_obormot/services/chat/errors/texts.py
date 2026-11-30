@@ -112,11 +112,11 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "llm_empty_response": llm_empty_response,
     "telegram_error": TELEGRAM_ERROR,
     "telegram_file_too_big": TELEGRAM_FILE_TOO_BIG,
-    "audiodoc_error": WHISPER_ERROR,
-    "audiodoc_empty_audio": WHISPER_EMPTY_AUDIO,
-    "audiodoc_unavailable": WHISPER_UNAVAILABLE,
-    "audiodoc_timeout": WHISPER_TIMEOUT,
-    "audiodoc_api_error": WHISPER_API,
+    "transcription_error": WHISPER_ERROR,
+    "transcription_empty_audio": WHISPER_EMPTY_AUDIO,
+    "transcription_unavailable": WHISPER_UNAVAILABLE,
+    "transcription_timeout": WHISPER_TIMEOUT,
+    "transcription_api_error": WHISPER_API,
 }
 
 

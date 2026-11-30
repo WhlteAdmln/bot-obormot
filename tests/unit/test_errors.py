@@ -9,11 +9,6 @@ import pytest
 
 from bot_obormot.errors import (
     AppError,
-    AudiodocAPIError,
-    AudiodocEmptyAudioError,
-    AudiodocError,
-    AudiodocTimeoutError,
-    AudiodocUnavailableError,
     DatabaseError,
     DocumentAPIError,
     DocumentError,
@@ -29,6 +24,11 @@ from bot_obormot.errors import (
     MediaError,
     TelegramError,
     TelegramFileTooBigError,
+    TranscriptionAPIError,
+    TranscriptionEmptyAudioError,
+    TranscriptionError,
+    TranscriptionTimeoutError,
+    TranscriptionUnavailableError,
     ValidationError,
 )
 from bot_obormot.services.chat.errors import catalog, texts
@@ -94,18 +94,22 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
         TelegramFileTooBigError("silent clip"),
         texts.TELEGRAM_FILE_TOO_BIG,
     ),
-    AudiodocError: _Expected(AudiodocError("asr offline"), texts.WHISPER_ERROR),
-    AudiodocEmptyAudioError: _Expected(
-        AudiodocEmptyAudioError("asr slow"), texts.WHISPER_EMPTY_AUDIO
+    TranscriptionError: _Expected(
+        TranscriptionError("asr offline"), texts.WHISPER_ERROR
     ),
-    AudiodocUnavailableError: _Expected(
-        AudiodocUnavailableError("asr 502 body"),
+    TranscriptionEmptyAudioError: _Expected(
+        TranscriptionEmptyAudioError("asr slow"), texts.WHISPER_EMPTY_AUDIO
+    ),
+    TranscriptionUnavailableError: _Expected(
+        TranscriptionUnavailableError("asr 502 body"),
         texts.WHISPER_UNAVAILABLE,
     ),
-    AudiodocTimeoutError: _Expected(
-        AudiodocTimeoutError("asr gateway lost"), texts.WHISPER_TIMEOUT
+    TranscriptionTimeoutError: _Expected(
+        TranscriptionTimeoutError("asr gateway lost"), texts.WHISPER_TIMEOUT
     ),
-    AudiodocAPIError: _Expected(AudiodocAPIError("asr payload odd"), texts.WHISPER_API),
+    TranscriptionAPIError: _Expected(
+        TranscriptionAPIError("asr payload odd"), texts.WHISPER_API
+    ),
 }
 
 _GENERIC_CODES = {"app_error", "validation_error", "document_error", "llm_error"}

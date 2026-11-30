@@ -1,14 +1,14 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Tests for the shared audiodoc HTTP plumbing."""
+"""Tests for the shared backend HTTP plumbing."""
 
 import aiohttp
 import pytest
 
 from bot_obormot.common.http_limits import MAX_ERROR_BODY_BYTES
-from bot_obormot.errors import AudiodocUnavailableError
-from bot_obormot.services.audiodoc_http import (
+from bot_obormot.errors import TranscriptionUnavailableError
+from bot_obormot.services.backend_http import (
     FormResponse,
     bearer_headers,
     endpoint_url,
@@ -33,8 +33,8 @@ def test_require_base_url_rejects_missing_url() -> None:
     base_url = ""
     name = "TRANSCRIPTION_BASE_URL"
     expected = "TRANSCRIPTION_BASE_URL is not configured"
-    with pytest.raises(AudiodocUnavailableError, match="not configured") as caught:
-        require_base_url(base_url, name, AudiodocUnavailableError)
+    with pytest.raises(TranscriptionUnavailableError, match="not configured") as caught:
+        require_base_url(base_url, name, TranscriptionUnavailableError)
     assert str(caught.value) == expected, "a missing URL was not rejected"
 
 

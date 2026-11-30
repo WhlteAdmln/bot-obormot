@@ -12,7 +12,7 @@ import aiohttp
 import pytest
 from jsonschema import Draft202012Validator
 
-from bot_obormot.errors import AudiodocAPIError, DocumentAPIError
+from bot_obormot.errors import DocumentAPIError, TranscriptionAPIError
 from bot_obormot.services.audio.client import transcribe_audio
 from bot_obormot.services.documents.client import process_document
 from bot_obormot.services.documents.response import validate_document_response
@@ -23,9 +23,9 @@ from tests.support.audio_documents import (
     form_fields,
     json_body,
 )
-from tests.support.fake_audiodoc import (
+from tests.support.fake_backend import (
     Endpoint,
-    FakeAudiodoc,
+    FakeBackend,
     FakeRequest,
     FakeResponseOptions,
 )
@@ -72,7 +72,7 @@ def _response_errors(path: str, status: int, payload: object) -> list[str]:
     return _schema_errors(schema, payload)
 
 
-def _real_client_settings(server: FakeAudiodoc) -> Settings:
+def _real_client_settings(server: FakeBackend) -> Settings:
     return make_backend_settings(
         server.base_url, server.whisper_api_key, server.document_api_key
     )
@@ -225,7 +225,7 @@ def test_shared_audiodoc_response_examples_match_openapi(
 
 
 async def _record_real_requests() -> tuple[str, object, list[FakeRequest], list[str]]:
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         settings = _real_client_settings(server)
         text = await transcribe_audio(b"audio", "voice.ogg", settings=settings)
         document = await process_document(b"document", "note.txt", settings=settings)
@@ -389,11 +389,11 @@ async def _trigger_error(
 ) -> tuple[Exception, tuple[str, int, dict[str, object]]]:
     endpoint = _endpoint(path)
     error: pytest.ExceptionInfo[Exception]
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         settings = _real_client_settings(server)
         server.set_behavior(endpoint, FakeResponseOptions(status=status))
         if path == TRANSCRIBE_PATH:
-            with pytest.raises(AudiodocAPIError) as error:
+            with pytest.raises(TranscriptionAPIError) as error:
                 await transcribe_audio(b"audio", "voice.ogg", settings=settings)
         else:
             with pytest.raises(DocumentAPIError) as error:

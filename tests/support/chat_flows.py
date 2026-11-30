@@ -157,12 +157,12 @@ def make_document_telegram_session(
 def configure_voice_flow(
     *,
     llm_base_url: str,
-    audiodoc_base_url: str,
+    backend_base_url: str,
 ) -> Settings:
     """Configure real clients to use local fake backend servers."""
     return configure_llm_flow(
         llm_base_url,
-        TRANSCRIPTION_BASE_URL=audiodoc_base_url.rstrip("/"),
+        TRANSCRIPTION_BASE_URL=backend_base_url.rstrip("/"),
         TRANSCRIPTION_API_KEY="whisper-test-key",
     )
 
@@ -170,12 +170,12 @@ def configure_voice_flow(
 def configure_document_flow(
     *,
     llm_base_url: str,
-    audiodoc_base_url: str,
+    backend_base_url: str,
 ) -> Settings:
     """Configure real clients to use local fake backend servers."""
     return configure_llm_flow(
         llm_base_url,
-        DOCUMENT_BASE_URL=audiodoc_base_url.rstrip("/"),
+        DOCUMENT_BASE_URL=backend_base_url.rstrip("/"),
         DOCUMENT_API_KEY="document-test-key",
     )
 

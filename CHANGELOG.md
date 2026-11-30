@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#243](https://github.com/WhlteAdmln/bot-obormot/issues/243) The transcription errors, their codes and the shared backend HTTP module have backend-neutral names (`Transcription*Error`, `transcription_*`, `services/backend_http.py`) instead of audiodoc names.
 - [#228](https://github.com/WhlteAdmln/bot-obormot/issues/228) `fit_messages_to_context` finds the number of dropped history exchanges by bisection, so it counts the prompt about log2 of the exchange count times instead of once per exchange.
 - [#226](https://github.com/WhlteAdmln/bot-obormot/issues/226) Markdown links and images keep their link only for the `http`, `https`, `tg` and `mailto` schemes, like the HTML path; other links are shown as text.
 - [#223](https://github.com/WhlteAdmln/bot-obormot/issues/223) `prepare_image` reduces a still image to the 1,536-pixel bound before EXIF rotation and color conversion and decodes a JPEG at a reduced scale.

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Real-wire fake audiodoc server for client tests."""
+"""Real-wire fake transcription and document backend server for client tests."""
 
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ class FakeRequest:
 
 @dataclass(frozen=True, slots=True)
 class FakeResponseOptions:
-    """Configure one audiodoc endpoint response."""
+    """Configure one backend endpoint response."""
 
     status: int = HTTPStatus.OK
     delay: float = 0.0
@@ -80,7 +80,7 @@ class FakeResponseOptions:
     def __post_init__(self) -> None:
         """Validate response options."""
         if self.status not in _SUPPORTED_STATUSES:
-            msg = "Unsupported fake audiodoc status"
+            msg = "Unsupported fake backend status"
             raise ValueError(msg)
         if self.delay < 0:
             msg = "Response delay cannot be negative"
@@ -91,25 +91,25 @@ class FakeResponseOptions:
 
 
 def _load_responses() -> dict[Endpoint, dict[str, object]]:
-    """Load and validate the shared audiodoc response examples."""
+    """Load and validate the shared backend response examples."""
     fixture: object = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
     if not isinstance(fixture, dict):
-        msg = "Invalid audiodoc response fixture"
+        msg = "Invalid backend response fixture"
         raise TypeError(msg)
 
     responses: dict[Endpoint, dict[str, object]] = {}
     for endpoint, fixture_key in _FIXTURE_KEYS.items():
         payload = fixture.get(fixture_key)
         if not isinstance(payload, dict):
-            msg = f"Missing audiodoc fixture response: {fixture_key}"
+            msg = f"Missing backend fixture response: {fixture_key}"
             raise TypeError(msg)
         responses[endpoint] = payload
 
     return responses
 
 
-class FakeAudiodoc:
-    """Run an aiohttp audiodoc-compatible server on a random local port."""
+class FakeBackend:
+    """Run an aiohttp server of the backend API on a random local port."""
 
     def __init__(
         self,

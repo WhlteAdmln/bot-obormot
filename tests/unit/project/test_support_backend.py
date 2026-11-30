@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Tests for the fake audiodoc support server."""
+"""Tests for the fake backend support server."""
 
 import json
 from pathlib import Path
@@ -10,14 +10,14 @@ import aiohttp
 import pytest
 
 from bot_obormot.errors import (
-    AudiodocAPIError,
-    AudiodocTimeoutError,
-    AudiodocUnavailableError,
+    TranscriptionAPIError,
+    TranscriptionTimeoutError,
+    TranscriptionUnavailableError,
 )
 from bot_obormot.services.audio.client import transcribe_audio
 from bot_obormot.services.documents.client import process_document
 from bot_obormot.settings import Settings
-from tests.support.fake_audiodoc import FakeAudiodoc, FakeResponseOptions
+from tests.support.fake_backend import FakeBackend, FakeResponseOptions
 from tests.support.settings import make_backend_settings
 
 _FIXTURE_PATH = (
@@ -28,7 +28,7 @@ _FIXTURE_PATH = (
 )
 
 
-def _bot_settings(server: FakeAudiodoc, **overrides: object) -> Settings:
+def _bot_settings(server: FakeBackend, **overrides: object) -> Settings:
     """Build settings that point both real bot clients at the fake server."""
     return make_backend_settings(
         server.base_url,
@@ -40,9 +40,9 @@ def _bot_settings(server: FakeAudiodoc, **overrides: object) -> Settings:
 
 @pytest.mark.parametrize("endpoint", ["health", "ready"])
 @pytest.mark.asyncio
-async def test_fake_audiodoc_answers_probe_with_ok_status(endpoint: str) -> None:
+async def test_fake_backend_answers_probe_with_ok_status(endpoint: str) -> None:
     async with (
-        FakeAudiodoc() as server,
+        FakeBackend() as server,
         aiohttp.ClientSession() as session,
         session.get(f"{server.base_url}{endpoint}") as response,
     ):
@@ -55,11 +55,11 @@ async def test_fake_audiodoc_answers_probe_with_ok_status(endpoint: str) -> None
     [("health", {"status": "ok"}), ("ready", {"status": "ready"})],
 )
 @pytest.mark.asyncio
-async def test_fake_audiodoc_answers_probe_with_status_body(
+async def test_fake_backend_answers_probe_with_status_body(
     endpoint: str, expected_body: dict[str, str]
 ) -> None:
     async with (
-        FakeAudiodoc() as server,
+        FakeBackend() as server,
         aiohttp.ClientSession() as session,
         session.get(f"{server.base_url}{endpoint}") as response,
     ):
@@ -69,10 +69,10 @@ async def test_fake_audiodoc_answers_probe_with_status_body(
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_serves_contract_transcription() -> None:
+async def test_fake_backend_serves_contract_transcription() -> None:
     contract = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
 
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         text = await transcribe_audio(
             b"audio", "voice.ogg", settings=_bot_settings(server)
         )
@@ -81,10 +81,10 @@ async def test_fake_audiodoc_serves_contract_transcription() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_serves_contract_document_response() -> None:
+async def test_fake_backend_serves_contract_document_response() -> None:
     contract = json.loads(_FIXTURE_PATH.read_text(encoding="utf-8"))
 
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         result = await process_document(
             b"document", "note.txt", settings=_bot_settings(server)
         )
@@ -92,7 +92,7 @@ async def test_fake_audiodoc_serves_contract_document_response() -> None:
     assert result == contract["process_document"], "the document response differs"
 
 
-async def _post_transcribe(server: FakeAudiodoc) -> aiohttp.ClientResponse:
+async def _post_transcribe(server: FakeBackend) -> aiohttp.ClientResponse:
     form = aiohttp.FormData()
     form.add_field("file", b"audio", filename="audio.ogg")
     headers = {"Authorization": f"Bearer {server.whisper_api_key}"}
@@ -105,9 +105,9 @@ async def _post_transcribe(server: FakeAudiodoc) -> aiohttp.ClientResponse:
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_returns_the_configured_status() -> None:
+async def test_fake_backend_returns_the_configured_status() -> None:
     status = 503
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         server.set_behavior(
             "transcribe",
             FakeResponseOptions(status=status, retry_after_seconds=17),
@@ -118,8 +118,8 @@ async def test_fake_audiodoc_returns_the_configured_status() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_returns_the_configured_retry_after() -> None:
-    async with FakeAudiodoc() as server:
+async def test_fake_backend_returns_the_configured_retry_after() -> None:
+    async with FakeBackend() as server:
         server.set_behavior(
             "transcribe",
             FakeResponseOptions(status=503, retry_after_seconds=23),
@@ -133,10 +133,10 @@ async def test_fake_audiodoc_returns_the_configured_retry_after() -> None:
 
 @pytest.mark.parametrize("status", [401, 413, 415, 422, 503])
 @pytest.mark.asyncio
-async def test_fake_audiodoc_can_return_configured_http_errors(
+async def test_fake_backend_can_return_configured_http_errors(
     status: int,
 ) -> None:
-    async with FakeAudiodoc() as server:
+    async with FakeBackend() as server:
         settings = _bot_settings(server)
         server.set_behavior(
             "transcribe",
@@ -144,46 +144,46 @@ async def test_fake_audiodoc_can_return_configured_http_errors(
         )
 
         with pytest.raises(
-            AudiodocAPIError, match=f"audiodoc HTTP {status}"
+            TranscriptionAPIError, match=f"audiodoc HTTP {status}"
         ) as excinfo:
             await transcribe_audio(b"audio", settings=settings)
 
-    assert excinfo.type is AudiodocAPIError, "the HTTP error was not reported"
+    assert excinfo.type is TranscriptionAPIError, "the HTTP error was not reported"
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_can_return_invalid_json() -> None:
-    async with FakeAudiodoc() as server:
+async def test_fake_backend_can_return_invalid_json() -> None:
+    async with FakeBackend() as server:
         settings = _bot_settings(server)
         server.set_behavior(
             "transcribe",
             FakeResponseOptions(invalid_json=True),
         )
 
-        with pytest.raises(AudiodocAPIError, match="invalid JSON") as excinfo:
+        with pytest.raises(TranscriptionAPIError, match="invalid JSON") as excinfo:
             await transcribe_audio(b"audio", settings=settings)
 
-    assert excinfo.type is AudiodocAPIError, "invalid JSON was not reported"
+    assert excinfo.type is TranscriptionAPIError, "invalid JSON was not reported"
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_can_delay_a_response() -> None:
-    async with FakeAudiodoc() as server:
+async def test_fake_backend_can_delay_a_response() -> None:
+    async with FakeBackend() as server:
         settings = _bot_settings(server, TRANSCRIPTION_TIMEOUT=0.01)
         server.set_behavior(
             "transcribe",
             FakeResponseOptions(delay=0.05),
         )
 
-        with pytest.raises(AudiodocTimeoutError, match="timed out") as excinfo:
+        with pytest.raises(TranscriptionTimeoutError, match="timed out") as excinfo:
             await transcribe_audio(b"audio", settings=settings)
 
-    assert excinfo.type is AudiodocTimeoutError, "the delay did not time out"
+    assert excinfo.type is TranscriptionTimeoutError, "the delay did not time out"
 
 
 @pytest.mark.asyncio
-async def test_fake_audiodoc_can_truncate_a_response() -> None:
-    async with FakeAudiodoc() as server:
+async def test_fake_backend_can_truncate_a_response() -> None:
+    async with FakeBackend() as server:
         settings = _bot_settings(server)
         server.set_behavior(
             "transcribe",
@@ -191,8 +191,8 @@ async def test_fake_audiodoc_can_truncate_a_response() -> None:
         )
 
         with pytest.raises(
-            AudiodocUnavailableError, match="connection error"
+            TranscriptionUnavailableError, match="connection error"
         ) as excinfo:
             await transcribe_audio(b"audio", settings=settings)
 
-    assert excinfo.type is AudiodocUnavailableError, "truncation was not reported"
+    assert excinfo.type is TranscriptionUnavailableError, "truncation was not reported"

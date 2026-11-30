@@ -8,12 +8,12 @@ import logging
 import pytest
 
 from bot_obormot.errors import (
-    AudiodocAPIError,
-    AudiodocEmptyAudioError,
-    AudiodocError,
     DocumentAPIError,
     LLMAPIError,
     MediaError,
+    TranscriptionAPIError,
+    TranscriptionEmptyAudioError,
+    TranscriptionError,
 )
 from bot_obormot.services.chat.errors import catalog
 from bot_obormot.services.chat.errors import handler as chat_error_handler
@@ -54,7 +54,7 @@ async def test_chat_error_handler_uses_specific_subclass_rule(
         message,
         status,
         88,
-        AudiodocEmptyAudioError(),
+        TranscriptionEmptyAudioError(),
     )
 
     expected = [
@@ -71,8 +71,8 @@ async def test_chat_error_handler_uses_specific_subclass_rule(
 
 
 def test_chat_error_rules_list_the_subclass_before_its_parent() -> None:
-    subclass_index = _rule_index(AudiodocEmptyAudioError)
-    parent_index = _rule_index(AudiodocError)
+    subclass_index = _rule_index(TranscriptionEmptyAudioError)
+    parent_index = _rule_index(TranscriptionError)
     assert subclass_index < parent_index, "the parent rule shadows the subclass"
 
 
@@ -113,7 +113,7 @@ async def test_chat_error_handler_preserves_api_error_log_fields(
     ("error", "escaped_body"),
     [
         (
-            AudiodocAPIError("sensitive\nwhisper response"),
+            TranscriptionAPIError("sensitive\nwhisper response"),
             r"sensitive\nwhisper response",
         ),
         (LLMAPIError(503, "sensitive\nllm response"), r"sensitive\nllm response"),
@@ -137,7 +137,7 @@ async def test_chat_error_handler_logs_escaped_error_bodies(
 @pytest.mark.parametrize(
     ("error", "raw_body"),
     [
-        (AudiodocAPIError("secret\nwhisper body"), "secret\nwhisper body"),
+        (TranscriptionAPIError("secret\nwhisper body"), "secret\nwhisper body"),
         (LLMAPIError(500, "secret\nllm body"), "secret\nllm body"),
     ],
 )

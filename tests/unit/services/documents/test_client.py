@@ -10,7 +10,7 @@ import aiohttp
 import pytest
 
 from bot_obormot.errors import AppError
-from bot_obormot.services import audiodoc_http
+from bot_obormot.services import backend_http
 from bot_obormot.services.documents import process_document
 from bot_obormot.services.documents.client import MAX_DOCUMENT_TEXT_LENGTH
 from bot_obormot.settings import Settings
@@ -243,7 +243,7 @@ async def test_reports_a_bad_service_response(
 async def test_rejects_an_oversized_response_as_bad_gateway(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(audiodoc_http, "MAX_SERVICE_RESPONSE_BYTES", 10)
+    monkeypatch.setattr(backend_http, "MAX_SERVICE_RESPONSE_BYTES", 10)
     body = json_body(
         {"text": "document response is too long", "format": "pdf", "characters": 29}
     )

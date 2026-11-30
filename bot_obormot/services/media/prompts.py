@@ -20,7 +20,4 @@ def get_media_prompt(message: Message, media_type: str | None) -> str:
     if media_type in {"tgs", "webm", "gif", "mp4"}:
         return ANIMATION_MEDIA_PROMPT
 
-    if message.sticker:
-        return STICKER_MEDIA_PROMPT
-
-    return IMAGE_MEDIA_PROMPT
+    return STICKER_MEDIA_PROMPT if message.sticker else IMAGE_MEDIA_PROMPT

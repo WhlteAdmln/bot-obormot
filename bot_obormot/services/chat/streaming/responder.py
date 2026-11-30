@@ -89,33 +89,32 @@ class StreamingResponder:  # pylint: disable=too-many-instance-attributes  # rep
         # Before the message is created, check the threshold independently
         # of the Telegram update interval.
         if self.status is None:
-            if len(current_text) < self.next_token_check_chars:
-                return
-
-            # Schedule the next check after additional characters.
-            self.next_token_check_chars = len(current_text) + 128
-
-            try:
-                token_count = await self.count_text_tokens(current_text)
-            except Exception:
-                logger.warning(
-                    "Could not count streaming tokens for user_id=%s",
-                    self.user_id,
-                    exc_info=True,
-                )
-                return
-
-            if token_count <= self.token_threshold:
-                return
-
-            await self._start_streaming_display(current_text)
-            return
+            await self._start_over_threshold(current_text)
 
         # After creation, update the message no more often than the original interval.
-        if now - self.last_update < self.update_interval:
+        elif now - self.last_update >= self.update_interval:
+            await self._update_streaming_display(current_text)
+
+    async def _start_over_threshold(self, current_text: str) -> None:
+        """Create the intermediate response once the text exceeds the threshold."""
+        if len(current_text) < self.next_token_check_chars:
             return
 
-        await self._update_streaming_display(current_text)
+        # Schedule the next check after additional characters.
+        self.next_token_check_chars = len(current_text) + 128
+
+        try:
+            token_count = await self.count_text_tokens(current_text)
+        except Exception:
+            logger.warning(
+                "Could not count streaming tokens for user_id=%s",
+                self.user_id,
+                exc_info=True,
+            )
+            return
+
+        if token_count > self.token_threshold:
+            await self._start_streaming_display(current_text)
 
     async def _start_streaming_display(self, current_text: str) -> None:
         """Create the initial streaming message."""

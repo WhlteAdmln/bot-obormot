@@ -69,7 +69,19 @@ class MessageAggregator:
         if not text or message.from_user is None:
             return text
 
-        user_id = message.from_user.id
+        outcome = await self._register_part(message, text, message.from_user.id)
+        if isinstance(outcome, asyncio.Future):
+            # Cancelling the handler does not cancel the shared future.
+            return await asyncio.shield(outcome)
+        return outcome
+
+    async def _register_part(
+        self,
+        message: Message,
+        text: str,
+        user_id: int,
+    ) -> asyncio.Future[str] | str | None:
+        """Return the shared future of a new aggregation or the immediate result."""
         part_length = _utf16_length(text)
         now = time.monotonic()
 
@@ -97,10 +109,7 @@ class MessageAggregator:
                 )
                 return text
 
-            future = self._start_aggregation(user_id, message, part_length, now)
-
-        # Cancelling the handler does not cancel the shared future.
-        return await asyncio.shield(future)
+            return self._start_aggregation(user_id, message, part_length, now)
 
     def _absorb_continuation(
         self,

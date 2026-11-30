@@ -31,10 +31,11 @@ def _load_dependency_entries(path: Path) -> tuple[list[object], str | None]:
         return [], f"{path}: missing [project] table"
 
     raw_requirements = project_data.get("dependencies")
-    if not isinstance(raw_requirements, list):
-        return [], f"{path}: [project].dependencies must be an array"
-
-    return raw_requirements, None
+    return (
+        (raw_requirements, None)
+        if isinstance(raw_requirements, list)
+        else ([], f"{path}: [project].dependencies must be an array")
+    )
 
 
 def _parse_project_requirement(
@@ -55,6 +56,13 @@ def _parse_project_requirement(
             f"invalid requirement {line!r}: {exc}"
         )
 
+    return _usable_requirement(path, line_number, line, requirement)
+
+
+def _usable_requirement(
+    path: Path, line_number: int, line: str, requirement: Requirement
+) -> tuple[Requirement | None, str | None]:
+    """Reject a direct URL and skip a requirement whose marker does not match."""
     if requirement.url:
         return None, (
             f"{path}: [project].dependencies entry {line_number}: "
@@ -95,6 +103,16 @@ def _parse_lock_entry(
     except InvalidRequirement as exc:
         return None, f"{path}:{line_number}: invalid lock entry {line!r}: {exc}"
 
+    version, error = _locked_version(path, line_number, line, requirement)
+    if version is None:
+        return None, error
+    return (canonicalize_name(requirement.name), version), None
+
+
+def _locked_version(
+    path: Path, line_number: int, line: str, requirement: Requirement
+) -> tuple[Version | None, str | None]:
+    """Return the exact version of a lock entry or the reason it is invalid."""
     specifiers = list(requirement.specifier)
     if (
         len(specifiers) != 1
@@ -110,7 +128,7 @@ def _parse_lock_entry(
     except InvalidVersion as exc:
         return None, f"{path}:{line_number}: invalid locked version: {exc}"
 
-    return (canonicalize_name(requirement.name), version), None
+    return version, None
 
 
 def _requirement_lines(lines: list[str]) -> Iterator[tuple[int, str]]:

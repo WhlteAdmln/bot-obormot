@@ -191,21 +191,25 @@ class FakeLLM:
 
         return web.json_response({"object": "list", "data": [model_data]})
 
+    def _chat_status_error(self) -> web.Response | None:
+        status = self.options.chat.status
+        if status == HTTPStatus.OK:
+            return None
+        detail, error_type = _CHAT_ERRORS[HTTPStatus(status)]
+        return web.json_response(
+            {"error": {"message": detail, "type": error_type}},
+            status=status,
+        )
+
     async def _chat_completions(
         self,
         request: web.Request,
     ) -> web.StreamResponse:
         error = self._authorization_error(request)
+        if error is None:
+            error = self._chat_status_error()
         if error is not None:
             return error
-
-        status = self.options.chat.status
-        if status != HTTPStatus.OK:
-            detail, error_type = _CHAT_ERRORS[HTTPStatus(status)]
-            return web.json_response(
-                {"error": {"message": detail, "type": error_type}},
-                status=status,
-            )
 
         payload: object = await request.json()
         if isinstance(payload, dict):
@@ -293,10 +297,7 @@ class FakeLLM:
         await response.write_eof()
         return response
 
-    async def _tokenize(self, request: web.Request) -> web.Response:
-        error = self._authorization_error(request)
-        if error is not None:
-            return error
+    async def _tokenizer_error(self) -> web.Response | None:
         if not self.options.tokenizer.available:
             return web.json_response(
                 {"error": "Tokenizer unavailable"},
@@ -310,6 +311,14 @@ class FakeLLM:
                 {"error": "Tokenizer request failed"},
                 status=self.options.tokenizer.tokenize_status,
             )
+        return None
+
+    async def _tokenize(self, request: web.Request) -> web.Response:
+        error = self._authorization_error(request)
+        if error is None:
+            error = await self._tokenizer_error()
+        if error is not None:
+            return error
 
         payload: object = await request.json()
         content = payload.get("content", "") if isinstance(payload, dict) else ""

@@ -25,6 +25,25 @@ def _parse_target_id(command: CommandObject) -> int | None:
     return target_id if target_id > 0 else None
 
 
+async def _ban_target_id(
+    command: CommandObject,
+    settings: Settings,
+    database: Database,
+) -> int | str:
+    """Return the Telegram ID that may be banned or the error text."""
+    target_id = _parse_target_id(command)
+    if target_id is None:
+        return texts.TARGET_ID_PROMPT.format(command="ban")
+
+    if (
+        target_id == settings.SUPERVISOR_ID
+        or target_id in await database.get_admin_ids()
+    ):
+        return texts.BAN_PROTECTED_TARGET
+
+    return target_id
+
+
 async def cmd_ban(
     message: Message,
     command: CommandObject,
@@ -41,16 +60,9 @@ async def cmd_ban(
         await message.answer(texts.ACCESS_DENIED)
         return
 
-    target_id = _parse_target_id(command)
-    if target_id is None:
-        await message.answer(texts.TARGET_ID_PROMPT.format(command="ban"))
-        return
-
-    if (
-        target_id == settings.SUPERVISOR_ID
-        or target_id in await database.get_admin_ids()
-    ):
-        await message.answer(texts.BAN_PROTECTED_TARGET)
+    target_id = await _ban_target_id(command, settings, database)
+    if isinstance(target_id, str):
+        await message.answer(target_id)
         return
 
     changed = await database.block_user(target_id)

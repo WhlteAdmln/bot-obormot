@@ -20,7 +20,5 @@ def get_audio_info(message: Message) -> tuple[str | None, str | None]:
         filename = message.audio.file_name or "audio.mp3"
         return message.audio.file_id, filename
 
-    if message.video_note:
-        return message.video_note.file_id, "video_note.mp4"
-
-    return None, None
+    video_note = message.video_note
+    return (video_note.file_id, "video_note.mp4") if video_note else (None, None)

@@ -34,8 +34,10 @@ def _list_line(line: str) -> str | None:
         task = _TASK.match(rest)
         if task:
             mark = "☐" if task.group(1) == _SPACE else "☑"
-            return f"{indent}{mark} {render_inline(task.group(2))}"
-        return f"{indent}• {render_inline(rest)}"
+            rest = task.group(2)
+        else:
+            mark = "•"
+        return f"{indent}{mark} {render_inline(rest)}"
 
     numbered = _NUMBERED.match(line)
     if numbered:

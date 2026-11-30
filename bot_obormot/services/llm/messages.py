@@ -72,25 +72,20 @@ def _neutralize_content(content: object) -> object:
 
 def normalize_content(content: object) -> str | list[object]:
     """Convert content to a valid API format: a string or a list of parts."""
-    if content is None:
-        return ""
-
-    if isinstance(content, str):
-        return content
+    if content is None or isinstance(content, str):
+        return content or ""
 
     if isinstance(content, list):
-        normalized: list[object] = []
-        for part in content:
-            if isinstance(part, (str, dict)):
-                normalized.append(part)
-            else:
-                normalized.append(str(part))
+        normalized: list[object] = [
+            part if isinstance(part, (str, dict)) else str(part) for part in content
+        ]
         return normalized
 
-    if isinstance(content, dict):
-        return json.dumps(content, ensure_ascii=False)
-
-    return str(content)
+    return (
+        json.dumps(content, ensure_ascii=False)
+        if isinstance(content, dict)
+        else str(content)
+    )
 
 
 def normalize_messages(messages: Sequence[object]) -> list[ChatMessage]:

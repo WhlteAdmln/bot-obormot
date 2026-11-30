@@ -3,6 +3,7 @@
 
 """Tests for llm tokenizer."""
 
+import json
 import logging
 
 import pytest
@@ -303,3 +304,105 @@ async def test_count_text_tokens_does_not_log_raw_error_detail(
         await client.count_text_tokens("private request")
 
     assert private_detail not in caplog.text, "the log contains a raw line break"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "payload",
+    [[3, 14, 15], "tokens", None, 92],
+)
+async def test_count_text_tokens_raises_api_error_for_a_non_object_reply(
+    monkeypatch: pytest.MonkeyPatch, payload: object
+) -> None:
+    fake_session = FakeSession([FakeResponse(payload)])
+    client = make_client(monkeypatch, fake_session)
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_text_tokens("строка для подсчёта")
+
+    expected_detail = "Malformed tokenize response"
+    assert error.value.detail == expected_detail, "the reply is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_text_tokens_raises_api_error_for_a_non_json_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    decode_error = json.JSONDecodeError("Expecting value", "<html>", 0)
+    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
+    client = make_client(monkeypatch, fake_session)
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_text_tokens("текст без JSON")
+
+    expected_detail = "Malformed tokenize response"
+    assert error.value.detail == expected_detail, "the non-JSON reply is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_text_tokens_logs_the_type_of_a_non_object_reply(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_session = FakeSession([FakeResponse([5, 8])])
+    client = make_client(monkeypatch, fake_session)
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
+        pytest.raises(LLMAPIError),
+    ):
+        await client.count_text_tokens("лог списка")
+
+    expected_log = "tokenize returned a malformed response: JSON list, not an object"
+    assert expected_log in caplog.text, "the log does not name the malformed reply"
+
+
+@pytest.mark.asyncio
+async def test_count_text_tokens_logs_a_non_json_reply(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    decode_error = json.JSONDecodeError("Unterminated string", '{"tok', 1)
+    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
+    client = make_client(monkeypatch, fake_session)
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
+        pytest.raises(LLMAPIError),
+    ):
+        await client.count_text_tokens("лог не-JSON")
+
+    expected_log = (
+        "tokenize returned a malformed response: not JSON: Unterminated string"
+    )
+    assert expected_log in caplog.text, "the log does not name the non-JSON reply"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_raises_api_error_for_a_non_object_template_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_session = FakeSession([FakeResponse(["<s>prompt"])])
+    client = make_client(monkeypatch, fake_session)
+    messages = _image_message("Wk9P", "шаблон списком")
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_tokens(messages)
+
+    expected_detail = "Malformed apply-template response"
+    assert error.value.detail == expected_detail, "the template reply is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_raises_api_error_for_a_non_object_tokenize_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_session = FakeSession(
+        [FakeResponse({"prompt": "готовый промпт"}), FakeResponse("1 2 3")]
+    )
+    client = make_client(monkeypatch, fake_session)
+    messages = _image_message("TU5P", "токены строкой")
+
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_tokens(messages)
+
+    expected_detail = "Malformed tokenize response"
+    assert error.value.detail == expected_detail, "the tokenize reply is not reported"

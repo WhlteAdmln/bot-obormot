@@ -410,3 +410,56 @@ async def test_stream_unlimited_leaves_a_normal_empty_stop_to_the_pipeline(
     result = await collect(stream_unlimited(client, []))
 
     assert result == expected_empty, "a normal empty stop yields tokens"
+
+
+async def _stream_malformed_chunk(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    chunk: bytes,
+) -> LLMAPIError:
+    session = FakeSession(FakeResponse([b"data: " + chunk + b"\n"]))
+    client = LLMClient(make_settings())
+
+    async def get_session() -> "FakeSession":
+        return session
+
+    monkeypatch.setattr(client, "_get_session", get_session)
+
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.streaming"),
+        pytest.raises(LLMAPIError) as error,
+    ):
+        await collect(stream_unlimited(client, []))
+    return error.value
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "chunk",
+    [
+        b"[]",
+        b'"choices"',
+        b'{"choices": "abc"}',
+        b'{"choices": [42]}',
+        b'{"choices": [{"delta": null}]}',
+        b'{"choices": [{"delta": ["content"]}]}',
+    ],
+)
+async def test_stream_unlimited_raises_api_error_for_a_malformed_chunk(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, chunk: bytes
+) -> None:
+    error = await _stream_malformed_chunk(monkeypatch, caplog, chunk)
+    expected_detail = "Malformed stream chunk"
+    assert error.detail == expected_detail, "the malformed chunk is not reported"
+
+
+@pytest.mark.asyncio
+async def test_stream_unlimited_logs_the_malformed_chunk(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    chunk = b'{"choices": [{"delta": null, "index": 3}]}'
+    await _stream_malformed_chunk(monkeypatch, caplog, chunk)
+    expected_log = (
+        'Malformed LLM stream chunk: {"choices": [{"delta": null, "index": 3}]}'
+    )
+    assert expected_log in caplog.text, "the log does not name the malformed chunk"

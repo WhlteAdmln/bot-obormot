@@ -28,12 +28,14 @@ class FakeResponse:
         status: int = 200,
         body: str = "",
         error: Exception | None = None,
+        json_error: Exception | None = None,
     ) -> None:
         """Initializes the test double; a given error is raised on entering."""
         self.payload = payload
         self.status = status
         self.body = body
         self.error = error
+        self.json_error = json_error
 
     async def __aenter__(self) -> Self:
         """Enters the async context, or raises the configured error."""
@@ -48,7 +50,9 @@ class FakeResponse:
         return False
 
     async def json(self) -> object:
-        """Json."""
+        """Return the payload, or raise the configured decoding error."""
+        if self.json_error is not None:
+            raise self.json_error
         return self.payload
 
     async def text(self) -> str:

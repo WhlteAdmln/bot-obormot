@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#219](https://github.com/WhlteAdmln/bot-obormot/issues/219) A malformed LLM stream chunk or a tokenizer reply that is not a JSON object raises `LLMAPIError`, so the user gets the LLM error text and the log names the malformed response.
 - [#218](https://github.com/WhlteAdmln/bot-obormot/issues/218) Tags inside `<pre>` and `<code>` of an HTML reply are shown as text, so Telegram accepts the reply and the rest keeps its formatting.
 - [#217](https://github.com/WhlteAdmln/bot-obormot/issues/217) A media file that fails to decode, an animation without frames and an image that cannot be saved get a Russian user text instead of an internal English message, and the details stay in the log.
 - [#216](https://github.com/WhlteAdmln/bot-obormot/issues/216) `/ban`, `/unban`, `/admin_add`, `/admin_remove` and `/history_limit` reject a user ID above the signed 64-bit range with their invalid-ID message instead of failing without a reply.

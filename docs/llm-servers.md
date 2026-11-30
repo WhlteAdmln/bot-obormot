@@ -19,6 +19,7 @@ that supports vision.
 | `GET /v1/models` | Reports the context size on many servers. The `/health` command uses it when `GET /health` does not report `ok`. |
 | `GET /health` | The `/health` command tries it first; HTTP 200 with `{"status": "ok"}` means the server is available. |
 | `GET /props` | llama.cpp extension that reports the context size. |
+| `POST /apply-template` | llama.cpp extension that renders the chat template; the `llamacpp` counting mode tokenizes its result. |
 | `POST /tokenize` | llama.cpp extension for exact token counting. |
 
 ## Context size
@@ -38,15 +39,17 @@ If none of them reports a value, set `LLM_CONTEXT_SIZE` yourself.
 
 | Value | Behavior |
 | --- | --- |
-| `auto` | Try `/tokenize`, then fall back to an estimate. |
-| `llamacpp` | Use `/tokenize` only. |
+| `auto` | Probe `/tokenize` once, at the first count. If the probe succeeds, count like `llamacpp`; otherwise estimate until the bot restarts. |
+| `llamacpp` | Render the messages with `/apply-template` and count the tokens of the result with `/tokenize`. Plain text is counted with `/tokenize` alone. |
 | `estimate` | Estimate from the text length. Works with every server. |
+
+The probe of `auto` checks only `/tokenize`. After it chose exact counting, a failed `/apply-template` or `/tokenize` call fails the request; the bot does not fall back to an estimate.
 
 ## Tested servers
 
 | Server | Notes |
 | --- | --- |
-| llama.cpp (`llama-server`) | Full support: `/props` and `/tokenize` are used. |
+| llama.cpp (`llama-server`) | Full support: `/props`, `/apply-template` and `/tokenize` are used. |
 | vLLM | Use `estimate` or `auto`. The context size comes from `max_model_len`. |
 | Other OpenAI-compatible servers | Set `LLM_CONTEXT_SIZE` and use `estimate`. |
 

@@ -310,6 +310,33 @@ def test_config_check_reports_a_valid_configuration(
     assert capsys.readouterr().out == expected_out, "the success line is wrong"
 
 
+def test_config_check_warns_about_an_ignored_setting(
+    capsys: pytest.CaptureFixture[str], home: Path
+) -> None:
+    bot_key = "27182818:" + "k3" * 20
+    home.mkdir()
+    (home / ".env").write_text(
+        f"BOT_TOKEN={bot_key}\nSUPERVISOR_ID=1201\nADMIN_IDS=88,99\n",
+        encoding="utf-8",
+    )
+    cli.main(["config", "check"])
+    expected_out = (
+        "Warning: ADMIN_IDS is ignored: administrators are managed with "
+        "/admin_add and /admin_remove.\nConfiguration is valid.\n"
+    )
+    assert capsys.readouterr().out == expected_out, "the warning is missing"
+
+
+def test_config_check_passes_with_an_ignored_setting(home: Path) -> None:
+    bot_key = "16180339:" + "Zq" * 20
+    home.mkdir()
+    (home / ".env").write_text(
+        f"BOT_TOKEN={bot_key}\nSUPERVISOR_ID=77\nADMIN_IDS=5\n", encoding="utf-8"
+    )
+    actual = cli.main(["config", "check"])
+    assert actual == 0, "an ignored setting must not fail the check"
+
+
 @pytest.mark.usefixtures("home")
 def test_init_returns_zero() -> None:
     bot_key = "123456789:" + "A" * 35

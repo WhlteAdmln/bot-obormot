@@ -5,6 +5,7 @@
 
 import logging
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
@@ -21,7 +22,7 @@ from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
 from bot_obormot.services.media.animation.tgs import log_tgs_support
 from bot_obormot.services.media.safety import configure_pillow_limits
-from bot_obormot.settings import Settings, load_settings
+from bot_obormot.settings import Settings, ignored_setting_warnings, load_settings
 
 logger = logging.getLogger("bot_obormot.main")
 
@@ -36,6 +37,12 @@ def log_access_mode(settings: Settings) -> None:
         logger.warning(
             "ACCESS MODE: only supervisor and administrators (ALLOWED_USERS is empty)"
         )
+
+
+def log_ignored_settings(environ: Mapping[str, str]) -> None:
+    """Warn about every setting that is still set but no longer read."""
+    for warning in ignored_setting_warnings(environ):
+        logger.warning(warning)
 
 
 def create_bot(settings: Settings) -> Bot:
@@ -71,6 +78,7 @@ async def main(env_file: Path | None = None) -> None:
     configure_logging(settings)
     configure_pillow_limits()
     log_tgs_support()
+    log_ignored_settings(os.environ)
     log_access_mode(settings)
 
     bot = create_bot(settings)

@@ -75,7 +75,7 @@ environment. See [docs/configuration.md](docs/configuration.md) for all of them.
 | --- | --- |
 | `BOT_TOKEN` | Telegram bot token (required) |
 | `SUPERVISOR_ID` | Numeric Telegram ID of the owner (required) |
-| `ADMIN_IDS`, `ALLOWED_USERS` | Initial administrators and a static allowlist |
+| `ALLOWED_USERS` | Static allowlist; administrators are managed with `/admin_add` |
 | `ALLOW_ALL_USERS` | `true` opens the bot to every user who is not blocked |
 | `LLM_BASE_URL`, `LLM_MODEL` | OpenAI-compatible server and model name |
 | `LLM_API_KEY` | API key for the LLM server |

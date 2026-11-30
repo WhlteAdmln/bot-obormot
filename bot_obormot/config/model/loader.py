@@ -98,7 +98,6 @@ class _SettingsLoader:
                 defaults.SUPERVISOR_ID,
                 required=True,
             ),
-            ADMIN_IDS=self.reader.read_ids("ADMIN_IDS"),
             ALLOWED_USERS=self.reader.read_ids("ALLOWED_USERS"),
             ALLOW_ALL_USERS=self.reader.read_bool(
                 "ALLOW_ALL_USERS",

@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Self, cast
 from bot_obormot.errors import DatabaseError
 from bot_obormot.services.database.connection import open_connection
 from bot_obormot.services.database.decorators import handle_database_errors
-from bot_obormot.services.database.migrations.admin_ids import migrate_admin_ids
 from bot_obormot.services.database.schema import create_schema
 from bot_obormot.settings import Settings
 
@@ -67,7 +66,7 @@ class DatabaseCore:
 
     @handle_database_errors
     async def connect(self) -> None:
-        """Create the connection, tables, and run migrations."""
+        """Create the connection and the tables."""
         Path(self.settings.DATABASE_PATH).parent.mkdir(
             parents=True,
             exist_ok=True,
@@ -78,11 +77,6 @@ class DatabaseCore:
         self.connection = await open_connection(self.settings.DATABASE_PATH)
 
         await create_schema(self.connection)
-        await migrate_admin_ids(
-            self.connection,
-            self.settings.ADMIN_IDS,
-            self.settings.SUPERVISOR_ID,
-        )
 
         await self.connection.commit()
 

@@ -38,6 +38,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- [#224](https://github.com/WhlteAdmln/bot-obormot/issues/224) The `ADMIN_IDS` setting and its one-time import into SQLite are gone; administrators are managed only with `/admin_add` and `/admin_remove`, and the bot and `bot-obormot config check` warn when `ADMIN_IDS` is still set.
 - [#234](https://github.com/WhlteAdmln/bot-obormot/issues/234) The Docker build stage no longer installs `build-essential` and `cmake`, which only the `tgs` extra needs and the image does not install.
 - [#240](https://github.com/WhlteAdmln/bot-obormot/issues/240) Development files are no longer kept identical with audiodoc: `scripts/check_vendored.py`, its tests, the `# VENDORED` headers and the settings that only audiodoc needs are gone.
 

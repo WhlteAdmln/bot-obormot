@@ -17,7 +17,6 @@ class Settings:  # pylint: disable=too-many-instance-attributes  # one per env v
     BOT_TOKEN: str = ""
     LOG_LEVEL: str = "INFO"
     SUPERVISOR_ID: int = 1
-    ADMIN_IDS: set[int] = field(default_factory=set)
     ALLOWED_USERS: set[int] = field(default_factory=set)
     ALLOW_ALL_USERS: bool = False
     LLM_BASE_URL: str = "http://127.0.0.1:8080/v1"

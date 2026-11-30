@@ -15,7 +15,6 @@ def _full_environ() -> dict[str, str]:
     return {
         "BOT_TOKEN": " test-token ",
         "SUPERVISOR_ID": "42",
-        "ADMIN_IDS": "10, 20",
         "ALLOWED_USERS": "30",
         "ALLOW_ALL_USERS": "yes",
         "LLM_BASE_URL": "http://llm.test/v1///",
@@ -36,7 +35,6 @@ def _full_environ() -> dict[str, str]:
 def _invalid_environ() -> dict[str, str]:
     return {
         "SUPERVISOR_ID": "invalid",
-        "ADMIN_IDS": "bad-id",
         "ALLOWED_USERS": "-1",
         "ALLOW_ALL_USERS": "maybe",
         "LLM_TEMPERATURE": "nan",
@@ -56,7 +54,6 @@ def _write_prompt(prompt_file: Path, content: bytes | None) -> None:
     [
         ("BOT_TOKEN", "test-token"),
         ("SUPERVISOR_ID", 42),
-        ("ADMIN_IDS", {10, 20}),
         ("ALLOWED_USERS", {30}),
         ("ALLOW_ALL_USERS", True),
         ("LLM_BASE_URL", "http://llm.test/v1"),
@@ -103,7 +100,6 @@ def test_load_settings_disables_audiodoc_when_no_url_is_configured(
     ("name", "value"),
     [
         ("SUPERVISOR_ID", "invalid"),
-        ("ADMIN_IDS", "invalid"),
         ("ALLOWED_USERS", "0"),
         ("ALLOW_ALL_USERS", "maybe"),
         ("LLM_TEMPERATURE", "-0.1"),

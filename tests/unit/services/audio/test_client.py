@@ -50,7 +50,7 @@ async def _failure(settings: Settings) -> tuple[str, str]:
 
 async def _sent_filename(monkeypatch: pytest.MonkeyPatch, filename: str) -> str | None:
     session = _install(monkeypatch, FakeHTTPResponse(body=json_body({"text": "ок"})))
-    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://transcription.test")
     await transcribe_audio(b"opus", filename, settings=settings)
     sent, _value = form_fields(session.posts[0]["data"])["file"]
     return sent
@@ -65,7 +65,7 @@ async def _transcribe_forged_name(
         FakeHTTPResponse(body=json_body({"text": "  распознанный текст  "})),
     )
     settings = make_settings(
-        TRANSCRIPTION_BASE_URL="http://whisper.test?token=private",
+        TRANSCRIPTION_BASE_URL="http://transcription.test?token=private",
         TRANSCRIPTION_TIMEOUT=37,
         TRANSCRIPTION_API_KEY="",
     )
@@ -92,7 +92,7 @@ async def test_posts_to_the_transcribe_endpoint_keeping_the_query(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     _result, session = await _transcribe_forged_name(monkeypatch, caplog)
-    expected = "http://whisper.test/transcribe?token=private"
+    expected = "http://transcription.test/transcribe?token=private"
     assert session.posts[0]["url"] == expected, "the endpoint URL is wrong"
 
 
@@ -172,13 +172,13 @@ async def test_sends_a_multipart_filename_without_line_breaks(
 
 @pytest.mark.asyncio
 async def test_sends_the_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    key = "whisper-secret-Ω"
+    key = "transcription-secret-Ω"
     session = _install(
         monkeypatch,
         FakeHTTPResponse(body=json_body({"text": "recognized"})),
     )
     settings = make_settings(
-        TRANSCRIPTION_BASE_URL="http://whisper.test", TRANSCRIPTION_API_KEY=key
+        TRANSCRIPTION_BASE_URL="http://transcription.test", TRANSCRIPTION_API_KEY=key
     )
     await transcribe_audio(b"audio", settings=settings)
     expected = {"Authorization": f"Bearer {key}"}
@@ -293,7 +293,7 @@ async def test_reports_a_bad_service_response(
     expected: tuple[str, str],
 ) -> None:
     _install(monkeypatch, FakeHTTPResponse(status, body))
-    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://transcription.test")
     assert await _failure(settings) == expected, "the bad response is not reported"
 
 
@@ -304,7 +304,7 @@ async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) ->
         monkeypatch,
         FakeHTTPResponse(body=json_body({"text": "response is too long"})),
     )
-    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://transcription.test")
     expected = (
         "transcription_api_error",
         ("Transcription backend HTTP 502: Transcription backend response is too large"),
@@ -339,5 +339,5 @@ async def test_translates_a_transport_failure(
     expected: tuple[str, str],
 ) -> None:
     monkeypatch.setattr(aiohttp, "ClientSession", _raising_session(error))
-    settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://transcription.test")
     assert await _failure(settings) == expected, "the transport failure is not mapped"

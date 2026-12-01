@@ -46,14 +46,14 @@ def _formatted_line(monkeypatch: pytest.MonkeyPatch, context_id: str | None) -> 
     ["TRANSCRIPTION_API_KEY", "DOCUMENT_API_KEY"],
     ids=["audio", "document"],
 )
-def test_configure_logging_redacts_audiodoc_keys(
+def test_configure_logging_redacts_backend_keys(
     caplog: pytest.LogCaptureFixture, key: str
 ) -> None:
     settings = load_settings(
         {
             "SUPERVISOR_ID": "1",
             "TRANSCRIPTION_BASE_URL": "https://audio.test",
-            "TRANSCRIPTION_API_KEY": "whisper-secret-key",
+            "TRANSCRIPTION_API_KEY": "transcription-secret-key",
             "DOCUMENT_BASE_URL": "https://documents.test",
             "DOCUMENT_API_KEY": "document-secret-key",
         }
@@ -64,7 +64,7 @@ def test_configure_logging_redacts_audiodoc_keys(
             "Configured key: %s", getattr(settings, key)
         )
     expected = ["Configured key: [REDACTED]"]
-    assert caplog.messages == expected, "an audiodoc key must not reach the log"
+    assert caplog.messages == expected, "an backend key must not reach the log"
 
 
 def test_configure_logging_installs_the_secrets_filter(

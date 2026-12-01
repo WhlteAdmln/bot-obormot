@@ -286,7 +286,7 @@ async def _run_llm_failure_flow(test_db: Database, user_id: int) -> FlowRun:
 
 
 async def _run_document_failure_flow(test_db: Database, user_id: int) -> FlowRun:
-    document_data = b"%PDF-1.7\n% unavailable audiodoc integration document\n"
+    document_data = b"%PDF-1.7\n% unavailable backend integration document\n"
     async with (
         FakeBackend() as backend_server,
         FakeLLM() as llm_server,

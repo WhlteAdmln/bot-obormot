@@ -163,7 +163,7 @@ def configure_voice_flow(
     return configure_llm_flow(
         llm_base_url,
         TRANSCRIPTION_BASE_URL=backend_base_url.rstrip("/"),
-        TRANSCRIPTION_API_KEY="whisper-test-key",
+        TRANSCRIPTION_API_KEY="transcription-test-key",
     )
 
 

@@ -20,6 +20,12 @@ class TranscriptionEmptyAudioError(TranscriptionError):
     code: ClassVar[str] = "transcription_empty_audio"
 
 
+class TranscriptionNotConfiguredError(TranscriptionError):
+    """The transcription backend is not configured, so audio is not accepted."""
+
+    code: ClassVar[str] = "transcription_not_configured"
+
+
 class TranscriptionUnavailableError(TranscriptionError):
     """The audio transcription service is unavailable."""
 

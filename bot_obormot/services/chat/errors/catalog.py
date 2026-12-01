@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from bot_obormot.errors import (
     DatabaseError,
     DocumentAPIError,
+    DocumentNotConfiguredError,
     DocumentTimeoutError,
     DocumentTooLongError,
     DocumentUnavailableError,
@@ -28,6 +29,7 @@ from bot_obormot.errors import (
     TranscriptionAPIError,
     TranscriptionEmptyAudioError,
     TranscriptionError,
+    TranscriptionNotConfiguredError,
     TranscriptionTimeoutError,
     TranscriptionUnavailableError,
 )
@@ -58,6 +60,12 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
     ),
     ChatErrorRule(DocumentTooLongError),
     ChatErrorRule(
+        DocumentNotConfiguredError,
+        "info",
+        "Document declined because DOCUMENT_BASE_URL is empty, user_id=%s",
+        ("user_id",),
+    ),
+    ChatErrorRule(
         DocumentTimeoutError,
         "warning",
         "Document processing timed out for user_id=%s",
@@ -74,6 +82,12 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
         "error",
         "Document backend API error for user_id=%s: HTTP %s, %s",
         ("user_id", "status", "detail"),
+    ),
+    ChatErrorRule(
+        TranscriptionNotConfiguredError,
+        "info",
+        "Audio declined because TRANSCRIPTION_BASE_URL is empty, user_id=%s",
+        ("user_id",),
     ),
     ChatErrorRule(
         TranscriptionEmptyAudioError,

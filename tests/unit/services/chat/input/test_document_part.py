@@ -10,7 +10,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from bot_obormot.errors import DocumentAPIError, DocumentTooLongError
+from bot_obormot.errors import (
+    DocumentAPIError,
+    DocumentNotConfiguredError,
+    DocumentTooLongError,
+)
 from bot_obormot.services.chat.input import document_part as documents_module
 from tests.support.message_input import make_info, make_message
 from tests.support.settings import make_settings
@@ -36,7 +40,7 @@ async def test_prepare_document_downloads_the_document_file() -> None:
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert requested == [file_id], "the document was not downloaded by its file id"
 
@@ -61,7 +65,7 @@ async def test_prepare_document_passes_the_filename_to_the_processor() -> None:
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert received == [filename], "the processor got another filename"
 
@@ -84,7 +88,7 @@ async def test_prepare_document_rejects_empty_extracted_text() -> None:
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert expected_text in str(excinfo.value), "the empty text error is unclear"
 
@@ -113,7 +117,7 @@ async def test_prepare_document_logs_an_escaped_filename(
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert escaped_log_line in caplog.text, "the filename was not logged escaped"
 
@@ -142,7 +146,7 @@ async def test_prepare_document_does_not_log_a_forged_line(
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert forged_line not in caplog.text, "a filename forged a new log line"
 
@@ -169,6 +173,45 @@ async def test_prepare_document_rejects_truncated_extracted_text() -> None:
             info,
             downloader=download,
             document_processor=process,
-            settings=make_settings(),
+            settings=make_settings(DOCUMENT_BASE_URL="http://docs.lan:8100"),
         )
     assert excinfo.type is DocumentTooLongError, "a truncated text was accepted"
+
+
+@pytest.mark.asyncio
+async def test_prepare_document_without_a_base_url_raises_not_configured() -> None:
+    document = SimpleNamespace(file_id="doc-5150", file_name="contract.odt")
+    info = make_info(document=document, has_document=True)
+
+    async def download(_message: object, _file_id: str) -> bytes:
+        return b"odt-bytes"
+
+    with pytest.raises(DocumentNotConfiguredError) as excinfo:
+        await documents_module.prepare_document(
+            make_message(),
+            info,
+            downloader=download,
+            settings=make_settings(DOCUMENT_BASE_URL=""),
+        )
+    assert excinfo.type is DocumentNotConfiguredError, "an empty base URL was accepted"
+
+
+@pytest.mark.asyncio
+async def test_prepare_document_without_a_base_url_does_not_download() -> None:
+    requested: list[str] = []
+    document = SimpleNamespace(file_id="doc-2718", file_name="invoice.xlsx")
+    info = make_info(document=document, has_document=True)
+
+    async def download(_message: object, file_id: str) -> bytes:
+        requested.append(file_id)
+        return b"xlsx-bytes"
+
+    with pytest.raises(DocumentNotConfiguredError):
+        await documents_module.prepare_document(
+            make_message(),
+            info,
+            downloader=download,
+            settings=make_settings(DOCUMENT_BASE_URL=""),
+        )
+    expected_empty: list[str] = []
+    assert requested == expected_empty, "the document was downloaded without a backend"

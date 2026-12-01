@@ -9,12 +9,17 @@ import logging
 
 import pytest
 
+from bot_obormot.errors import TranscriptionNotConfiguredError
 from bot_obormot.services.chat.input import audio_part as audio_module
 from tests.support.message_input import make_info, make_message
 from tests.support.settings import make_settings
 
 
-async def _prepare(transcript: str, events: list[object] | None = None) -> str:
+async def _prepare(
+    transcript: str,
+    events: list[object] | None = None,
+    base_url: str = "http://asr.lan:9000",
+) -> str:
     recorded = events if events is not None else []
     info = make_info(
         audio_file_id="voice-id", audio_filename="voice.ogg", has_audio=True
@@ -37,7 +42,7 @@ async def _prepare(transcript: str, events: list[object] | None = None) -> str:
         duration_validator=validate,
         downloader=download,
         transcriber=transcribe,
-        settings=make_settings(),
+        settings=make_settings(TRANSCRIPTION_BASE_URL=base_url),
     )
 
 
@@ -90,3 +95,21 @@ async def test_prepare_audio_validates_downloads_and_transcribes_in_order() -> N
         ("transcribe", b"audio-bytes", "voice.ogg"),
     ]
     assert events == expected, "the audio steps ran in another order"
+
+
+@pytest.mark.asyncio
+async def test_prepare_audio_without_a_base_url_raises_not_configured() -> None:
+    with pytest.raises(TranscriptionNotConfiguredError) as excinfo:
+        await _prepare("Не важно", base_url="")
+    assert excinfo.type is TranscriptionNotConfiguredError, (
+        "an empty base URL was accepted"
+    )
+
+
+@pytest.mark.asyncio
+async def test_prepare_audio_without_a_base_url_does_not_download() -> None:
+    events: list[object] = []
+    with pytest.raises(TranscriptionNotConfiguredError):
+        await _prepare("Тишина", events, base_url="")
+    expected_empty: list[object] = []
+    assert events == expected_empty, "the audio was handled without a backend"

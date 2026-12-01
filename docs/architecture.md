@@ -120,7 +120,7 @@ The video path requires `ffmpeg` and `ffprobe` on `PATH`.
 ### Transcription and document backend: audio and documents
 
 - `bot_obormot/services/audio/client.py` sends audio to the transcription backend and `bot_obormot/services/documents/client.py` sends documents to the document backend and validates the returned structure. They append their endpoint path to `TRANSCRIPTION_BASE_URL` (`/transcribe`) and `DOCUMENT_BASE_URL` (`/process-document`).
-- The backend is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty.
+- The backend is optional. Audio processing is disabled when `TRANSCRIPTION_BASE_URL` is empty, and document processing when `DOCUMENT_BASE_URL` is empty: the bot then does not download the file and answers that it does not accept voice messages or documents.
 - Each feature has its own base URL, so the two can use different backends, and `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` add separate optional Bearer authorization headers. The deprecated `AUDIODOC_*` settings fill them while the new names are unset. Use HTTPS when the backend is remote; API keys do not encrypt HTTP traffic.
 - Both endpoints follow the [backend API](backend-api.md). [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one implementation; its repository describes the supported document formats, its server configuration and its guide for connecting the bot.
 - `bot_obormot/services/backend_http.py` holds the HTTP code both clients share: the endpoint URL, the multipart form, the Bearer header and a POST that reads a size-limited body.

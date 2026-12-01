@@ -41,6 +41,7 @@ def document_too_long(_error: Exception) -> str:
 DOCUMENT_TIMEOUT = (
     "⏳ Обработка документа заняла слишком много времени. Попробуй ещё раз позже."
 )
+DOCUMENT_NOT_CONFIGURED = "📄 Этот бот не принимает документы."
 DOCUMENT_UNAVAILABLE = "🔌 Не удалось связаться с сервисом обработки документов."
 DOCUMENT_API = (
     "⚠️ Не удалось обработать документ. Проверь его формат или попробуй другой файл."
@@ -52,6 +53,7 @@ TRANSCRIPTION_TIMEOUT = (
     "⏳ Сервис распознавания аудио не успел ответить. "
     "Попробуй отправить голосовое сообщение ещё раз."
 )
+TRANSCRIPTION_NOT_CONFIGURED = "🎤 Этот бот не принимает голосовые и аудиосообщения."
 TRANSCRIPTION_UNAVAILABLE = "🔌 Не удалось связаться с сервисом распознавания аудио."
 TRANSCRIPTION_API = (
     "⚠️ Сервис распознавания аудио вернул ошибку. Попробуй немного позже."
@@ -111,6 +113,7 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "database_error": DATABASE_ERROR,
     "media_error": media_error,
     "document_error": UNEXPECTED_ERROR,
+    "document_not_configured": DOCUMENT_NOT_CONFIGURED,
     "document_unavailable": DOCUMENT_UNAVAILABLE,
     "document_timeout": DOCUMENT_TIMEOUT,
     "document_api_error": DOCUMENT_API,
@@ -126,6 +129,7 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "telegram_file_too_big": TELEGRAM_FILE_TOO_BIG,
     "transcription_error": TRANSCRIPTION_ERROR,
     "transcription_empty_audio": TRANSCRIPTION_EMPTY_AUDIO,
+    "transcription_not_configured": TRANSCRIPTION_NOT_CONFIGURED,
     "transcription_unavailable": TRANSCRIPTION_UNAVAILABLE,
     "transcription_timeout": TRANSCRIPTION_TIMEOUT,
     "transcription_api_error": TRANSCRIPTION_API,

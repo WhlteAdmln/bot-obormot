@@ -14,6 +14,12 @@ class DocumentError(AppError):
     code: ClassVar[str] = "document_error"
 
 
+class DocumentNotConfiguredError(DocumentError):
+    """The document backend is not configured, so documents are not accepted."""
+
+    code: ClassVar[str] = "document_not_configured"
+
+
 class DocumentUnavailableError(DocumentError):
     """Document backend is unavailable."""
 

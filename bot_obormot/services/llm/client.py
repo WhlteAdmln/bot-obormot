@@ -237,7 +237,7 @@ class LLMClient:
         """Request /health and check for HTTP 200 with ``{"status": "ok"}``."""
         async with session.get(
             f"{self._server_url()}/health",
-            timeout=aiohttp.ClientTimeout(total=5),
+            timeout=aiohttp.ClientTimeout(total=min(5, self.settings.LLM_TIMEOUT)),
         ) as response:
             if response.status != HTTPStatus.OK:
                 return False
@@ -254,7 +254,7 @@ class LLMClient:
         """
         async with session.get(
             f"{self.settings.LLM_BASE_URL}/models",
-            timeout=aiohttp.ClientTimeout(total=5),
+            timeout=aiohttp.ClientTimeout(total=min(5, self.settings.LLM_TIMEOUT)),
         ) as response:
             if response.status == HTTPStatus.OK:
                 return True, texts.HEALTH_AVAILABLE

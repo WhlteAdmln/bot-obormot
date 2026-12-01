@@ -315,6 +315,27 @@ async def test_health_check_reports_the_failure_text_of_a_models_probe_error(
     assert result == expected_result, f"the health check text is wrong for {error!r}"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("llm_timeout", "expected_total"),
+    [(2, 2), (3, 3), (47, 5)],
+)
+async def test_health_check_limits_each_probe_by_the_request_timeout(
+    monkeypatch: pytest.MonkeyPatch, llm_timeout: int, expected_total: int
+) -> None:
+    settings = replace(Settings(), LLM_TIMEOUT=llm_timeout)
+    fake_session = FakeSession(
+        [FakeResponse({"status": "loading model"}), FakeResponse({"data": []})]
+    )
+    client = make_client(monkeypatch, fake_session, settings=settings)
+    expected_totals = [expected_total, expected_total]
+
+    await client.health_check()
+
+    totals = [kwargs["timeout"].total for _url, kwargs in fake_session.get_calls]
+    assert totals == expected_totals, "a health probe ignores the request timeout"
+
+
 @pytest.mark.parametrize("name", ["count_tokens", "fit_messages_to_context", "stream"])
 def test_llm_client_exposes_public_methods(name: str) -> None:
     client = LLMClient()

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Client for the audiodoc transcription API."""
+"""Client for the transcription backend API."""
 
 import logging
 from http import HTTPStatus
@@ -28,10 +28,12 @@ logger = logging.getLogger(__name__)
 
 
 def _extract_text(result: object) -> str:
-    """Returns the transcribed text from the audiodoc response or raises."""
+    """Returns the transcribed text from the backend response or raises."""
     if not isinstance(result, dict):
-        msg = "audiodoc returned an unexpected response"
-        raise TranscriptionAPIError(msg)
+        raise TranscriptionAPIError(
+            502,
+            "Transcription backend returned an unexpected response",
+        )
 
     text = str(result.get("text", "")).strip()
 
@@ -51,18 +53,21 @@ async def _post_audio(
     """Post the audio form and return the decoded JSON response."""
     response = await post_form(url, form, client_timeout, headers)
     if response.status != HTTPStatus.OK:
-        msg = f"audiodoc HTTP {response.status}: {response.detail}"
-        raise TranscriptionAPIError(msg)
+        raise TranscriptionAPIError(response.status, response.detail)
 
     if response.body is None:
-        msg = "audiodoc response is too large"
-        raise TranscriptionAPIError(msg)
+        raise TranscriptionAPIError(
+            502,
+            "Transcription backend response is too large",
+        )
 
     try:
         return response.json()
     except ValueError as error:
-        msg = "audiodoc returned invalid JSON"
-        raise TranscriptionAPIError(msg) from error
+        raise TranscriptionAPIError(
+            502,
+            "Transcription backend returned invalid JSON",
+        ) from error
 
 
 async def transcribe_audio(
@@ -71,7 +76,7 @@ async def transcribe_audio(
     *,
     settings: Settings | None = None,
 ) -> str:
-    """Send audio to audiodoc and return the transcribed text."""
+    """Send audio to the transcription backend and return the transcribed text."""
     settings = get_settings() if settings is None else settings
     base_url = require_base_url(
         settings.TRANSCRIPTION_BASE_URL,
@@ -90,7 +95,7 @@ async def transcribe_audio(
     headers = bearer_headers(settings.TRANSCRIPTION_API_KEY)
 
     logger.info(
-        "Sending audio to audiodoc: filename=%s, size=%s",
+        "Sending audio to the transcription backend: filename=%s, size=%s",
         safe_filename,
         len(audio_data),
     )
@@ -104,14 +109,14 @@ async def transcribe_audio(
         )
 
     except TimeoutError as error:
-        msg = "audiodoc request timed out"
+        msg = "Transcription backend request timed out"
         raise TranscriptionTimeoutError(msg) from error
 
     except aiohttp.ClientError as error:
-        msg = f"audiodoc connection error: {error}"
+        msg = f"Transcription backend connection error: {error}"
         raise TranscriptionUnavailableError(msg) from error
 
     text = _extract_text(result)
 
-    logger.info("audiodoc transcription received: %d chars", len(text))
+    logger.info("Transcription received from the backend: %d chars", len(text))
     return text

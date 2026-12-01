@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Client for the Document Engine (audiodoc) API."""
+"""Client for the document backend API."""
 
 import logging
 from http import HTTPStatus
@@ -51,7 +51,7 @@ async def _post_document(
     if response.body is None:
         raise DocumentAPIError(
             502,
-            "Document Engine response is too large",
+            "Document backend response is too large",
         )
 
     try:
@@ -59,7 +59,7 @@ async def _post_document(
     except ValueError as error:
         raise DocumentAPIError(
             502,
-            "Document Engine returned invalid JSON",
+            "Document backend returned invalid JSON",
         ) from error
 
 
@@ -69,7 +69,7 @@ async def process_document(
     *,
     settings: Settings | None = None,
 ) -> DocumentResponse:
-    """Send a document to the Document Engine and return the result."""
+    """Send a document to the document backend and return the result."""
     settings = get_settings() if settings is None else settings
     base_url = require_base_url(
         settings.DOCUMENT_BASE_URL,
@@ -107,7 +107,7 @@ async def process_document(
         raise DocumentTimeoutError(msg) from error
 
     except aiohttp.ClientError as error:
-        msg = f"Document Engine connection error: {error}"
+        msg = f"Document backend connection error: {error}"
         raise DocumentUnavailableError(msg) from error
 
     result = validate_document_response(raw_result)

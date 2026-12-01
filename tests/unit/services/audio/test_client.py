@@ -136,7 +136,7 @@ async def test_logs_the_received_length_once(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     await _transcribe_forged_name(monkeypatch, caplog)
-    line = "audiodoc transcription received: 18 chars"
+    line = "Transcription received from the backend: 18 chars"
     assert caplog.text.count(line) == 1, "the received length must be logged once"
 
 
@@ -216,19 +216,22 @@ async def test_rejects_a_missing_transcription_base_url() -> None:
         (
             503,
             b"backend unavailable",
-            ("transcription_api_error", "audiodoc HTTP 503: backend unavailable"),
+            (
+                "transcription_api_error",
+                "Transcription backend HTTP 503: backend unavailable",
+            ),
         ),
         (
             401,
             b"\xff\xfe",
-            ("transcription_api_error", "audiodoc HTTP 401: \ufffd\ufffd"),
+            ("transcription_api_error", "Transcription backend HTTP 401: \ufffd\ufffd"),
         ),
         (
             500,
             b"E" * 1500,
             (
                 "transcription_api_error",
-                "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]",
+                "Transcription backend HTTP 500: " + "E" * 1000 + " [truncated]",
             ),
         ),
         (
@@ -236,18 +239,30 @@ async def test_rejects_a_missing_transcription_base_url() -> None:
             b"E" * 3000,
             (
                 "transcription_api_error",
-                "audiodoc HTTP 500: " + "E" * 1000 + " [truncated]",
+                "Transcription backend HTTP 500: " + "E" * 1000 + " [truncated]",
             ),
         ),
         (
             200,
             b"<html>gateway</html>",
-            ("transcription_api_error", "audiodoc returned invalid JSON"),
+            (
+                "transcription_api_error",
+                (
+                    "Transcription backend HTTP 502: "
+                    "Transcription backend returned invalid JSON"
+                ),
+            ),
         ),
         (
             200,
             json_body(["text"]),
-            ("transcription_api_error", "audiodoc returned an unexpected response"),
+            (
+                "transcription_api_error",
+                (
+                    "Transcription backend HTTP 502: "
+                    "Transcription backend returned an unexpected response"
+                ),
+            ),
         ),
         (
             200,
@@ -290,7 +305,10 @@ async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) ->
         FakeHTTPResponse(body=json_body({"text": "response is too long"})),
     )
     settings = make_settings(TRANSCRIPTION_BASE_URL="http://whisper.test")
-    expected = ("transcription_api_error", "audiodoc response is too large")
+    expected = (
+        "transcription_api_error",
+        ("Transcription backend HTTP 502: Transcription backend response is too large"),
+    )
     assert await _failure(settings) == expected, "an oversized body must be refused"
 
 
@@ -298,12 +316,18 @@ async def test_rejects_an_oversized_response(monkeypatch: pytest.MonkeyPatch) ->
 @pytest.mark.parametrize(
     ("error", "expected"),
     [
-        (TimeoutError(), ("transcription_timeout", "audiodoc request timed out")),
+        (
+            TimeoutError(),
+            (
+                "transcription_timeout",
+                "Transcription backend request timed out",
+            ),
+        ),
         (
             aiohttp.ClientConnectionError("connection refused"),
             (
                 "transcription_unavailable",
-                "audiodoc connection error: connection refused",
+                "Transcription backend connection error: connection refused",
             ),
         ),
     ],

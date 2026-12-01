@@ -41,3 +41,9 @@ class TranscriptionAPIError(TranscriptionError):
 
     code: ClassVar[str] = "transcription_api_error"
     public_message: ClassVar[str] = "Audio transcription service returned an error"
+
+    def __init__(self, status: int, detail: str = "") -> None:
+        """Stores the HTTP status and the error detail from the response."""
+        self.status = status
+        self.detail = detail
+        super().__init__(f"Transcription backend HTTP {status}: {detail}")

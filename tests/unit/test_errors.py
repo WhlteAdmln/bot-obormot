@@ -104,20 +104,20 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
         texts.TELEGRAM_FILE_TOO_BIG,
     ),
     TranscriptionError: _Expected(
-        TranscriptionError("asr offline"), texts.WHISPER_ERROR
+        TranscriptionError("asr offline"), texts.TRANSCRIPTION_ERROR
     ),
     TranscriptionEmptyAudioError: _Expected(
-        TranscriptionEmptyAudioError("asr slow"), texts.WHISPER_EMPTY_AUDIO
+        TranscriptionEmptyAudioError("asr slow"), texts.TRANSCRIPTION_EMPTY_AUDIO
     ),
     TranscriptionUnavailableError: _Expected(
         TranscriptionUnavailableError("asr 502 body"),
-        texts.WHISPER_UNAVAILABLE,
+        texts.TRANSCRIPTION_UNAVAILABLE,
     ),
     TranscriptionTimeoutError: _Expected(
-        TranscriptionTimeoutError("asr gateway lost"), texts.WHISPER_TIMEOUT
+        TranscriptionTimeoutError("asr gateway lost"), texts.TRANSCRIPTION_TIMEOUT
     ),
     TranscriptionAPIError: _Expected(
-        TranscriptionAPIError("asr payload odd"), texts.WHISPER_API
+        TranscriptionAPIError(500, "asr payload odd"), texts.TRANSCRIPTION_API
     ),
 }
 
@@ -278,8 +278,23 @@ def test_document_api_error_keeps_status_and_detail() -> None:
 
 def test_document_api_error_text_names_status_and_detail() -> None:
     error = DocumentAPIError(504, "upstream sleeps")
-    expected_text = "Document Engine HTTP 504: upstream sleeps"
+    expected_text = "Document backend HTTP 504: upstream sleeps"
     assert str(error) == expected_text, "the document API error text differs"
+
+
+def test_transcription_api_error_keeps_status_and_detail() -> None:
+    status = 415
+    detail = "codec not accepted"
+    error = TranscriptionAPIError(status, detail)
+    expected = (status, detail)
+    actual = (error.status, error.detail)
+    assert actual == expected, "status or detail was lost"
+
+
+def test_transcription_api_error_text_names_status_and_detail() -> None:
+    error = TranscriptionAPIError(503, "asr queue full")
+    expected_text = "Transcription backend HTTP 503: asr queue full"
+    assert str(error) == expected_text, "the transcription API error text differs"
 
 
 def test_llm_api_error_keeps_status_and_detail() -> None:

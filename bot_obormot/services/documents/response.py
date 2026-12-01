@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Validation of the Document Engine response structure."""
+"""Validation of the document backend response structure."""
 
 from typing import NotRequired, TypedDict, cast
 
@@ -11,7 +11,7 @@ _TRUNCATED_FIELD = "truncated"
 
 
 class DocumentResponse(TypedDict):
-    """Text extracted by the Document Engine and its metadata."""
+    """Text extracted by the document backend and its metadata."""
 
     text: str
     format: str
@@ -20,23 +20,23 @@ class DocumentResponse(TypedDict):
 
 
 def validate_document_response(result: object) -> DocumentResponse:
-    """Validate the Document Engine response structure without transforming data."""
+    """Validate the document backend response structure without transforming data."""
     if not isinstance(result, dict):
         raise DocumentAPIError(
             502,
-            "Invalid response from Document Engine",
+            "Invalid response from document backend",
         )
 
     if not isinstance(result.get("text"), str):
         raise DocumentAPIError(
             502,
-            "Document Engine returned invalid text",
+            "Document backend returned invalid text",
         )
 
     if not isinstance(result.get("format"), str):
         raise DocumentAPIError(
             502,
-            "Document Engine returned invalid format",
+            "Document backend returned invalid format",
         )
 
     characters = result.get("characters")
@@ -48,14 +48,14 @@ def validate_document_response(result: object) -> DocumentResponse:
     ):
         raise DocumentAPIError(
             502,
-            "Document Engine returned invalid character count",
+            "Document backend returned invalid character count",
         )
 
-    # Older audiodoc versions may omit this field; when present, it must be boolean.
+    # Older backends may omit this field; when present, it must be boolean.
     if _TRUNCATED_FIELD in result and not isinstance(result[_TRUNCATED_FIELD], bool):
         raise DocumentAPIError(
             502,
-            "Document Engine returned invalid truncated flag",
+            "Document backend returned invalid truncated flag",
         )
 
     return cast("DocumentResponse", result)

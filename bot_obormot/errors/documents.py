@@ -16,30 +16,30 @@ class DocumentError(AppError):
 
 
 class DocumentUnavailableError(DocumentError):
-    """Document Engine is unavailable."""
+    """Document backend is unavailable."""
 
     code: ClassVar[str] = "document_unavailable"
-    public_message: ClassVar[str] = "Document Engine is unavailable"
+    public_message: ClassVar[str] = "Document backend is unavailable"
 
 
 class DocumentTimeoutError(DocumentError):
-    """Timed out while waiting for Document Engine."""
+    """Timed out while waiting for the document backend."""
 
     code: ClassVar[str] = "document_timeout"
-    public_message: ClassVar[str] = "Document Engine timed out"
+    public_message: ClassVar[str] = "Document backend timed out"
 
 
 class DocumentAPIError(DocumentError):
-    """Document Engine returned an API error."""
+    """Document backend returned an API error."""
 
     code: ClassVar[str] = "document_api_error"
-    public_message: ClassVar[str] = "Document Engine returned an error"
+    public_message: ClassVar[str] = "Document backend returned an error"
 
     def __init__(self, status: int, detail: str = "") -> None:
         """Stores the HTTP status and the error detail from the response."""
         self.status = status
         self.detail = detail
-        super().__init__(f"Document Engine HTTP {status}: {detail}")
+        super().__init__(f"Document backend HTTP {status}: {detail}")
 
 
 class DocumentTooLongError(DocumentError):

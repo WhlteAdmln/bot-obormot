@@ -274,6 +274,33 @@ async def test_rejects_a_missing_transcription_base_url() -> None:
             json_body({}),
             ("transcription_empty_audio", "No speech detected in audio"),
         ),
+        (
+            200,
+            json_body({"text": None, "language": "uk"}),
+            ("transcription_empty_audio", "No speech detected in audio"),
+        ),
+        (
+            200,
+            json_body({"text": 4096}),
+            (
+                "transcription_api_error",
+                (
+                    "Transcription backend HTTP 502: "
+                    "Transcription backend returned an unexpected response"
+                ),
+            ),
+        ),
+        (
+            200,
+            json_body({"text": ["привет", "мир"]}),
+            (
+                "transcription_api_error",
+                (
+                    "Transcription backend HTTP 502: "
+                    "Transcription backend returned an unexpected response"
+                ),
+            ),
+        ),
     ],
     ids=[
         "server-error",
@@ -284,6 +311,9 @@ async def test_rejects_a_missing_transcription_base_url() -> None:
         "json-list",
         "blank-text",
         "no-text",
+        "null-text",
+        "number-text",
+        "list-text",
     ],
 )
 async def test_reports_a_bad_service_response(

@@ -35,8 +35,16 @@ def _extract_text(result: object) -> str:
             "Transcription backend returned an unexpected response",
         )
 
-    text = str(result.get("text", "")).strip()
+    text = result.get("text")
+    if text is None:
+        text = ""
+    if not isinstance(text, str):
+        raise TranscriptionAPIError(
+            502,
+            "Transcription backend returned an unexpected response",
+        )
 
+    text = text.strip()
     if not text:
         msg = "No speech detected in audio"
         raise TranscriptionEmptyAudioError(msg)

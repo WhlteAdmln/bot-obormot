@@ -28,7 +28,7 @@ def _documents(root: Path) -> list[Path]:
 
 def _path_prefixes(root: Path) -> tuple[str, ...]:
     """Return the path prefixes of the package, the scripts and the tests."""
-    return (f"{package_name(root)}/", *_SHARED_PREFIXES)
+    return f"{package_name(root)}/", *_SHARED_PREFIXES
 
 
 def _repository_path(segment: str, prefixes: tuple[str, ...]) -> str | None:

@@ -11,7 +11,8 @@ _DEFAULT_COUNTING_MODE = "auto"
 
 
 @dataclass(frozen=True, slots=True)
-class Settings:  # pylint: disable=too-many-instance-attributes  # one per env variable
+# pylint: disable-next=too-many-instance-attributes  # one per env variable
+class Settings:
     """Application settings loaded from environment variables."""
 
     BOT_TOKEN: str = ""

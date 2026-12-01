@@ -5,7 +5,8 @@
 
 import aiohttp
 
-MAX_SERVICE_RESPONSE_BYTES = 2 * 1024 * 1024  # 2 MB
+# Two megabytes.
+MAX_SERVICE_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_ERROR_BODY_BYTES = 2048
 
 

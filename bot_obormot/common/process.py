@@ -68,7 +68,7 @@ def run_program(
     _validate_argv(name, arguments)
     executable = resolve_program(name)
     environment = _narrowed_environment(executable) if narrow_path else None
-    return subprocess.run(  # noqa: S603 - validated argv, resolved program, no shell.
+    return subprocess.run(  # noqa: S603  # validated argv, resolved program, no shell
         [executable, *arguments],
         capture_output=capture_output,
         timeout=timeout,

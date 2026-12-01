@@ -63,7 +63,7 @@ def _extract_context_size(data: dict[str, object]) -> int | None:
         if value is not None:
             return value
 
-    for nested_name in ("default_generation_settings", "metadata", "meta", "config"):
+    for nested_name in "default_generation_settings", "metadata", "meta", "config":
         nested = data.get(nested_name)
         if isinstance(nested, dict):
             value = _extract_context_size(nested)

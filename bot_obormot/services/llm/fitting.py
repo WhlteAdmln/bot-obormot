@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from bot_obormot.common.llm_messages import ChatMessage
-from bot_obormot.errors import InputTooLongError, LLMUnavailableError
+from bot_obormot.errors import LLMContextTooSmallError, LLMInvalidHistoryError
 from bot_obormot.services.llm.constants import (
     CONTEXT_SAFETY_MARGIN,
     COUNTING_MODE_ESTIMATE,
@@ -207,18 +207,18 @@ async def fit_messages_to_context(
     # smallest budget.
     if budget.available(client.count_images(messages)) <= 0:
         msg = "Not enough context space for the request."
-        raise InputTooLongError(msg)
+        raise LLMContextTooSmallError(msg)
 
     starts, invalid_tail = _exchange_starts(messages[1:-1])
     fit = await _Candidates(client, budget, messages, starts, len(history)).first_fit()
     if fit is None:
         if invalid_tail:
             msg = "Invalid history: expected a user message"
-            raise LLMUnavailableError(msg)
+            raise LLMInvalidHistoryError(msg)
         # Only the system prompt and current user message remain;
         # even these do not fit into the available context.
         msg = "Message is too large for the model context."
-        raise InputTooLongError(msg)
+        raise LLMContextTooSmallError(msg)
 
     _log_fit(fit, client, budget)
     return fit

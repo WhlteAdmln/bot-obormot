@@ -48,6 +48,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#304](https://github.com/WhlteAdmln/bot-obormot/issues/304) A model context too small for the request and an invalid chat history each get their own error code and a user text that names the actual cause, instead of the "message too long" or "AI server unavailable" text.
 - [#303](https://github.com/WhlteAdmln/bot-obormot/issues/303) The lint, pinned test, integration and audit jobs of CI install with `requirements-lock.txt` as a constraint, and the architecture guide names `pyproject.toml` as the source of the version ranges.
 - [#288](https://github.com/WhlteAdmln/bot-obormot/issues/288) `StreamingResponder.cancel()` re-raises the cancellation of its task after logging the interrupted status update instead of swallowing it.
 - [#275](https://github.com/WhlteAdmln/bot-obormot/issues/275) The `auto` token counting mode also probes `/apply-template`, so a server without it gets estimated counting instead of failing every chat request.

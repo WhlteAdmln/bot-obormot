@@ -25,6 +25,8 @@ def test_chat_error_catalog_preserves_original_if_elif_priority() -> None:
         "LLMUnavailableError",
         "LLMAPIError",
         "LLMEmptyResponseError",
+        "LLMContextTooSmallError",
+        "LLMInvalidHistoryError",
         "DatabaseError",
     ]
     names = [rule.error_type.__name__ for rule in catalog.CHAT_ERROR_RULES]

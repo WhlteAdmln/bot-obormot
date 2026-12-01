@@ -19,8 +19,10 @@ from bot_obormot.errors.documents import (
 )
 from bot_obormot.errors.llm import (
     LLMAPIError,
+    LLMContextTooSmallError,
     LLMEmptyResponseError,
     LLMError,
+    LLMInvalidHistoryError,
     LLMTimeoutError,
     LLMUnavailableError,
 )
@@ -43,8 +45,10 @@ __all__ = [
     "DocumentUnavailableError",
     "InputTooLongError",
     "LLMAPIError",
+    "LLMContextTooSmallError",
     "LLMEmptyResponseError",
     "LLMError",
+    "LLMInvalidHistoryError",
     "LLMTimeoutError",
     "LLMUnavailableError",
     "MediaError",

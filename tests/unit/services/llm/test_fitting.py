@@ -14,7 +14,7 @@ from hypothesis import given, reject
 from hypothesis import settings as hypothesis_settings
 from hypothesis import strategies as st
 
-from bot_obormot.errors import InputTooLongError, LLMUnavailableError
+from bot_obormot.errors import LLMContextTooSmallError, LLMInvalidHistoryError
 from bot_obormot.services.llm import LLMClient
 from bot_obormot.services.llm import client as client_module
 from bot_obormot.services.llm.constants import (
@@ -296,7 +296,7 @@ async def test_fitting_recalculates_image_reserve_after_removing_old_exchange(
 async def test_fitting_rejects_context_smaller_than_reserved_tokens() -> None:
     client = FakeFittingClient(context_size=2_000, token_counts=[])
 
-    with pytest.raises(InputTooLongError, match="Not enough context space"):
+    with pytest.raises(LLMContextTooSmallError, match="Not enough context space"):
         await fit_messages_to_context(client, "system", [], "question")
 
     expected_empty: list[object] = []
@@ -307,7 +307,7 @@ async def test_fitting_rejects_context_smaller_than_reserved_tokens() -> None:
 async def test_fitting_rejects_current_message_that_does_not_fit() -> None:
     client = FakeFittingClient(context_size=10_000, token_counts=[8_000])
 
-    with pytest.raises(InputTooLongError, match="Message is too large"):
+    with pytest.raises(LLMContextTooSmallError, match="Message is too large"):
         await fit_messages_to_context(client, "system", [], "question")
 
     expected_count = 1
@@ -323,7 +323,7 @@ async def test_fitting_rejects_history_with_unexpected_role_after_pruning() -> N
         text("system", "unexpected role"),
     ]
 
-    with pytest.raises(LLMUnavailableError) as error:
+    with pytest.raises(LLMInvalidHistoryError) as error:
         await fit_messages_to_context(client, "system", history, "current")
 
     expected_detail = "expected a user message"
@@ -450,10 +450,10 @@ async def test_estimate_mode_uses_larger_safety_margin() -> None:
         counting_mode="estimate",
     )
 
-    with pytest.raises(InputTooLongError) as error:
+    with pytest.raises(LLMContextTooSmallError) as error:
         await fit_messages_to_context(client, "system", [], "question")
 
-    assert error.type is InputTooLongError, "estimate mode accepted the message"
+    assert error.type is LLMContextTooSmallError, "estimate mode accepted the message"
 
 
 _ROLE_USER = "user"
@@ -516,7 +516,7 @@ async def _fit(case: tuple[MeasuringFittingClient, dict[str, object]]) -> _FitCa
         fit = await fit_messages_to_context(
             client, str(request["system_prompt"]), history, request["user_message"]
         )
-    except InputTooLongError:
+    except LLMContextTooSmallError:
         reject()
     return _FitCase(
         client, str(request["system_prompt"]), history, request["user_message"], fit

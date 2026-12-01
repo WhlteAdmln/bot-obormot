@@ -5,7 +5,7 @@
 
 import pytest
 
-from bot_obormot.errors import LLMUnavailableError
+from bot_obormot.errors import LLMInvalidHistoryError
 from bot_obormot.services.llm import messages
 
 ZWSP = "\u200b"
@@ -14,7 +14,7 @@ ZWSP = "\u200b"
 def _rejection(payload: list[object]) -> str:
     try:
         messages.normalize_messages(payload)
-    except LLMUnavailableError as error:
+    except LLMInvalidHistoryError as error:
         return str(error)
     return ""
 

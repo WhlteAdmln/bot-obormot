@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from typing import cast
 
 from bot_obormot.common.llm_messages import ChatMessage
-from bot_obormot.errors import LLMUnavailableError
+from bot_obormot.errors import LLMInvalidHistoryError
 from bot_obormot.services.llm.constants import (
     PART_TYPE_IMAGE_URL,
     PART_TYPE_TEXT,
@@ -95,12 +95,12 @@ def normalize_messages(messages: Sequence[object]) -> list[ChatMessage]:
     for index, message in enumerate(messages):
         if not isinstance(message, dict):
             msg = f"Invalid message structure at index {index}"
-            raise LLMUnavailableError(msg)
+            raise LLMInvalidHistoryError(msg)
 
         role = message.get("role")
         if not isinstance(role, str):
             msg = f"Invalid message role at index {index}"
-            raise LLMUnavailableError(msg)
+            raise LLMInvalidHistoryError(msg)
 
         content: object = normalize_content(message.get("content"))
 

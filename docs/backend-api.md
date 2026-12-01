@@ -35,7 +35,7 @@ A successful response has HTTP 200 and a JSON object of at most 2 MB. A larger o
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `text` | string | The recognized text. Optional; the bot strips surrounding whitespace, and a missing or empty text means no speech was found. |
+| `text` | string | The recognized text. Optional; the bot strips surrounding whitespace, a missing, `null` or empty text means no speech was found, and a text of another type is rejected. |
 | `language` | string | Detected language. Optional; the bot ignores it. |
 | `duration` | number | Audio duration in seconds. Optional; the bot ignores it. |
 

@@ -275,7 +275,7 @@
         "properties": {
           "text": {
             "type": "string",
-            "description": "The recognized text; missing, empty or whitespace means no speech."
+            "description": "The recognized text; missing, null, empty or whitespace means no speech, and another type is rejected."
           },
           "language": {
             "type": "string",

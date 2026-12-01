@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-01
+
 ### Added
 
 - [#242](https://github.com/WhlteAdmln/bot-obormot/issues/242) `TRANSCRIPTION_BASE_URL`, `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_TIMEOUT`, `DOCUMENT_BASE_URL`, `DOCUMENT_API_KEY` and `DOCUMENT_TIMEOUT` configure audio and documents separately, and `doctor` checks each configured base URL.

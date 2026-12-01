@@ -3,7 +3,6 @@
 
 """Validation of user-provided text."""
 
-from bot_obormot.common.texts import INPUT_TOO_LONG_MESSAGE
 from bot_obormot.errors import InputTooLongError
 
 MAX_INPUT_TEXT_LENGTH = 12288
@@ -13,7 +12,7 @@ MAX_TELEGRAM_ID = 2**63 - 1
 def validate_input_text(text: str) -> None:
     """Validate the maximum length of user-provided text."""
     if len(text) > MAX_INPUT_TEXT_LENGTH:
-        msg = INPUT_TOO_LONG_MESSAGE.format(max_length=MAX_INPUT_TEXT_LENGTH)
+        msg = f"Input is longer than {MAX_INPUT_TEXT_LENGTH} characters"
         raise InputTooLongError(msg)
 
 

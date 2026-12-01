@@ -9,6 +9,9 @@ from functools import partial
 
 from bot_obormot.common.text import utf16_length
 
+# The longest Telegram message part the bot sends, in UTF-16 code units.
+MAX_MESSAGE_LENGTH = 3900
+
 _FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}+|~{3,}+)[^\n]*$")
 _BLANK = re.compile(r"^[ \t]*$")
 
@@ -188,7 +191,7 @@ def _split_block(block: str, max_length: int, *, fences: bool) -> list[str]:
 
 def split_markdown_message(
     text: str,
-    max_length: int = 3900,
+    max_length: int = MAX_MESSAGE_LENGTH,
     *,
     fences: bool = True,
 ) -> list[str]:
@@ -234,7 +237,7 @@ def split_markdown_message(
     return [chunk for chunk in chunks if chunk.strip()]
 
 
-def split_plain_message(text: str, max_length: int = 3900) -> list[str]:
+def split_plain_message(text: str, max_length: int = MAX_MESSAGE_LENGTH) -> list[str]:
     """Split plain text into parts of at most *max_length* UTF-16 units."""
     return split_markdown_message(text, max_length, fences=False)
 

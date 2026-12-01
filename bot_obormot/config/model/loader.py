@@ -65,7 +65,7 @@ class _SettingsLoader:
     def _read_system_prompt_path(self) -> str:
         value = self.reader.read_str(
             "SYSTEM_PROMPT_PATH",
-            self.defaults.SYSTEM_PROMPT_PATH,
+            "",
             strip=True,
         )
 
@@ -154,7 +154,6 @@ class _SettingsLoader:
                 defaults.MAX_STORED_EXCHANGES,
             ),
             DATABASE_PATH=self._read_database_path(),
-            SYSTEM_PROMPT_PATH=system_prompt_path,
             DEFAULT_SYSTEM_PROMPT=self._read_system_prompt(system_prompt_path),
             TRANSCRIPTION_BASE_URL=self.reader.read_str(
                 self._name("TRANSCRIPTION_BASE_URL"),

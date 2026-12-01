@@ -34,7 +34,6 @@ class Settings:
     MAX_HISTORY_EXCHANGES: int = 1000
     MAX_STORED_EXCHANGES: int = 2000
     DATABASE_PATH: str = "data/bot.db"
-    SYSTEM_PROMPT_PATH: str = ""
     DEFAULT_SYSTEM_PROMPT: str = field(default_factory=load_default_system_prompt)
     TRANSCRIPTION_BASE_URL: str = ""
     TRANSCRIPTION_API_KEY: str = ""

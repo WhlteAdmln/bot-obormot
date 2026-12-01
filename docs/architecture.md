@@ -97,7 +97,7 @@ Responses are delivered by `bot_obormot/services/chat/streaming/` and prepared b
 
 ### Error handling
 
-All application errors derive from `AppError` in `bot_obormot/errors/`. Every concrete class declares a unique machine-readable `code` and a short English `public_message` that never contains internal details; the string form of an exception carries the detail for logs. The Telegram layer turns an error into a reply in `bot_obormot/services/chat/errors/`: `catalog.py` decides only how an error is logged, and `texts.py` is the single place that maps each `code` to the Russian text shown to the user. A code without an entry, or an error that is not an `AppError`, gets the unexpected-error text and is logged with a traceback.
+All application errors derive from `AppError` in `bot_obormot/errors/`. Every concrete class declares a unique machine-readable `code`; the string form of an exception carries the detail for logs. The Telegram layer turns an error into a reply in `bot_obormot/services/chat/errors/`: `catalog.py` decides only how an error is logged, and `texts.py` is the single place that maps each `code` to the Russian text shown to the user. A code without an entry, or an error that is not an `AppError`, gets the unexpected-error text and is logged with a traceback.
 
 ## 5. Media and external services
 

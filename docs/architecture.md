@@ -153,7 +153,7 @@ The application still depends on host-level protection, correct `.env` permissio
 
 ## 8. Dependency and compatibility policy
 
-- `requirements.txt` defines supported version ranges.
+- `pyproject.toml` defines the supported version ranges; `requirements.txt` installs the project from it (`-e .`).
 - `requirements-lock.txt` pins the runtime dependency set for reproducible production installs.
 - `requirements-dev.txt` installs the project in editable mode with the `dev` extra (`-e .[dev]`); `make install-dev` applies `requirements-lock.txt` as a constraint.
 

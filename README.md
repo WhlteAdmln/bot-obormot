@@ -19,7 +19,7 @@ Russian version: [README.ru.md](README.ru.md).
 
 ## Installation
 
-You need a glibc-based Linux distribution (the installer stops on musl-based ones such as Alpine, since CI does not test them), Python 3.11+ with `venv`, `curl`, `sha256sum` and a bot token from [@BotFather](https://t.me/BotFather). Install `ffmpeg` for video support.
+You need a glibc-based Linux distribution (the installer stops on Alpine, where `apk` is present, since CI does not test musl-based distributions), Python 3.11+ with `venv`, `curl`, `sha256sum` and a bot token from [@BotFather](https://t.me/BotFather). Install `ffmpeg` for videos, MP4 and WebM animations and video stickers.
 
 ### Installer (recommended)
 
@@ -41,7 +41,8 @@ nano ~/bot-obormot/.env                      # set BOT_TOKEN and SUPERVISOR_ID
 
 To upgrade, run the same command with `-s -- --upgrade`. The upgrade keeps
 `.env`, `data/` and the unit, swaps the virtual environment only after a staged
-check passes, and rolls back on failure.
+check passes, and rolls back on failure. It refuses to run while the
+`bot-obormot` user service is active, so stop the service first.
 
 ### Docker Compose
 

@@ -25,7 +25,7 @@ commands than regular users.
 | Command | Description |
 | --- | --- |
 | `/health` | Check the state of the bot's components. |
-| `/ban ID` | Block a user. |
+| `/ban ID` | Block a user; the supervisor and administrators cannot be blocked. |
 | `/unban ID` | Unblock a user. |
 | `/history_limit ID N` | Set the history limit of another user, from 1 to `MAX_HISTORY_EXCHANGES`. |
 

@@ -9,6 +9,7 @@ from bot_obormot.services.chat.formatting.detect import detect_format
 from bot_obormot.services.chat.formatting.markdown_v2 import to_markdown_v2
 from bot_obormot.services.chat.formatting.splitter import split_formatted_message
 from bot_obormot.services.chat.formatting.text_splitter import (
+    MAX_MESSAGE_LENGTH,
     split_markdown_message,
     split_plain_message,
 )
@@ -42,7 +43,9 @@ def _formatted(part: str, text: str, parse_mode: str) -> FormattedChunk:
     return FormattedChunk(text=text, parse_mode=parse_mode, plain_text=part)
 
 
-def prepare_response(text: str, max_length: int = 3900) -> list[FormattedChunk]:
+def prepare_response(
+    text: str, max_length: int = MAX_MESSAGE_LENGTH
+) -> list[FormattedChunk]:
     """Detect the format, split the response and convert every part.
 
     The split is made on the original text, so ``plain_text`` of each chunk

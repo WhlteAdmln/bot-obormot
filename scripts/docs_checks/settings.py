@@ -18,6 +18,9 @@ _NON_ENVIRONMENT_FIELDS = frozenset(
     {"DEFAULT_HISTORY_EXCHANGES", "DEFAULT_SYSTEM_PROMPT"}
 )
 
+# Environment settings that the loader reads but Settings does not store.
+_LOADER_ONLY_ENV_NAMES = frozenset({"SYSTEM_PROMPT_PATH"})
+
 # Names documented in docs/configuration.md that are not Settings fields.
 DOCUMENTATION_ONLY_ENV_NAMES = (
     frozenset(
@@ -33,12 +36,12 @@ _CONFIG_SETTING_RE = re.compile(r"(?m)^\s*\|\s*`([A-Z][A-Z0-9_]*)`")
 
 
 def settings_environment_names() -> set[str]:
-    """Return environment names corresponding to public Settings fields."""
+    """Return the environment names that the settings loader reads."""
     return {
         item.name
         for item in fields(Settings)
         if not item.name.startswith("_") and item.name not in _NON_ENVIRONMENT_FIELDS
-    }
+    } | _LOADER_ONLY_ENV_NAMES
 
 
 def check_settings(root: Path) -> list[str]:

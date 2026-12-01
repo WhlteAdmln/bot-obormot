@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#306](https://github.com/WhlteAdmln/bot-obormot/issues/306) Error classes no longer declare the unused `public_message`, `Settings` no longer stores `SYSTEM_PROMPT_PATH`, the Telegram message limit is the single `MAX_MESSAGE_LENGTH` constant, and `InputTooLongError` has an English message.
 - [#305](https://github.com/WhlteAdmln/bot-obormot/issues/305) Log events, exception messages and docstrings name the transcription and document backend instead of audiodoc and Document Engine, the transcription texts are `TRANSCRIPTION_*` constants, and `TranscriptionAPIError` keeps `status` and `detail` and logs them like the other API errors.
 - [#294](https://github.com/WhlteAdmln/bot-obormot/issues/294) Exception tests keep only the call under test inside `pytest.raises`, and assertions follow the operand order of their file.
 - [#293](https://github.com/WhlteAdmln/bot-obormot/issues/293) Trailing comments sit above their line, redundant parentheses are gone and the `noqa` comment of `run_program` uses the parsable reason format.

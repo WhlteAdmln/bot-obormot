@@ -215,11 +215,11 @@ def test_load_settings_names_each_invalid_setting(name: str) -> None:
     assert name in str(error.value), f"the combined error does not name {name}"
 
 
-def test_system_prompt_path_is_optional() -> None:
-    environ = {"SUPERVISOR_ID": "1"}
+def test_blank_system_prompt_path_keeps_the_built_in_prompt() -> None:
+    environ = {"SUPERVISOR_ID": "5", "SYSTEM_PROMPT_PATH": " \t "}
     settings = load_settings(environ)
-    expected_empty = ""
-    assert expected_empty == settings.SYSTEM_PROMPT_PATH, "expected an empty string"
+    expected_prompt = load_default_system_prompt()
+    assert expected_prompt == settings.DEFAULT_SYSTEM_PROMPT, "the prompt changed"
 
 
 def test_missing_system_prompt_path_keeps_the_built_in_prompt() -> None:
@@ -230,19 +230,22 @@ def test_missing_system_prompt_path_keeps_the_built_in_prompt() -> None:
 
 
 def test_system_prompt_path_resolves_against_the_home(tmp_path: Path) -> None:
-    prompt_file = tmp_path / "systemPrompt.md"
+    prompt_file = tmp_path / "prompts" / "systemPrompt.md"
+    prompt_file.parent.mkdir()
     prompt_file.write_text("\n  Свой системный промпт  \n", encoding="utf-8")
 
     settings = load_settings(
         {
             "SUPERVISOR_ID": "1",
             "BOT_OBORMOT_HOME": str(tmp_path),
-            "SYSTEM_PROMPT_PATH": " systemPrompt.md ",
+            "SYSTEM_PROMPT_PATH": " prompts/systemPrompt.md ",
         }
     )
 
-    expected_path = str(prompt_file)
-    assert expected_path == settings.SYSTEM_PROMPT_PATH, "the path was not resolved"
+    expected_prompt = "Свой системный промпт"
+    assert expected_prompt == settings.DEFAULT_SYSTEM_PROMPT, (
+        "the path was not resolved"
+    )
 
 
 def test_system_prompt_path_replaces_the_default_prompt(tmp_path: Path) -> None:

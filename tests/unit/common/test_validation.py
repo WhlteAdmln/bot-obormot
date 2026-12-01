@@ -65,7 +65,7 @@ def test_accepts_text_up_to_the_limit(text: str) -> None:
     ids=["one-over", "line-breaks-over", "far-over"],
 )
 def test_rejects_text_over_the_limit(text: str) -> None:
-    expected = f"Сообщение слишком длинное (максимум {MAX_INPUT_TEXT_LENGTH} символов)."
+    expected = f"Input is longer than {MAX_INPUT_TEXT_LENGTH} characters"
     assert _rejection(text) == expected, "text over the limit must be rejected"
 
 

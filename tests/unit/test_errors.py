@@ -151,29 +151,6 @@ def test_error_code_has_only_letters_digits_and_underscores(
     assert bare_code.isalnum(), f"{cls.__name__} has a code with other characters"
 
 
-@pytest.mark.parametrize("cls", _app_error_classes(), ids=lambda cls: cls.__name__)
-def test_error_class_declares_its_own_public_message(cls: type[AppError]) -> None:
-    public_message_field = "public_message"
-    assert public_message_field in vars(cls), f"{cls.__name__} lacks public_message"
-
-
-@pytest.mark.parametrize("cls", _app_error_classes(), ids=lambda cls: cls.__name__)
-def test_error_public_message_is_not_blank(cls: type[AppError]) -> None:
-    assert cls.public_message.strip(), f"{cls.__name__} has a blank public_message"
-
-
-@pytest.mark.parametrize("cls", _app_error_classes(), ids=lambda cls: cls.__name__)
-def test_error_public_message_is_ascii(cls: type[AppError]) -> None:
-    assert cls.public_message.isascii(), f"{cls.__name__} public_message is not ASCII"
-
-
-@pytest.mark.parametrize("cls", _app_error_classes(), ids=lambda cls: cls.__name__)
-def test_error_public_message_does_not_mention_http(cls: type[AppError]) -> None:
-    http_field = "http"
-    message = cls.public_message.lower()
-    assert http_field not in message, f"{cls.__name__} public_message mentions HTTP"
-
-
 def test_every_code_has_a_user_text_and_no_text_is_orphaned() -> None:
     declared = {cls.code for cls in _app_error_classes()}
 

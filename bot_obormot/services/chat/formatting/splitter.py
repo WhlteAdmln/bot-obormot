@@ -7,6 +7,7 @@ import html
 import re
 
 from bot_obormot.common.text import utf16_length
+from bot_obormot.services.chat.formatting.text_splitter import MAX_MESSAGE_LENGTH
 from bot_obormot.services.chat.formatting.tg_html import SUPPORTED_TAGS
 
 _utf16_length = utf16_length
@@ -106,7 +107,7 @@ class _FormattedMessageSplitter:
 
 def split_formatted_message(
     text: str,
-    max_length: int = 3900,
+    max_length: int = MAX_MESSAGE_LENGTH,
 ) -> list[str]:
     """Splits Telegram HTML into parts without breaking tags or entities.
 

@@ -98,9 +98,11 @@ async def test_restores_the_outer_context_after_the_handler() -> None:
 @pytest.mark.asyncio
 async def test_restores_the_outer_context_when_the_handler_raises() -> None:
     handler = RecordingHandler(error=RuntimeError("handler failed"))
+    middleware = CorrelationIdMiddleware()
+    update = Update(update_id=99)
     with _correlation_scope("outer"):
         with pytest.raises(RuntimeError, match="handler failed"):
-            await CorrelationIdMiddleware()(handler, Update(update_id=99), {})
+            await middleware(handler, update, {})
         restored = correlation_id.get()
     expected = "outer"
     assert restored == expected, "a failing handler leaked its correlation ID"

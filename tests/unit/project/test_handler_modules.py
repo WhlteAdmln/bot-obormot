@@ -33,7 +33,7 @@ def test_names_the_welcome_message_key() -> None:
 
 def test_loads_the_cleanup_middleware_from_its_canonical_module() -> None:
     expected_module = "bot_obormot.middlewares.temporary_messages.middleware"
-    assert TemporaryMessagesCleanupMiddleware.__module__ == expected_module, (
+    assert expected_module == TemporaryMessagesCleanupMiddleware.__module__, (
         "middleware is defined in an unexpected module"
     )
 

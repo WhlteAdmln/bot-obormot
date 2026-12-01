@@ -368,11 +368,11 @@ async def test_network_error_on_edit_does_not_send_a_duplicate() -> None:
 
     message = FakeReplyMessage()
     response = "hi"
+    status = SimpleNamespace()
+    options = _options()
 
     with pytest.raises(TelegramNetworkError):
-        await deliver_final_response(
-            message, response, SimpleNamespace(), edit, options=_options()
-        )
+        await deliver_final_response(message, response, status, edit, options=options)
 
     expected_empty: list[tuple[str, dict[str, object]]] = []
     assert message.answers == expected_empty, "expected an empty list"

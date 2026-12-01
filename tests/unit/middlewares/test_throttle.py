@@ -106,7 +106,8 @@ async def test_drops_events_without_sender() -> None:
     handler = RecordingHandler()
     result = await ThrottleMiddleware()(handler, "event", {"event_from_user": None})
     expected = (None, [])
-    assert (result, handler.events) == expected, "an anonymous event was handled"
+    actual = (result, handler.events)
+    assert actual == expected, "an anonymous event was handled"
 
 
 @pytest.mark.asyncio

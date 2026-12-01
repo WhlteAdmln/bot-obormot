@@ -299,11 +299,12 @@ async def test_reraises_the_handler_error(
     handler = RecordingHandler(error=RuntimeError("обработчик упал"))
     state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 841})
     error_text = "обработчик упал"
+    middleware = TemporaryMessagesCleanupMiddleware()
+    message = _message(bot, "Сломай всё")
+    data = {"state": state}
 
     with pytest.raises(RuntimeError) as excinfo:
-        await TemporaryMessagesCleanupMiddleware()(
-            handler, _message(bot, "Сломай всё"), {"state": state}
-        )
+        await middleware(handler, message, data)
 
     assert str(excinfo.value) == error_text, "handler error was not re-raised"
 
@@ -315,11 +316,12 @@ async def test_deletes_temporary_messages_before_a_failing_handler(
     bot, session = telegram
     handler = RecordingHandler(error=RuntimeError("handler failed"))
     state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 800})
+    middleware = TemporaryMessagesCleanupMiddleware()
+    message = _message(bot, "Ещё раз")
+    data = {"state": state}
 
     with pytest.raises(RuntimeError, match="handler failed"):
-        await TemporaryMessagesCleanupMiddleware()(
-            handler, _message(bot, "Ещё раз"), {"state": state}
-        )
+        await middleware(handler, message, data)
 
     deleted_ids = [message_id for _, message_id in deleted_messages(session)]
     expected_ids = [800]
@@ -333,10 +335,11 @@ async def test_clears_state_before_a_failing_handler(
     bot, _ = telegram
     handler = RecordingHandler(error=RuntimeError("handler failed"))
     state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 812})
+    middleware = TemporaryMessagesCleanupMiddleware()
+    message = _message(bot, "Попробуй снова")
+    data = {"state": state}
 
     with pytest.raises(RuntimeError, match="handler failed"):
-        await TemporaryMessagesCleanupMiddleware()(
-            handler, _message(bot, "Попробуй снова"), {"state": state}
-        )
+        await middleware(handler, message, data)
 
     assert state.data[PROMPT_STATUS_MESSAGE_KEY] is None, "state was not cleared"

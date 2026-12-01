@@ -263,7 +263,8 @@ def test_document_api_error_keeps_status_and_detail() -> None:
     detail = "bad gateway"
     error = DocumentAPIError(status, detail)
     expected = (status, detail)
-    assert (error.status, error.detail) == expected, "status or detail was lost"
+    actual = (error.status, error.detail)
+    assert actual == expected, "status or detail was lost"
 
 
 def test_document_api_error_text_names_status_and_detail() -> None:
@@ -277,7 +278,8 @@ def test_llm_api_error_keeps_status_and_detail() -> None:
     detail = "busy"
     error = LLMAPIError(status, detail)
     expected = (status, detail)
-    assert (error.status, error.detail) == expected, "status or detail was lost"
+    actual = (error.status, error.detail)
+    assert actual == expected, "status or detail was lost"
 
 
 def test_llm_api_error_text_names_status_and_detail() -> None:

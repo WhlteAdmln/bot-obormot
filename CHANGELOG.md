@@ -51,6 +51,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#310](https://github.com/WhlteAdmln/bot-obormot/issues/310) The `/health` LLM probes of `/health` and `/v1/models` wait at most `LLM_TIMEOUT` when it is below 5 seconds, like the other server probes.
 - [#309](https://github.com/WhlteAdmln/bot-obormot/issues/309) The README and guides say that the installer stops only on Alpine and refuses an upgrade while the service is active, that ffmpeg also handles animations and video stickers, that `/ban` refuses the supervisor and administrators, and describe the `--env-file` order, the startup warnings and the 3,000-character aggregation threshold.
 - [#308](https://github.com/WhlteAdmln/bot-obormot/issues/308) `docs/backend-api.md` and `docs/backend-api.openapi.json` describe the logged part of an error body, the rejection of truncated and empty documents, the optional transcription `text` and `characters` as the length of `text`, and the fake backend no longer serves `/ready` or answers 415.
 - [#304](https://github.com/WhlteAdmln/bot-obormot/issues/304) A model context too small for the request and an invalid chat history each get their own error code and a user text that names the actual cause, instead of the "message too long" or "AI server unavailable" text.

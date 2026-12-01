@@ -9,6 +9,7 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, cast
 
+from bot_obormot.errors import TranscriptionNotConfiguredError
 from bot_obormot.services.audio import transcribe_audio, validate_audio_duration
 from bot_obormot.settings import Settings, get_settings
 
@@ -31,9 +32,17 @@ async def prepare_audio(
     transcriber: Callable[..., Awaitable[str]] | None = None,
     settings: Settings | None = None,
 ) -> str:
-    """Download audio and return its transcription from the transcription backend."""
+    """Download audio and return its transcription from the transcription backend.
+
+    Raises ``TranscriptionNotConfiguredError`` before the download when
+    ``TRANSCRIPTION_BASE_URL`` is empty.
+    """
     if settings is None:
         settings = get_settings()
+
+    if not settings.TRANSCRIPTION_BASE_URL:
+        msg = "TRANSCRIPTION_BASE_URL is not configured"
+        raise TranscriptionNotConfiguredError(msg)
 
     if duration_validator is None:
         duration_validator = validate_audio_duration

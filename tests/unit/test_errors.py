@@ -12,6 +12,7 @@ from bot_obormot.errors import (
     DatabaseError,
     DocumentAPIError,
     DocumentError,
+    DocumentNotConfiguredError,
     DocumentTimeoutError,
     DocumentTooLongError,
     DocumentUnavailableError,
@@ -29,6 +30,7 @@ from bot_obormot.errors import (
     TranscriptionAPIError,
     TranscriptionEmptyAudioError,
     TranscriptionError,
+    TranscriptionNotConfiguredError,
     TranscriptionTimeoutError,
     TranscriptionUnavailableError,
     ValidationError,
@@ -70,6 +72,10 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
     DatabaseError: _Expected(DatabaseError("sqlite locked"), texts.DATABASE_ERROR),
     MediaError: _Expected(MediaError("bad media"), "⚠️ bad media"),
     DocumentError: _Expected(DocumentError("pdf parse broke"), texts.UNEXPECTED_ERROR),
+    DocumentNotConfiguredError: _Expected(
+        DocumentNotConfiguredError("docs url blank"),
+        texts.DOCUMENT_NOT_CONFIGURED,
+    ),
     DocumentUnavailableError: _Expected(
         DocumentUnavailableError("engine down"),
         texts.DOCUMENT_UNAVAILABLE,
@@ -108,6 +114,10 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
     ),
     TranscriptionEmptyAudioError: _Expected(
         TranscriptionEmptyAudioError("asr slow"), texts.TRANSCRIPTION_EMPTY_AUDIO
+    ),
+    TranscriptionNotConfiguredError: _Expected(
+        TranscriptionNotConfiguredError("asr url blank"),
+        texts.TRANSCRIPTION_NOT_CONFIGURED,
     ),
     TranscriptionUnavailableError: _Expected(
         TranscriptionUnavailableError("asr 502 body"),

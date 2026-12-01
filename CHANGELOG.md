@@ -52,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#322](https://github.com/WhlteAdmln/bot-obormot/issues/322) With an empty `TRANSCRIPTION_BASE_URL` or `DOCUMENT_BASE_URL` the bot no longer downloads the voice message or document and answers that it does not accept them instead of reporting a connection failure.
 - [#321](https://github.com/WhlteAdmln/bot-obormot/issues/321) `CONTRIBUTING.md` says which inline code paths `code_paths.py` checks and which names besides the settings `settings.py` checks and accepts.
 - [#310](https://github.com/WhlteAdmln/bot-obormot/issues/310) The `/health` LLM probes of `/health` and `/v1/models` wait at most `LLM_TIMEOUT` when it is below 5 seconds, like the other server probes.
 - [#309](https://github.com/WhlteAdmln/bot-obormot/issues/309) The README and guides say that the installer stops only on Alpine and refuses an upgrade while the service is active, that ffmpeg also handles animations and video stickers, that `/ban` refuses the supervisor and administrators, and describe the `--env-file` order, the startup warnings and the 3,000-character aggregation threshold.

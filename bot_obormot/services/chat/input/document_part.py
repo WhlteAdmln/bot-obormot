@@ -10,7 +10,11 @@ from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from bot_obormot.common.text import log_safe
-from bot_obormot.errors import DocumentAPIError, DocumentTooLongError
+from bot_obormot.errors import (
+    DocumentAPIError,
+    DocumentNotConfiguredError,
+    DocumentTooLongError,
+)
 from bot_obormot.services.documents import process_document
 from bot_obormot.settings import Settings, get_settings
 
@@ -33,9 +37,17 @@ async def prepare_document(
     document_processor: Callable[..., Awaitable[DocumentResponse]] | None = None,
     settings: Settings | None = None,
 ) -> tuple[str, str]:
-    """Download a document and retrieve its extracted text."""
+    """Download a document and retrieve its extracted text.
+
+    Raises ``DocumentNotConfiguredError`` before the download when
+    ``DOCUMENT_BASE_URL`` is empty.
+    """
     if settings is None:
         settings = get_settings()
+
+    if not settings.DOCUMENT_BASE_URL:
+        msg = "DOCUMENT_BASE_URL is not configured"
+        raise DocumentNotConfiguredError(msg)
 
     # has_document is only set when the message carries a document.
     document = cast("Document", info.document)

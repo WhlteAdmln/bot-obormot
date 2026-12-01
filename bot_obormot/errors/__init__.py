@@ -13,6 +13,7 @@ from bot_obormot.errors.base import (
 from bot_obormot.errors.documents import (
     DocumentAPIError,
     DocumentError,
+    DocumentNotConfiguredError,
     DocumentTimeoutError,
     DocumentTooLongError,
     DocumentUnavailableError,
@@ -31,6 +32,7 @@ from bot_obormot.errors.transcription import (
     TranscriptionAPIError,
     TranscriptionEmptyAudioError,
     TranscriptionError,
+    TranscriptionNotConfiguredError,
     TranscriptionTimeoutError,
     TranscriptionUnavailableError,
 )
@@ -40,6 +42,7 @@ __all__ = [
     "DatabaseError",
     "DocumentAPIError",
     "DocumentError",
+    "DocumentNotConfiguredError",
     "DocumentTimeoutError",
     "DocumentTooLongError",
     "DocumentUnavailableError",
@@ -57,6 +60,7 @@ __all__ = [
     "TranscriptionAPIError",
     "TranscriptionEmptyAudioError",
     "TranscriptionError",
+    "TranscriptionNotConfiguredError",
     "TranscriptionTimeoutError",
     "TranscriptionUnavailableError",
     "ValidationError",

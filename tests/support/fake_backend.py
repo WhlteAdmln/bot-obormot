@@ -35,7 +35,6 @@ _ERROR_DETAILS = {
     HTTPStatus.BAD_REQUEST: "The uploaded file could not be processed",
     HTTPStatus.UNAUTHORIZED: "Invalid API key",
     HTTPStatus.REQUEST_ENTITY_TOO_LARGE: "Request body is too large",
-    HTTPStatus.UNSUPPORTED_MEDIA_TYPE: "Unsupported media type",
     HTTPStatus.UNPROCESSABLE_ENTITY: "Invalid request",
     HTTPStatus.INTERNAL_SERVER_ERROR: "Unexpected internal failure",
     HTTPStatus.SERVICE_UNAVAILABLE: "Service unavailable",
@@ -130,7 +129,6 @@ class FakeBackend:
 
         app = web.Application()
         app.router.add_get("/health", self._health)
-        app.router.add_get("/ready", self._ready)
         app.router.add_post("/transcribe", self._transcribe)
         app.router.add_post("/process-document", self._process_document)
         self.server = TestServer(app)
@@ -165,10 +163,6 @@ class FakeBackend:
     @staticmethod
     async def _health(_request: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
-
-    @staticmethod
-    async def _ready(_request: web.Request) -> web.Response:
-        return web.json_response({"status": "ready"})
 
     async def _transcribe(self, request: web.Request) -> web.StreamResponse:
         return await self._respond(

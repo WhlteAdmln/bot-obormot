@@ -35,7 +35,7 @@ A successful response has HTTP 200 and a JSON object of at most 2 MB. A larger o
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `text` | string | The recognized text. Required; the bot strips surrounding whitespace, and an empty result means no speech was found. |
+| `text` | string | The recognized text. Optional; the bot strips surrounding whitespace, and a missing or empty text means no speech was found. |
 | `language` | string | Detected language. Optional; the bot ignores it. |
 | `duration` | number | Audio duration in seconds. Optional; the bot ignores it. |
 
@@ -45,14 +45,14 @@ A successful response has HTTP 200 and a JSON object of at most 2 MB. A larger o
 | --- | --- | --- |
 | `format` | string | The detected document format. Required. |
 | `text` | string | The extracted text. Required. |
-| `characters` | integer | The number of characters of the extracted text, not negative. Required. |
+| `characters` | integer | The number of characters of `text`, not negative. Required; the bot only logs it. |
 | `truncated` | boolean | Whether the text was cut to `max_characters`. Optional; absent means `false`. |
 
-The bot rejects a document response whose required fields are missing or have another type. It ignores fields it does not know.
+The bot rejects a document response whose required fields are missing or have another type. It ignores fields it does not know. It rejects a document with `truncated: true` as too long and a document whose `text` is empty or only whitespace as having no text.
 
 ## Errors
 
-Any status other than 200 is an error. The bot does not parse the error body: it logs its first 2,048 bytes and shows the user a general error message. The backend should answer with a JSON object that has a `detail` message and may add a machine-readable `code`.
+Any status other than 200 is an error. The bot does not parse the error body: it reads at most the first 2,048 bytes, logs at most the first 300 characters of them and shows the user a general error message. The backend should answer with a JSON object that has a `detail` message and may add a machine-readable `code`.
 
 | Status | Meaning |
 | --- | --- |

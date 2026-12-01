@@ -31,7 +31,7 @@ async def prepare_audio(
     transcriber: Callable[..., Awaitable[str]] | None = None,
     settings: Settings | None = None,
 ) -> str:
-    """Download audio and return the audiodoc transcription."""
+    """Download audio and return its transcription from the transcription backend."""
     if settings is None:
         settings = get_settings()
 
@@ -52,7 +52,7 @@ async def prepare_audio(
         len(audio_data),
     )
 
-    logger.info("AUDIO: sending file to audiodoc")
+    logger.info("AUDIO: sending file to the transcription backend")
 
     transcribe: Callable[..., Awaitable[str]] = (
         partial(transcribe_audio, settings=settings)

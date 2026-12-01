@@ -212,13 +212,13 @@ async def test_rejects_a_missing_url() -> None:
         (
             200,
             b"<html>gateway</html>",
-            "HTTP 502: Document Engine returned invalid JSON",
+            "HTTP 502: Document backend returned invalid JSON",
         ),
-        (200, json_body([1, 2]), "HTTP 502: Invalid response from Document Engine"),
+        (200, json_body([1, 2]), "HTTP 502: Invalid response from document backend"),
         (
             200,
             json_body({"text": None, "format": "pdf", "characters": 1}),
-            "HTTP 502: Document Engine returned invalid text",
+            "HTTP 502: Document backend returned invalid text",
         ),
     ],
     ids=[
@@ -235,7 +235,7 @@ async def test_reports_a_bad_service_response(
 ) -> None:
     _install(monkeypatch, FakeHTTPResponse(status, body))
     settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
-    failure = ("document_api_error", f"Document Engine {expected}")
+    failure = ("document_api_error", f"Document backend {expected}")
     assert await _failure(settings) == failure, "the bad response is not reported"
 
 
@@ -251,7 +251,7 @@ async def test_rejects_an_oversized_response_as_bad_gateway(
     settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
     expected = (
         "document_api_error",
-        "Document Engine HTTP 502: Document Engine response is too large",
+        "Document backend HTTP 502: Document backend response is too large",
     )
     assert await _failure(settings) == expected, "an oversized body must be refused"
 
@@ -265,7 +265,7 @@ async def test_rejects_an_oversized_response_as_bad_gateway(
             aiohttp.ClientConnectionError("connection refused"),
             (
                 "document_unavailable",
-                "Document Engine connection error: connection refused",
+                "Document backend connection error: connection refused",
             ),
         ),
     ],

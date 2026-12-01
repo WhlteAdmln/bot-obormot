@@ -410,7 +410,7 @@ async def test_bot_reports_every_documented_transcription_error_status(
     path: str,
     status: int,
 ) -> None:
-    expected_text = f"audiodoc HTTP {status}"
+    expected_text = f"Transcription backend HTTP {status}"
     error, _response = await _trigger_error(path, status)
     assert expected_text in str(error), f"{status} is not reported"
 

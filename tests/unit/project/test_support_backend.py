@@ -144,7 +144,7 @@ async def test_fake_backend_can_return_configured_http_errors(
         )
 
         with pytest.raises(
-            TranscriptionAPIError, match=f"audiodoc HTTP {status}"
+            TranscriptionAPIError, match=f"Transcription backend HTTP {status}"
         ) as excinfo:
             await transcribe_audio(b"audio", settings=settings)
 

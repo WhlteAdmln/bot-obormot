@@ -45,16 +45,18 @@ DOCUMENT_UNAVAILABLE = "🔌 Не удалось связаться с серв�
 DOCUMENT_API = (
     "⚠️ Не удалось обработать документ. Проверь его формат или попробуй другой файл."
 )
-WHISPER_EMPTY_AUDIO = (
+TRANSCRIPTION_EMPTY_AUDIO = (
     "🎤 Не удалось распознать речь. Попробуй записать голосовое сообщение ещё раз."
 )
-WHISPER_TIMEOUT = (
+TRANSCRIPTION_TIMEOUT = (
     "⏳ Сервис распознавания аудио не успел ответить. "
     "Попробуй отправить голосовое сообщение ещё раз."
 )
-WHISPER_UNAVAILABLE = "🔌 Не удалось связаться с сервисом распознавания аудио."
-WHISPER_API = "⚠️ Сервис распознавания аудио вернул ошибку. Попробуй немного позже."
-WHISPER_ERROR = "🎤 Не удалось обработать аудио. Попробуй отправить его ещё раз."
+TRANSCRIPTION_UNAVAILABLE = "🔌 Не удалось связаться с сервисом распознавания аудио."
+TRANSCRIPTION_API = (
+    "⚠️ Сервис распознавания аудио вернул ошибку. Попробуй немного позже."
+)
+TRANSCRIPTION_ERROR = "🎤 Не удалось обработать аудио. Попробуй отправить его ещё раз."
 MEDIA_ERROR_PREFIX = "⚠️ "
 TELEGRAM_ERROR = (
     "📡 Не удалось получить файл от Telegram. Попробуй отправить его ещё раз."
@@ -122,11 +124,11 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "llm_invalid_history": LLM_INVALID_HISTORY,
     "telegram_error": TELEGRAM_ERROR,
     "telegram_file_too_big": TELEGRAM_FILE_TOO_BIG,
-    "transcription_error": WHISPER_ERROR,
-    "transcription_empty_audio": WHISPER_EMPTY_AUDIO,
-    "transcription_unavailable": WHISPER_UNAVAILABLE,
-    "transcription_timeout": WHISPER_TIMEOUT,
-    "transcription_api_error": WHISPER_API,
+    "transcription_error": TRANSCRIPTION_ERROR,
+    "transcription_empty_audio": TRANSCRIPTION_EMPTY_AUDIO,
+    "transcription_unavailable": TRANSCRIPTION_UNAVAILABLE,
+    "transcription_timeout": TRANSCRIPTION_TIMEOUT,
+    "transcription_api_error": TRANSCRIPTION_API,
 }
 
 

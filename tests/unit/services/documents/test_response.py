@@ -33,46 +33,46 @@ def test_returns_a_valid_payload_without_copying(payload: dict[str, object]) -> 
 @pytest.mark.parametrize(
     ("payload", "detail"),
     [
-        ([], "Invalid response from Document Engine"),
-        ("<html>502 Bad Gateway</html>", "Invalid response from Document Engine"),
-        (None, "Invalid response from Document Engine"),
-        ({"format": "pdf", "characters": 1}, "Document Engine returned invalid text"),
+        ([], "Invalid response from document backend"),
+        ("<html>502 Bad Gateway</html>", "Invalid response from document backend"),
+        (None, "Invalid response from document backend"),
+        ({"format": "pdf", "characters": 1}, "Document backend returned invalid text"),
         (
             {"text": ["Список"], "format": "pdf", "characters": 1},
-            "Document Engine returned invalid text",
+            "Document backend returned invalid text",
         ),
-        ({"text": "Ü", "characters": 1}, "Document Engine returned invalid format"),
+        ({"text": "Ü", "characters": 1}, "Document backend returned invalid format"),
         (
             {"text": "数", "format": 7, "characters": 1},
-            "Document Engine returned invalid format",
+            "Document backend returned invalid format",
         ),
         (
             {"text": "Ёж", "format": "pdf"},
-            "Document Engine returned invalid character count",
+            "Document backend returned invalid character count",
         ),
         (
             {"text": " ☂ ", "format": "pdf", "characters": "1"},
-            "Document Engine returned invalid character count",
+            "Document backend returned invalid character count",
         ),
         (
             {"text": "ʃ", "format": "pdf", "characters": True},
-            "Document Engine returned invalid character count",
+            "Document backend returned invalid character count",
         ),
         (
             {"text": "Ǆ", "format": "pdf", "characters": -7},
-            "Document Engine returned invalid character count",
+            "Document backend returned invalid character count",
         ),
         (
             {"text": "ꙮ", "format": "pdf", "characters": 1, "truncated": "false"},
-            "Document Engine returned invalid truncated flag",
+            "Document backend returned invalid truncated flag",
         ),
         (
             {"text": "	☃", "format": "pdf", "characters": 1, "truncated": None},
-            "Document Engine returned invalid truncated flag",
+            "Document backend returned invalid truncated flag",
         ),
         (
             {"text": "ﬀ", "format": "pdf", "characters": 1, "truncated": 0},
-            "Document Engine returned invalid truncated flag",
+            "Document backend returned invalid truncated flag",
         ),
     ],
     ids=[

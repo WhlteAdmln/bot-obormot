@@ -66,13 +66,13 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
     ChatErrorRule(
         DocumentUnavailableError,
         "error",
-        "Document Engine unavailable for user_id=%s: %s",
+        "Document backend unavailable for user_id=%s: %s",
         ("user_id", "error"),
     ),
     ChatErrorRule(
         DocumentAPIError,
         "error",
-        "Document Engine API error for user_id=%s: HTTP %s, %s",
+        "Document backend API error for user_id=%s: HTTP %s, %s",
         ("user_id", "status", "detail"),
     ),
     ChatErrorRule(
@@ -84,25 +84,25 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
     ChatErrorRule(
         TranscriptionTimeoutError,
         "warning",
-        "audiodoc request timed out for user_id=%s",
+        "Transcription backend request timed out for user_id=%s",
         ("user_id",),
     ),
     ChatErrorRule(
         TranscriptionUnavailableError,
         "error",
-        "audiodoc is unavailable for user_id=%s: %s",
+        "Transcription backend is unavailable for user_id=%s: %s",
         ("user_id", "error"),
     ),
     ChatErrorRule(
         TranscriptionAPIError,
         "error",
-        "audiodoc API error for user_id=%s: %s",
-        ("user_id", "error"),
+        "Transcription backend API error for user_id=%s: HTTP %s, %s",
+        ("user_id", "status", "detail"),
     ),
     ChatErrorRule(
         TranscriptionError,
         "error",
-        "audiodoc error for user_id=%s",
+        "Transcription backend error for user_id=%s",
         ("user_id",),
         traceback=True,
     ),

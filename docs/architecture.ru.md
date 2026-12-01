@@ -153,7 +153,7 @@ flowchart LR
 
 ## 8. Политика зависимостей и совместимости
 
-- `requirements.txt` задаёт поддерживаемые диапазоны версий.
+- `pyproject.toml` задаёт поддерживаемые диапазоны версий; `requirements.txt` устанавливает проект из него (`-e .`).
 - `requirements-lock.txt` закрепляет runtime-зависимости для воспроизводимой production-установки.
 - `requirements-dev.txt` устанавливает проект в editable-режиме с дополнением `dev` (`-e .[dev]`); `make install-dev` применяет `requirements-lock.txt` как ограничение версий.
 

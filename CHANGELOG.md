@@ -24,6 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#294](https://github.com/WhlteAdmln/bot-obormot/issues/294) Exception tests keep only the call under test inside `pytest.raises`, and assertions follow the operand order of their file.
 - [#293](https://github.com/WhlteAdmln/bot-obormot/issues/293) Trailing comments sit above their line, redundant parentheses are gone and the `noqa` comment of `run_program` uses the parsable reason format.
 - [#292](https://github.com/WhlteAdmln/bot-obormot/issues/292) Functions have at most 3 return statements, and ruff and pylint enforce this limit.
 - [#291](https://github.com/WhlteAdmln/bot-obormot/issues/291) Functions above cognitive complexity 10 are split into smaller helpers, and the repeated check names, video file name and Russian document suffix are module constants.

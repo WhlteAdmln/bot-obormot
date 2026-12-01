@@ -273,7 +273,7 @@ def test_system_prompt_file_is_not_limited_like_personal_prompts(
 
     expected_count = 10000
     actual_count = len(settings.DEFAULT_SYSTEM_PROMPT)
-    assert actual_count == expected_count, "the system prompt was truncated"
+    assert expected_count == actual_count, "the system prompt was truncated"
 
 
 @pytest.mark.parametrize(

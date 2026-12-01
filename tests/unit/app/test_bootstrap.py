@@ -154,8 +154,10 @@ def test_configured_dispatcher_stops_startup_without_llm_client_and_database(
     dispatcher = app_routers.configure_dispatcher(Dispatcher(), settings)
     expected = "Dispatcher is missing handler dependencies: llm_client, database"
 
+    startup = dispatcher.emit_startup(**dispatcher.workflow_data)
+
     with pytest.raises(RuntimeError) as error:
-        asyncio.run(dispatcher.emit_startup(**dispatcher.workflow_data))
+        asyncio.run(startup)
 
     assert str(error.value) == expected, "startup went on without dependencies"
 

@@ -32,6 +32,17 @@ def _installer_step() -> str:
     ].split("\n      - name:", maxsplit=1)[0]
 
 
+def _project_tool_requirements() -> dict[str, str]:
+    """Return the requirements of the project extras keyed by package name."""
+    pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = pyproject["project"]["optional-dependencies"]
+    return {
+        re.split(r"[=<>]", requirement, maxsplit=1)[0]: requirement
+        for group in extras.values()
+        for requirement in group
+    }
+
+
 def _release_entry(version: str) -> str:
     """Return the changelog section of one release."""
     changelog = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -130,6 +141,20 @@ def test_installer_smoke_test_installs_locked_runtime_dependencies(
 ) -> None:
     installer_step = _installer_step()
     assert option in installer_step, f"the installer smoke test lacks {option}"
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_workflow_pins_tools_like_the_project_extras(workflow: str) -> None:
+    text = _workflow_text(workflow)
+    requirements = _project_tool_requirements()
+    pinned = [
+        match.group(0)
+        for name in requirements
+        for match in re.finditer(rf"(?<![\w/.-]){re.escape(name)}[=<>][^\s\"\\]+", text)
+    ]
+    mismatched = [pin for pin in pinned if pin not in requirements.values()]
+    expected_empty: list[str] = []
+    assert mismatched == expected_empty, "a workflow pins a tool unlike pyproject"
 
 
 @pytest.mark.parametrize(

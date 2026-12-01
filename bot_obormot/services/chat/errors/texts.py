@@ -69,6 +69,14 @@ LLM_LENGTH_LIMIT = (
     "🧠 Модель израсходовала весь лимит токенов на рассуждения и не успела "
     "ответить. Попробуй упростить запрос или сообщи администратору бота."
 )
+LLM_CONTEXT_TOO_SMALL = (
+    "🧠 Запрос не помещается в контекст модели. "
+    "Сообщи администратору бота, что контекст модели слишком мал."
+)
+LLM_INVALID_HISTORY = (
+    "💾 История диалога повреждена. "
+    "Очисти её командой /history_clear и отправь сообщение ещё раз."
+)
 DATABASE_ERROR = (
     "💾 Возникла ошибка при работе с историей диалога. "
     "Попробуй отправить сообщение ещё раз."
@@ -110,6 +118,8 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "llm_timeout": LLM_TIMEOUT,
     "llm_api_error": LLM_API,
     "llm_empty_response": llm_empty_response,
+    "llm_context_too_small": LLM_CONTEXT_TOO_SMALL,
+    "llm_invalid_history": LLM_INVALID_HISTORY,
     "telegram_error": TELEGRAM_ERROR,
     "telegram_file_too_big": TELEGRAM_FILE_TOO_BIG,
     "transcription_error": WHISPER_ERROR,

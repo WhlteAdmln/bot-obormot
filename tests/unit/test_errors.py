@@ -17,8 +17,10 @@ from bot_obormot.errors import (
     DocumentUnavailableError,
     InputTooLongError,
     LLMAPIError,
+    LLMContextTooSmallError,
     LLMEmptyResponseError,
     LLMError,
+    LLMInvalidHistoryError,
     LLMTimeoutError,
     LLMUnavailableError,
     MediaError,
@@ -89,6 +91,13 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
     LLMTimeoutError: _Expected(LLMTimeoutError("tg hiccup"), texts.LLM_TIMEOUT),
     LLMAPIError: _Expected(LLMAPIError(500, "file of 3 GB"), texts.LLM_API),
     LLMEmptyResponseError: _Expected(LLMEmptyResponseError(), texts.LLM_EMPTY_RESPONSE),
+    LLMContextTooSmallError: _Expected(
+        LLMContextTooSmallError("ctx of 512 tokens"), texts.LLM_CONTEXT_TOO_SMALL
+    ),
+    LLMInvalidHistoryError: _Expected(
+        LLMInvalidHistoryError("assistant first at index 3"),
+        texts.LLM_INVALID_HISTORY,
+    ),
     TelegramError: _Expected(TelegramError("asr crashed"), texts.TELEGRAM_ERROR),
     TelegramFileTooBigError: _Expected(
         TelegramFileTooBigError("silent clip"),

@@ -42,6 +42,20 @@ class LLMAPIError(LLMError):
         super().__init__(f"LLM API HTTP {status}: {detail}")
 
 
+class LLMContextTooSmallError(LLMError):
+    """The model context cannot hold the system prompt and the current message."""
+
+    code: ClassVar[str] = "llm_context_too_small"
+    public_message: ClassVar[str] = "LLM context is too small for the request"
+
+
+class LLMInvalidHistoryError(LLMError):
+    """The stored chat history has an invalid structure or role order."""
+
+    code: ClassVar[str] = "llm_invalid_history"
+    public_message: ClassVar[str] = "Chat history is invalid"
+
+
 class LLMEmptyResponseError(LLMError):
     """The LLM finished without producing any answer text."""
 

@@ -17,7 +17,9 @@ from bot_obormot.errors import (
     DocumentUnavailableError,
     InputTooLongError,
     LLMAPIError,
+    LLMContextTooSmallError,
     LLMEmptyResponseError,
+    LLMInvalidHistoryError,
     LLMTimeoutError,
     LLMUnavailableError,
     MediaError,
@@ -139,6 +141,18 @@ CHAT_ERROR_RULES: tuple[ChatErrorRule, ...] = (
         LLMEmptyResponseError,
         "warning",
         "LLM returned an empty response for user_id=%s: %s",
+        ("user_id", "error"),
+    ),
+    ChatErrorRule(
+        LLMContextTooSmallError,
+        "warning",
+        "LLM context is too small for user_id=%s: %s",
+        ("user_id", "error"),
+    ),
+    ChatErrorRule(
+        LLMInvalidHistoryError,
+        "error",
+        "Invalid chat history for user_id=%s: %s",
         ("user_id", "error"),
     ),
     ChatErrorRule(

@@ -272,13 +272,10 @@
       },
       "TranscriptionResponse": {
         "type": "object",
-        "required": [
-          "text"
-        ],
         "properties": {
           "text": {
             "type": "string",
-            "description": "The recognized text; empty or whitespace means no speech."
+            "description": "The recognized text; missing, empty or whitespace means no speech."
           },
           "language": {
             "type": "string",
@@ -304,22 +301,22 @@
           },
           "text": {
             "type": "string",
-            "description": "The extracted text."
+            "description": "The extracted text; the bot rejects a document whose text is empty or whitespace."
           },
           "characters": {
             "type": "integer",
             "minimum": 0,
-            "description": "The number of characters of the full text."
+            "description": "The number of characters of `text`; the bot only logs it."
           },
           "truncated": {
             "type": "boolean",
-            "description": "Whether the text was cut to `max_characters`; absent means false."
+            "description": "Whether the text was cut to `max_characters`; absent means false. The bot rejects a document whose text was cut."
           }
         }
       },
       "ErrorResponse": {
         "type": "object",
-        "description": "The bot logs the first 2,048 bytes of an error body and does not parse it.",
+        "description": "The bot reads at most the first 2,048 bytes of an error body, logs at most the first 300 characters of them and does not parse it.",
         "properties": {
           "detail": {
             "description": "A message, or a list of validation errors for 422."

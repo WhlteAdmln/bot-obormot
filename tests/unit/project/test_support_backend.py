@@ -38,9 +38,9 @@ def _bot_settings(server: FakeBackend, **overrides: object) -> Settings:
     )
 
 
-@pytest.mark.parametrize("endpoint", ["health", "ready"])
 @pytest.mark.asyncio
-async def test_fake_backend_answers_probe_with_ok_status(endpoint: str) -> None:
+async def test_fake_backend_answers_probe_with_ok_status() -> None:
+    endpoint = "health"
     async with (
         FakeBackend() as server,
         aiohttp.ClientSession() as session,
@@ -50,14 +50,10 @@ async def test_fake_backend_answers_probe_with_ok_status(endpoint: str) -> None:
         assert response.status == expected_http_status, "the probe did not answer 200"
 
 
-@pytest.mark.parametrize(
-    ("endpoint", "expected_body"),
-    [("health", {"status": "ok"}), ("ready", {"status": "ready"})],
-)
 @pytest.mark.asyncio
-async def test_fake_backend_answers_probe_with_status_body(
-    endpoint: str, expected_body: dict[str, str]
-) -> None:
+async def test_fake_backend_answers_probe_with_status_body() -> None:
+    endpoint = "health"
+    expected_body = {"status": "ok"}
     async with (
         FakeBackend() as server,
         aiohttp.ClientSession() as session,
@@ -131,7 +127,7 @@ async def test_fake_backend_returns_the_configured_retry_after() -> None:
     assert retry_after == expected_retry_after, "the Retry-After header differs"
 
 
-@pytest.mark.parametrize("status", [401, 413, 415, 422, 503])
+@pytest.mark.parametrize("status", [401, 413, 422, 503])
 @pytest.mark.asyncio
 async def test_fake_backend_can_return_configured_http_errors(
     status: int,

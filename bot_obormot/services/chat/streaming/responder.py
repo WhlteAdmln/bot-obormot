@@ -45,7 +45,8 @@ _DEFAULT_STREAMING_RESPONDER_OPTIONS: StreamingResponderOptions = (
 )
 
 
-class StreamingResponder:  # pylint: disable=too-many-instance-attributes  # reply state
+# pylint: disable-next=too-many-instance-attributes  # reply state
+class StreamingResponder:
     """Manage the intermediate message during LLM generation.
 
     State is explicitly stored in attributes instead of closure-local

@@ -76,7 +76,7 @@ def _link_targets(text: str) -> Iterator[tuple[str, int]]:
     """Extract Markdown and HTML link targets with their source lines."""
     cleaned = without_code(text)
 
-    for pattern in (_INLINE_LINK_RE, _REFERENCE_LINK_RE):
+    for pattern in _INLINE_LINK_RE, _REFERENCE_LINK_RE:
         for match in pattern.finditer(cleaned):
             target = match.group(1) or match.group(2)
             line = cleaned.count("\n", 0, match.start()) + 1

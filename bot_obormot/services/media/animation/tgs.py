@@ -74,7 +74,8 @@ def validate_tgs(data: bytes) -> None:
 
 def _decompress(data: bytes) -> bytes:
     """Decompress one gzip stream that fits within the JSON size limit."""
-    decompressor = zlib.decompressobj(wbits=31)  # 31 = gzip
+    # A window size of 31 selects the gzip container.
+    decompressor = zlib.decompressobj(wbits=31)
 
     try:
         # +1 distinguishes the exact size limit from an oversized payload

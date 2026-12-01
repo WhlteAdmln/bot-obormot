@@ -13,7 +13,8 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class MessageInfo:  # pylint: disable=too-many-instance-attributes  # one flag per kind
+# pylint: disable-next=too-many-instance-attributes  # one flag per kind
+class MessageInfo:
     """Kinds of content found in an incoming Telegram message."""
 
     file_id: str | None

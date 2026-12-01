@@ -277,16 +277,22 @@ def test_release_workflow_builds_and_publishes_the_release_assets(
     assert snippet in text, f"the release workflow does not contain {snippet}"
 
 
-def test_version_prepares_release_031() -> None:
+def test_version_prepares_release_040() -> None:
     pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text("utf-8"))
-    expected_version = "0.3.1"
+    expected_version = "0.4.0"
     version = pyproject["project"]["version"]
-    assert version == expected_version, "the project version is not 0.3.1"
+    assert version == expected_version, "the project version is not 0.4.0"
 
 
 @pytest.mark.parametrize(
     ("version", "snippet"),
     [
+        ("0.4.0", "### Added"),
+        ("0.4.0", "### Changed"),
+        ("0.4.0", "### Deprecated"),
+        ("0.4.0", "### Fixed"),
+        ("0.4.0", "### Removed"),
+        ("0.4.0", "### Security"),
         ("0.3.1", "### Added"),
         ("0.3.1", "### Changed"),
         ("0.3.1", "### Fixed"),

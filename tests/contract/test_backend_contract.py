@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Compatibility checks against the shared audiodoc response examples."""
+"""Compatibility checks against the shared backend response examples."""
 
 import json
 from http import HTTPStatus
@@ -31,7 +31,7 @@ from tests.support.fake_backend import (
 )
 from tests.support.settings import make_backend_settings, make_settings
 
-FIXTURE_PATH = Path(__file__).parent / "fixtures" / "audiodoc_responses.json"
+FIXTURE_PATH = Path(__file__).parent / "fixtures" / "backend_responses.json"
 CONTRACT = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
 OPENAPI_PATH = Path(__file__).parents[2] / "docs" / "backend-api.openapi.json"
 OPENAPI: dict[str, Any] = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
@@ -43,14 +43,14 @@ def _resolve_schema(schema: dict[str, Any]) -> dict[str, Any]:
     if reference is None:
         return schema
     if not isinstance(reference, str) or not reference.startswith("#/"):
-        msg = "Unsupported audiodoc schema reference"
+        msg = "Unsupported backend schema reference"
         raise AssertionError(msg)
 
     resolved: Any = OPENAPI
     for part in reference[2:].split("/"):
         resolved = resolved[part.replace("~1", "/").replace("~0", "~")]
     if not isinstance(resolved, dict):
-        msg = "Audiodoc schema reference does not resolve to an object"
+        msg = "Backend schema reference does not resolve to an object"
         raise TypeError(msg)
     return resolved
 
@@ -74,7 +74,7 @@ def _response_errors(path: str, status: int, payload: object) -> list[str]:
 
 def _real_client_settings(server: FakeBackend) -> Settings:
     return make_backend_settings(
-        server.base_url, server.whisper_api_key, server.document_api_key
+        server.base_url, server.transcription_api_key, server.document_api_key
     )
 
 
@@ -84,8 +84,8 @@ async def _transcribe_with_fake_session(
     payload = CONTRACT["transcribe"]
     session = FakeHTTPSession(FakeHTTPResponse(body=json_body(payload)))
     settings = make_settings(
-        TRANSCRIPTION_BASE_URL="http://audiodoc.test",
-        TRANSCRIPTION_API_KEY="whisper-test-key",
+        TRANSCRIPTION_BASE_URL="http://backend.test",
+        TRANSCRIPTION_API_KEY="transcription-test-key",
     )
     monkeypatch.setattr(aiohttp, "ClientSession", session)
     result = await transcribe_audio(b"audio", "voice.ogg", settings=settings)
@@ -98,7 +98,7 @@ async def _process_with_fake_session(
     payload = CONTRACT["process_document"]
     session = FakeHTTPSession(FakeHTTPResponse(body=json_body(payload)))
     settings = make_settings(
-        DOCUMENT_BASE_URL="http://audiodoc.test",
+        DOCUMENT_BASE_URL="http://backend.test",
         DOCUMENT_API_KEY="document-test-key",
     )
     monkeypatch.setattr(aiohttp, "ClientSession", session)
@@ -129,7 +129,7 @@ def test_shared_transcription_example_fields_have_the_documented_types(
 
 
 @pytest.mark.asyncio
-async def test_bot_transcription_client_accepts_shared_audiodoc_example(
+async def test_bot_transcription_client_accepts_shared_backend_example(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     expected_text = CONTRACT["transcribe"]["text"]
@@ -151,7 +151,7 @@ async def test_bot_transcription_client_posts_to_the_transcribe_path(
 async def test_bot_transcription_client_sends_the_audio_key(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    expected_headers = {"Authorization": "Bearer whisper-test-key"}
+    expected_headers = {"Authorization": "Bearer transcription-test-key"}
     _result, session = await _transcribe_with_fake_session(monkeypatch)
     headers = session.options["headers"]
     assert headers == expected_headers, "the transcription headers differ"
@@ -170,7 +170,7 @@ def test_shared_document_example_passes_the_bot_response_validation() -> None:
 
 
 @pytest.mark.asyncio
-async def test_bot_document_client_accepts_shared_audiodoc_example(
+async def test_bot_document_client_accepts_shared_backend_example(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     expected_payload = CONTRACT["process_document"]
@@ -214,7 +214,7 @@ async def test_bot_document_client_sends_the_character_limit(
     ("path", "example"),
     [("/transcribe", "transcribe"), ("/process-document", "process_document")],
 )
-def test_shared_audiodoc_response_examples_match_openapi(
+def test_shared_backend_response_examples_match_openapi(
     path: str,
     example: str,
 ) -> None:
@@ -229,7 +229,7 @@ async def _record_real_requests() -> tuple[str, object, list[FakeRequest], list[
         settings = _real_client_settings(server)
         text = await transcribe_audio(b"audio", "voice.ogg", settings=settings)
         document = await process_document(b"document", "note.txt", settings=settings)
-        keys = [server.whisper_api_key, server.document_api_key]
+        keys = [server.transcription_api_key, server.document_api_key]
         return text, document, list(server.requests), keys
 
 
@@ -284,7 +284,7 @@ async def test_real_bot_sends_one_request_per_call() -> None:
 
 
 @pytest.mark.asyncio
-async def test_real_bot_requests_match_audiodoc_openapi() -> None:
+async def test_real_bot_requests_match_backend_openapi() -> None:
     expected_paths = ["/transcribe", "/process-document"]
     _text, _document, requests, _keys = await _record_real_requests()
     paths = [request.path for request in requests]
@@ -310,7 +310,7 @@ async def test_real_bot_request_sends_a_multipart_form(index: int, path: str) ->
 
 
 @pytest.mark.parametrize("path", ["/transcribe", "/process-document"])
-def test_audiodoc_operation_documents_one_authorization_header(path: str) -> None:
+def test_backend_operation_documents_one_authorization_header(path: str) -> None:
     expected_count = 1
     parameters = _authorization_parameters(path)
     assert len(parameters) == expected_count, f"{path} documents no single header"
@@ -430,7 +430,7 @@ async def test_bot_reports_every_documented_document_error_status(
 
 @pytest.mark.parametrize(("path", "status"), ERROR_CASES)
 @pytest.mark.asyncio
-async def test_bot_handles_every_documented_audiodoc_error_status(
+async def test_bot_handles_every_documented_backend_error_status(
     path: str,
     status: int,
 ) -> None:
@@ -441,7 +441,7 @@ async def test_bot_handles_every_documented_audiodoc_error_status(
 
 @pytest.mark.parametrize(("path", "status"), ERROR_CASES)
 @pytest.mark.asyncio
-async def test_fake_audiodoc_answers_with_the_documented_error_status(
+async def test_fake_backend_answers_with_the_documented_error_status(
     path: str,
     status: int,
 ) -> None:

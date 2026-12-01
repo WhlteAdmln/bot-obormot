@@ -25,7 +25,7 @@ _FIXTURE_PATH = (
     Path(__file__).resolve().parents[1]
     / "contract"
     / "fixtures"
-    / "audiodoc_responses.json"
+    / "backend_responses.json"
 )
 _FIXTURE_KEYS: dict[Endpoint, str] = {
     "transcribe": "transcribe",
@@ -113,11 +113,11 @@ class FakeBackend:
     def __init__(
         self,
         *,
-        whisper_api_key: str = "whisper-test-key",
+        transcription_api_key: str = "transcription-test-key",
         document_api_key: str = "document-test-key",
     ) -> None:
         """Create the fake application and its response controls."""
-        self.whisper_api_key = whisper_api_key
+        self.transcription_api_key = transcription_api_key
         self.document_api_key = document_api_key
         self._payloads = _load_responses()
         self._behaviors: dict[Endpoint, FakeResponseOptions] = {
@@ -168,7 +168,7 @@ class FakeBackend:
         return await self._respond(
             request,
             "transcribe",
-            self.whisper_api_key,
+            self.transcription_api_key,
         )
 
     async def _process_document(

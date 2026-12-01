@@ -129,8 +129,8 @@ async def test_chat_error_handler_logs_transcription_api_error_fields(
     ("error", "escaped_body"),
     [
         (
-            TranscriptionAPIError(502, "sensitive\nwhisper response"),
-            r"sensitive\nwhisper response",
+            TranscriptionAPIError(502, "sensitive\ntranscription response"),
+            r"sensitive\ntranscription response",
         ),
         (LLMAPIError(503, "sensitive\nllm response"), r"sensitive\nllm response"),
     ],
@@ -153,11 +153,14 @@ async def test_chat_error_handler_logs_escaped_error_bodies(
 @pytest.mark.parametrize(
     ("error", "raw_body"),
     [
-        (TranscriptionAPIError(500, "secret\nwhisper body"), "secret\nwhisper body"),
+        (
+            TranscriptionAPIError(500, "secret\ntranscription body"),
+            "secret\ntranscription body",
+        ),
         (LLMAPIError(500, "secret\nllm body"), "secret\nllm body"),
     ],
 )
-async def test_chat_error_handler_sanitizes_audiodoc_and_llm_error_bodies(
+async def test_chat_error_handler_sanitizes_backend_and_llm_error_bodies(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     error: Exception,

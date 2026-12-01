@@ -24,7 +24,7 @@ _FIXTURE_PATH = (
     Path(__file__).resolve().parents[2]
     / "contract"
     / "fixtures"
-    / "audiodoc_responses.json"
+    / "backend_responses.json"
 )
 
 
@@ -32,7 +32,7 @@ def _bot_settings(server: FakeBackend, **overrides: object) -> Settings:
     """Build settings that point both real bot clients at the fake server."""
     return make_backend_settings(
         server.base_url,
-        server.whisper_api_key,
+        server.transcription_api_key,
         server.document_api_key,
         **overrides,
     )
@@ -91,7 +91,7 @@ async def test_fake_backend_serves_contract_document_response() -> None:
 async def _post_transcribe(server: FakeBackend) -> aiohttp.ClientResponse:
     form = aiohttp.FormData()
     form.add_field("file", b"audio", filename="audio.ogg")
-    headers = {"Authorization": f"Bearer {server.whisper_api_key}"}
+    headers = {"Authorization": f"Bearer {server.transcription_api_key}"}
     async with (
         aiohttp.ClientSession(headers=headers) as session,
         session.post(f"{server.base_url}transcribe", data=form) as response,

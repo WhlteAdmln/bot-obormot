@@ -38,7 +38,10 @@ async def get_session(client: SessionOwner) -> aiohttp.ClientSession:
     """Return the open HTTP session, creating it when necessary."""
     if client.session is None or client.session.closed:
         settings = client.settings
-        timeout = aiohttp.ClientTimeout(total=settings.LLM_TIMEOUT)
+        timeout = aiohttp.ClientTimeout(
+            connect=settings.LLM_TIMEOUT,
+            sock_read=settings.LLM_TIMEOUT,
+        )
         client.session = aiohttp.ClientSession(
             timeout=timeout,
             headers=_auth_headers(settings),

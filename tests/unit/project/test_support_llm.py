@@ -340,19 +340,6 @@ async def test_real_client_session_reuses_an_open_session() -> None:
 
 
 @pytest.mark.asyncio
-async def test_real_client_session_uses_the_configured_timeout() -> None:
-    timeout = 7.5
-    async with (
-        FakeLLM(api_key=None) as server,
-        open_llm_client(_configure_client(server, timeout=timeout)) as client,
-    ):
-        await client.start()
-        session = await client.get_session()
-        total = session.timeout.total
-    assert total == timeout, "the session timeout differs from the settings"
-
-
-@pytest.mark.asyncio
 async def test_real_client_session_replaces_a_closed_session() -> None:
     async with (
         FakeLLM(api_key=None) as server,

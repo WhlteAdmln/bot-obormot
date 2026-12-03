@@ -343,8 +343,9 @@ async def test_fitting_rejects_current_message_whose_images_exceed_context() -> 
     settings = replace(Settings(), LLM_MAX_TOKENS=2_048)
     client = FakeFittingClient(context_size=8_192, token_counts=[], settings=settings)
     history = [text("user", "a plain greeting"), text("assistant", "hello back")]
+    content = _media_content(3)
     with pytest.raises(LLMContextTooSmallError) as error:
-        await fit_messages_to_context(client, "terse", history, _media_content(3))
+        await fit_messages_to_context(client, "terse", history, content)
     expected_detail = "Not enough context space"
     assert expected_detail in str(error.value), "the image reserve was not rejected"
 

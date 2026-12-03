@@ -420,3 +420,14 @@ async def test_streaming_message_is_created_without_parse_mode() -> None:
     _, kwargs = single_answer(message)
     parse_mode_field = "parse_mode"
     assert parse_mode_field not in kwargs, "the status was sent with a parse mode"
+
+
+@pytest.mark.asyncio
+async def test_responder_cancel_leaves_released_status_unedited() -> None:
+    edits: list[tuple[object, str]] = []
+    responder = _responder(safe_edit=_recording_edit(edits))
+    await responder.on_update("R" * 340)
+    responder.release()
+    await responder.cancel()
+    expected_edits: list[tuple[object, str]] = []
+    assert edits == expected_edits, "cancel edited the released status"

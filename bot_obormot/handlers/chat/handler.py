@@ -104,11 +104,12 @@ async def _answer_turn(
         on_update=responder.on_update,
         dependencies=turn.dependencies,
     )
-
+    status = responder.status
+    responder.release()
     await deliver_final_response(
         message=turn.message,
         response=response,
-        status=responder.status,
+        status=status,
         safe_edit=safe_edit,
         options=DeliveryOptions(
             preparer=prepare_response,

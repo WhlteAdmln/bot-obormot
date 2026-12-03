@@ -125,6 +125,9 @@ class _Candidates:
             self.messages[-1],
         ]
         available_tokens = self.budget.available(self.client.count_images(candidate))
+        if available_tokens <= 0:
+            logger.debug("Context overflow: %s dropped exchanges leave no budget", step)
+            return None
         token_count = await self.client.count_tokens(candidate)
         if token_count > available_tokens:
             logger.debug("Context overflow: %s dropped exchanges do not fit", step)
@@ -203,9 +206,7 @@ async def fit_messages_to_context(
         ]
     )
 
-    # Dropping exchanges only removes images, so the full history has the
-    # smallest budget.
-    if budget.available(client.count_images(messages)) <= 0:
+    if budget.available(client.count_images([messages[0], messages[-1]])) <= 0:
         msg = "Not enough context space for the request."
         raise LLMContextTooSmallError(msg)
 

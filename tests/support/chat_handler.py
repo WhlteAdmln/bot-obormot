@@ -12,14 +12,22 @@ class RecordingAggregator:
     """Return a configured aggregation result and record each call."""
 
     def __init__(self, calls: list[object]) -> None:
-        """Share the call log and start with a non-empty result."""
+        """Share the call log and start with a non-empty finished result."""
         self.calls = calls
         self.result: str | None = "входящий текст"
+        self.delayed = False
 
-    async def collect(self, _message: object) -> str | None:
-        """Record the call and return the configured result."""
+    async def register(
+        self, _message: object, _user_id: int
+    ) -> asyncio.Future[str] | None:
+        """Record the call and return the configured result as a future."""
         self.calls.append("aggregate")
-        return self.result
+        if self.result is None:
+            return None
+        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        if not self.delayed:
+            future.set_result(self.result)
+        return future
 
 
 class RecordingTokenCounter:

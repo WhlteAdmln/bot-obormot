@@ -9,6 +9,7 @@ without requiring a running Telegram/LLM service.
 """
 
 import asyncio
+import contextlib
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 
@@ -445,6 +446,19 @@ async def test_handler_stops_after_aggregating_a_continuation(
     state.aggregator.result = None
     await _handle(state, Message(text="продолжение"))
     assert state.calls == expected_calls, "the handler went on after aggregation"
+
+
+@pytest.mark.asyncio
+async def test_handler_takes_the_user_lock_before_the_text_is_aggregated(
+    state: SimpleNamespace,
+) -> None:
+    state.aggregator.delayed = True
+    task = asyncio.create_task(_handle(state, Message(text="начало длинного текста")))
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(state.lock_entered.wait(), timeout=1)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert state.lock_entered.is_set(), "the user lock waited for the aggregation"
 
 
 @pytest.mark.asyncio

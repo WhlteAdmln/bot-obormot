@@ -63,12 +63,11 @@ async def delete_user_messages(
     connection: aiosqlite.Connection,
     user_id: int,
 ) -> None:
-    """Delete the user's messages and commit the change."""
+    """Delete the user's messages; the caller commits the change."""
     await connection.execute(
         "DELETE FROM messages WHERE user_id = ?",
         (user_id,),
     )
-    await connection.commit()
 
 
 async def prune_user_history(

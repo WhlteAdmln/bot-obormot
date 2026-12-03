@@ -8,7 +8,7 @@ import struct
 import warnings
 
 import pytest
-from PIL import Image
+from PIL import GifImagePlugin, Image
 
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.animation import gif
@@ -33,6 +33,16 @@ def _animated_gif(count: int, size: tuple[int, int] = (16, 12)) -> bytes:
         source, format="GIF", save_all=True, append_images=frames[1:], duration=70
     )
     return source.getvalue()
+
+
+def _growing_gif(count: int, index: int, size: tuple[int, int]) -> bytes:
+    header = b"GIF89a" + struct.pack("<HHBBB", 1, 1, 0x80, 0, 0)
+    header += bytes([0, 0, 0, 255, 255, 255])
+    frames = [
+        b"".join(GifImagePlugin.getdata(Image.new("P", size if n == index else (1, 1))))
+        for n in range(count)
+    ]
+    return header + b"".join(frames) + b";"
 
 
 def _refusal(data: bytes) -> str:
@@ -112,4 +122,38 @@ def test_gif_at_the_decoded_pixel_limit_is_accepted(
     expected_empty = ""
     assert _refusal(_animated_gif(3, (7, 2))) == expected_empty, (
         "a GIF at the decoded pixel limit must pass"
+    )
+
+
+@pytest.mark.parametrize(
+    ("count", "index"),
+    [(2, 1), (9, 1)],
+    ids=["sampled", "skipped"],
+)
+def test_gif_frame_growing_past_the_canvas_limit_is_refused(
+    count: int, index: int
+) -> None:
+    assert _refusal(_growing_gif(count, index, (5000, 4100))) == IMAGE_TOO_LARGE, (
+        "a frame that enlarges the canvas past the limit must be refused"
+    )
+
+
+def test_gif_frame_growing_past_the_decoded_pixel_limit_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    limit = 4 * 3 * 3 - 1
+    monkeypatch.setattr(gif, "MAX_GIF_DECODED_PIXELS", limit)
+    assert _refusal(_growing_gif(3, 1, (4, 3))) == GIF_TOO_LARGE_TO_DECODE, (
+        "a frame that enlarges the decoded pixels past the limit must be refused"
+    )
+
+
+def test_gif_frame_growing_to_the_decoded_pixel_limit_is_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    limit = 6 * 5 * 4
+    monkeypatch.setattr(gif, "MAX_GIF_DECODED_PIXELS", limit)
+    expected_empty = ""
+    assert _refusal(_growing_gif(4, 2, (6, 5))) == expected_empty, (
+        "a frame that enlarges the canvas within the limits must pass"
     )

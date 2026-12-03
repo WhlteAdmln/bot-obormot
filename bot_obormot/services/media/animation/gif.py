@@ -23,6 +23,15 @@ from bot_obormot.services.media.texts import (
 )
 
 
+def _check_canvas(animation: Image.Image, total: int) -> None:
+    """Reject a canvas whose size or decoded pixels for all frames exceed the limits."""
+    check_image_size(animation, MAX_GIF_PIXELS)
+    width, height = animation.size
+    if width * height * total > MAX_GIF_DECODED_PIXELS:
+        msg = GIF_TOO_LARGE_TO_DECODE
+        raise MediaError(msg)
+
+
 def _sample_frames(data: bytes) -> list[bytes]:
     """Decode evenly spaced GIF frames within the size, frame and decoding limits."""
     with Image.open(io.BytesIO(data)) as animation:
@@ -40,19 +49,17 @@ def _sample_frames(data: bytes) -> list[bytes]:
             raise MediaError(msg)
 
         # Sampling reaches the last frame, so every frame is decoded.
-        width, height = animation.size
+        _check_canvas(animation, total)
 
-        if width * height * total > MAX_GIF_DECODED_PIXELS:
-            msg = GIF_TOO_LARGE_TO_DECODE
-            raise MediaError(msg)
-
-        indices = sample_frame_indices(total)
+        indices = set(sample_frame_indices(total))
         frames = []
 
-        for index in indices:
+        for index in range(total):
             animation.seek(index)
-            frame = animation.convert("RGBA").copy()
-            frames.append(image_to_bytes(frame))
+            _check_canvas(animation, total)
+            if index in indices:
+                frame = animation.convert("RGBA").copy()
+                frames.append(image_to_bytes(frame))
 
         return frames
 

@@ -267,6 +267,21 @@ async def _break_stream_edits(
     await _answer_streamed(state, message, final)
 
 
+async def _fail_delivery(
+    state: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    message: Message,
+    error: BaseException,
+) -> None:
+    """Handle a streamed answer whose final delivery raises the given error."""
+
+    async def broken_delivery(**_kwargs: object) -> None:
+        raise error
+
+    monkeypatch.setattr(handler_module, "deliver_final_response", broken_delivery)
+    await _answer_streamed(state, message, "Сохранённый ответ")
+
+
 @pytest.mark.asyncio
 async def test_handler_passes_user_id_to_processing(state: SimpleNamespace) -> None:
     user_id = 7
@@ -705,3 +720,27 @@ async def test_handler_replies_to_the_last_aggregated_message(
     _text, kwargs = single_answer(first)
     reply_to = kwargs["reply_parameters"].message_id
     assert reply_to == expected_message_id, "the answer replies to another message"
+
+
+@pytest.mark.asyncio
+async def test_handler_reports_delivery_error_without_the_delivered_status(
+    state: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    error = ConnectionError("второй кусок не ушёл")
+    await _fail_delivery(state, monkeypatch, Message(user_id=141), error)
+    assert state.error_calls[0]["status"] is None, "the delivered status was passed"
+
+
+@pytest.mark.asyncio
+async def test_handler_keeps_delivered_status_when_delivery_is_cancelled(
+    state: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cancelled = "⏹ Запрос отменён."
+    message = Message(user_id=142)
+    error = asyncio.CancelledError()
+    with pytest.raises(asyncio.CancelledError):
+        await _fail_delivery(state, monkeypatch, message, error)
+    texts = [text for _status, text, _parse_mode in state.safe_edits]
+    assert cancelled not in texts, "the delivered status was marked as cancelled"

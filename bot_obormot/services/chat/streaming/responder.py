@@ -189,6 +189,13 @@ class StreamingResponder:
 
         self.last_update = asyncio.get_running_loop().time()
 
+    def release(self) -> None:
+        """Hand the intermediate message over to the saved answer.
+
+        Errors and cancellation after this point leave the message as it is.
+        """
+        self.status = None
+
     async def cancel(self) -> None:
         """Mark the intermediate message as cancelled."""
         if self.status is None:

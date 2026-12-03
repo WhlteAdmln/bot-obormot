@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#339](https://github.com/WhlteAdmln/bot-obormot/issues/339) `LLM_TIMEOUT` limits the wait for the connection and between streamed parts of the answer, so a long answer that keeps streaming is no longer cut off.
 - [#338](https://github.com/WhlteAdmln/bot-obormot/issues/338) An error or a cancellation after the answer was saved no longer replaces the delivered parts, and the error is sent as a separate message.
 - [#337](https://github.com/WhlteAdmln/bot-obormot/issues/337) A GIF frame that enlarges the canvas past the GIF limits is refused as too large before it is decoded.
 - [#336](https://github.com/WhlteAdmln/bot-obormot/issues/336) `/history_clear` and `/forget_me` run after the user's earlier requests, and `/forget_me` deletes the history, the prompt and the limit in one transaction.

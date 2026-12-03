@@ -44,7 +44,7 @@ See [LLM servers](llm-servers.md) for server compatibility.
 | `LLM_TEMPERATURE` | `0.7` | Sampling temperature, 0 or higher. |
 | `LLM_TOP_P` | `0.9` | Nucleus sampling, from 0 to 1. |
 | `LLM_MAX_TOKENS` | `2048` | Maximum number of generated tokens. Reasoning models spend part of this limit on thinking, so raise it (for example to `8192`) if answers come back empty or cut off. |
-| `LLM_TIMEOUT` | `300` | Request timeout in seconds. |
+| `LLM_TIMEOUT` | `300` | Seconds to wait for the connection and then for each next part of the answer; a generation that keeps streaming is not cut off. |
 | `LLM_CONTEXT_SIZE` | empty | Context size in tokens. Set it when the server does not report it. |
 | `LLM_TOKEN_COUNTING` | `auto` | `auto`, `llamacpp` or `estimate`. |
 | `LLM_MAX_CONCURRENT_GENERATIONS` | `1` | Number of generations that run at the same time. |

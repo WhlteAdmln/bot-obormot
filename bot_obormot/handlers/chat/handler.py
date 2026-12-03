@@ -143,6 +143,25 @@ async def _stop_typing(typing_task: asyncio.Task[None]) -> None:
     )
 
 
+def _reply_target(
+    message: Message, aggregated_text: str | None, user_id: int
+) -> ReplyTarget:
+    """Link the response to the last message of the request.
+
+    This is the message itself, or the last one of several combined messages.
+    """
+    reply_to = ReplyTarget.from_message(
+        getattr(aggregated_text, "last_message", None) or message
+    )
+    logger.debug(
+        "Reply target for user_id=%s: chat_id=%s, message_id=%s",
+        user_id,
+        reply_to.chat_id,
+        reply_to.message_id,
+    )
+    return reply_to
+
+
 async def handle_message(
     message: Message,
     settings: Settings | None = None,
@@ -182,18 +201,7 @@ async def handle_message(
     # aggregated, so later commands of the user run after it.
     async with chat_runtime.user_locks.hold(user_id):
         aggregated_text = None if pending_text is None else await pending_text
-
-        # The response is linked to the last message of the request: this is
-        # the message itself, or the last one of several combined messages.
-        reply_to = ReplyTarget.from_message(
-            getattr(aggregated_text, "last_message", None) or message
-        )
-        logger.debug(
-            "Reply target for user_id=%s: chat_id=%s, message_id=%s",
-            user_id,
-            reply_to.chat_id,
-            reply_to.message_id,
-        )
+        reply_to = _reply_target(message, aggregated_text, user_id)
 
         responder = StreamingResponder(
             message=message,

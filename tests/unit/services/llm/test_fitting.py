@@ -316,6 +316,40 @@ async def test_fitting_rejects_current_message_that_does_not_fit() -> None:
 
 
 @pytest.mark.asyncio
+async def test_fitting_drops_old_image_exchanges_when_full_history_has_no_budget() -> (
+    None
+):
+    settings = replace(Settings(), LLM_MAX_TOKENS=2_048)
+    client = FakeFittingClient(
+        context_size=8_192, token_counts=[730, 610], settings=settings
+    )
+    history = [
+        text("user", _media_content(1)),
+        text("assistant", "a lighthouse at dusk"),
+        text("user", _media_content(1)),
+        text("assistant", "two cats on a sofa"),
+        text("user", _media_content(1)),
+        text("assistant", "a bowl of ramen"),
+    ]
+    result = await fit_messages_to_context(client, "brief", history, "which is best?")
+    expected_dropped = 2
+    assert result.dropped_history_messages == expected_dropped, (
+        "the oldest image exchange was not dropped"
+    )
+
+
+@pytest.mark.asyncio
+async def test_fitting_rejects_current_message_whose_images_exceed_context() -> None:
+    settings = replace(Settings(), LLM_MAX_TOKENS=2_048)
+    client = FakeFittingClient(context_size=8_192, token_counts=[], settings=settings)
+    history = [text("user", "a plain greeting"), text("assistant", "hello back")]
+    with pytest.raises(LLMContextTooSmallError) as error:
+        await fit_messages_to_context(client, "terse", history, _media_content(3))
+    expected_detail = "Not enough context space"
+    assert expected_detail in str(error.value), "the image reserve was not rejected"
+
+
+@pytest.mark.asyncio
 async def test_fitting_rejects_history_with_unexpected_role_after_pruning() -> None:
     client = FakeFittingClient(context_size=10_000, token_counts=[9_000, 9_000])
     history = [

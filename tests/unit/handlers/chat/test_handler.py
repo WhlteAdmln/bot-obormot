@@ -738,9 +738,9 @@ async def test_handler_keeps_delivered_status_when_delivery_is_cancelled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     cancelled = "⏹ Запрос отменён."
+    message = Message(user_id=142)
+    error = asyncio.CancelledError()
     with pytest.raises(asyncio.CancelledError):
-        await _fail_delivery(
-            state, monkeypatch, Message(user_id=142), asyncio.CancelledError()
-        )
+        await _fail_delivery(state, monkeypatch, message, error)
     texts = [text for _status, text, _parse_mode in state.safe_edits]
     assert cancelled not in texts, "the delivered status was marked as cancelled"

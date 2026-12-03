@@ -69,11 +69,26 @@ class MessageAggregator:
         if not text or message.from_user is None:
             return text
 
-        outcome = await self._register_part(message, text, message.from_user.id)
+        pending = await self.register(message, message.from_user.id)
+        return None if pending is None else await pending
+
+    async def register(
+        self, message: Message, user_id: int
+    ) -> asyncio.Future[str] | None:
+        """Return the future text of a request, or None for a continuation part.
+
+        The future resolves at once for a short message and after the
+        aggregation window for a long one. It is shielded, so cancelling a
+        waiter does not cancel the shared aggregation.
+        """
+        outcome = await self._register_part(message, message.text or "", user_id)
+        if outcome is None:
+            return None
         if isinstance(outcome, asyncio.Future):
-            # Cancelling the handler does not cancel the shared future.
-            return await asyncio.shield(outcome)
-        return outcome
+            return asyncio.shield(outcome)
+        future: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        future.set_result(outcome)
+        return future
 
     async def _register_part(
         self,

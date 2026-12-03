@@ -27,7 +27,7 @@ async def delete_system_prompt(
     connection: aiosqlite.Connection,
     user_id: int,
 ) -> None:
-    """Deletes the personal system prompt of the user."""
+    """Deletes the personal system prompt of the user; the caller commits."""
     await connection.execute(
         """
         DELETE FROM user_settings
@@ -35,7 +35,6 @@ async def delete_system_prompt(
         """,
         (user_id,),
     )
-    await connection.commit()
 
 
 async def set_system_prompt(

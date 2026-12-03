@@ -423,6 +423,28 @@ async def test_clearing_history_keeps_the_block_list(
 
 
 @pytest.mark.asyncio
+async def test_forget_user_keeps_the_history_when_a_later_deletion_fails(
+    test_db: Database,
+) -> None:
+    user_id = 585858591
+    await test_db.set_history_limit(user_id, 13)
+    await test_db.add_exchange(user_id, "Уцелевший вопрос", "Уцелевший ответ")
+    await test_db.connection.execute(
+        "CREATE TRIGGER refuse_limit_delete BEFORE DELETE ON user_history_limits "
+        "BEGIN SELECT RAISE(ABORT, 'limit is locked'); END"
+    )
+    await test_db.connection.commit()
+    with pytest.raises(DatabaseError):
+        await test_db.forget_user(user_id)
+    expected_history = [
+        {"role": "user", "content": "Уцелевший вопрос"},
+        {"role": "assistant", "content": "Уцелевший ответ"},
+    ]
+    history = await test_db.get_history(user_id, limit=20)
+    assert history == expected_history, "a failed forget_user deleted the history"
+
+
+@pytest.mark.asyncio
 async def test_rolls_back_failed_exchange(test_db: Database) -> None:
     user_id = 111111111
     with pytest.raises(DatabaseError):

@@ -164,33 +164,37 @@ async def handle_message(
 
     user_id = message.from_user.id
 
-    aggregated_text: str | None = None
+    pending_text: asyncio.Future[str] | None = None
 
     if _is_plain_text(info):
-        aggregated_text = await chat_runtime.message_aggregator.collect(message)
+        pending_text = await chat_runtime.message_aggregator.register(message, user_id)
 
         # This is a continuation of the previous part.
         # It will be handled by the handler for the first message.
-        if aggregated_text is None:
+        if pending_text is None:
             return
 
     if chat_runtime.user_locks.pending(user_id) >= MAX_PENDING_PER_USER:
         await message.answer(PENDING_REQUESTS_MESSAGE)
         return
 
-    # The response is linked to the last message of the request: this is the
-    # message itself, or the last one of several combined messages.
-    reply_to = ReplyTarget.from_message(
-        getattr(aggregated_text, "last_message", None) or message
-    )
-    logger.debug(
-        "Reply target for user_id=%s: chat_id=%s, message_id=%s",
-        user_id,
-        reply_to.chat_id,
-        reply_to.message_id,
-    )
-
+    # The request takes its place in the user's queue before the text is
+    # aggregated, so later commands of the user run after it.
     async with chat_runtime.user_locks.hold(user_id):
+        aggregated_text = None if pending_text is None else await pending_text
+
+        # The response is linked to the last message of the request: this is
+        # the message itself, or the last one of several combined messages.
+        reply_to = ReplyTarget.from_message(
+            getattr(aggregated_text, "last_message", None) or message
+        )
+        logger.debug(
+            "Reply target for user_id=%s: chat_id=%s, message_id=%s",
+            user_id,
+            reply_to.chat_id,
+            reply_to.message_id,
+        )
+
         responder = StreamingResponder(
             message=message,
             user_id=user_id,

@@ -40,6 +40,7 @@ class UserSettingsOperations(DatabaseCore):
             self._conn,
             user_id,
         )
+        await self._conn.commit()
 
     @handle_database_errors
     async def set_system_prompt(
@@ -91,6 +92,7 @@ class UserSettingsOperations(DatabaseCore):
             self._conn,
             user_id,
         )
+        await self._conn.commit()
 
 
 __all__ = ["UserSettingsOperations"]

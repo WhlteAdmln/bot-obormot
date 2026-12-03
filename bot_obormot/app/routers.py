@@ -43,6 +43,7 @@ def configure_dispatcher(
         dispatcher.workflow_data["database"] = database
     if user_locks is None:
         user_locks = UserLocks()
+    dispatcher.workflow_data["user_locks"] = user_locks
     # One downloader and one set of media slots per bot keep their limits
     # in the bot's event loop.
     chat_runtime = ChatRuntime(

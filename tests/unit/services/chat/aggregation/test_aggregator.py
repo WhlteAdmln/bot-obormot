@@ -309,3 +309,17 @@ async def test_aggregator_forgets_the_aggregation_when_waiting_fails(
     fresh_text = "й"
     fresh = await aggregator.collect(_message(fresh_text, 732))
     assert fresh == fresh_text, "an aborted aggregation absorbed a new message"
+
+
+@pytest.mark.asyncio
+async def test_register_leaves_a_long_text_pending(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(aggregator_module, "MESSAGE_LENGTH_THRESHOLD", 2)
+    monkeypatch.setattr(aggregator_module, "MESSAGE_AGGREGATION_WINDOW", 0.02)
+    aggregator = MessageAggregator()
+    pending = await aggregator.register(_message("ожидающий текст", 3131), 3131)
+    done = pending is None or pending.done()
+    if pending is not None:
+        await asyncio.wait_for(pending, timeout=1)
+    assert not done, "a long text was finished before its window ended"

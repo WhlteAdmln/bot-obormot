@@ -7,7 +7,7 @@ import asyncio
 import base64
 import logging
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -19,7 +19,11 @@ from bot_obormot.common.llm_messages import (
     MessageContent,
 )
 from bot_obormot.services.database.files.image_storage import is_managed_image
-from bot_obormot.services.database.repositories import messages
+from bot_obormot.services.database.repositories import (
+    history_limits,
+    messages,
+    user_settings,
+)
 from bot_obormot.services.media.contact_sheet import build_contact_sheet
 
 ImageReader = Callable[[Path, str], str]
@@ -181,7 +185,34 @@ async def reset_history(
     """Delete the user's history and associated image files."""
     rows = await messages.fetch_user_media_paths(connection, user_id)
     await messages.delete_user_messages(connection, user_id)
+    await connection.commit()
+    await _delete_images(rows, delete_image, logger, images_dir)
 
+
+async def forget_user(
+    connection: aiosqlite.Connection,
+    user_id: int,
+    delete_image: ImageDeleter,
+    logger: logging.Logger,
+    images_dir: Path | None = None,
+) -> None:
+    """Delete the user's history, prompt and limit in one transaction, then images."""
+    await connection.execute("BEGIN IMMEDIATE")
+    rows = await messages.fetch_user_media_paths(connection, user_id)
+    await messages.delete_user_messages(connection, user_id)
+    await user_settings.delete_system_prompt(connection, user_id)
+    await history_limits.delete_history_limit(connection, user_id)
+    await connection.commit()
+    await _delete_images(rows, delete_image, logger, images_dir)
+
+
+async def _delete_images(
+    rows: Iterable[sqlite3.Row],
+    delete_image: ImageDeleter,
+    logger: logging.Logger,
+    images_dir: Path | None,
+) -> None:
+    """Delete the image files of removed messages inside the images directory."""
     for row in rows:
         image_path = Path(row["file_path"])
 

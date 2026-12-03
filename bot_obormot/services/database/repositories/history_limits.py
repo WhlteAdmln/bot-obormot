@@ -45,7 +45,7 @@ async def delete_history_limit(
     connection: aiosqlite.Connection,
     user_id: int,
 ) -> None:
-    """Deletes the individual history limit of the user."""
+    """Deletes the individual history limit of the user; the caller commits."""
     await connection.execute(
         """
         DELETE FROM user_history_limits
@@ -53,4 +53,3 @@ async def delete_history_limit(
         """,
         (user_id,),
     )
-    await connection.commit()

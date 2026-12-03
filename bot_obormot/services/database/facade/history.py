@@ -15,17 +15,14 @@ from bot_obormot.services.database.files.image_storage import (
     read_image_as_base64,
 )
 from bot_obormot.services.database.repositories import (
-    history_limits as history_limits_repository,
-)
-from bot_obormot.services.database.repositories import (
     messages as messages_repository,
-)
-from bot_obormot.services.database.repositories import (
-    user_settings as user_settings_repository,
 )
 from bot_obormot.services.database.usecases import exchange as exchange_usecase
 from bot_obormot.services.database.usecases.cleanup import (
     cleanup_old_images as cleanup_old_images_usecase,
+)
+from bot_obormot.services.database.usecases.history import (
+    forget_user as forget_user_usecase,
 )
 from bot_obormot.services.database.usecases.history import (
     get_history as get_history_usecase,
@@ -137,23 +134,13 @@ class HistoryOperations(DatabaseCore):
 
     @handle_database_errors
     async def forget_user(self, user_id: int) -> None:
-        """Delete a user's history, personal prompt, and individual limit."""
-        # Call the use case and repositories directly because nested facade
-        # methods would attempt to acquire the same asyncio.Lock again.
-        await reset_history_usecase(
+        """Delete a user's history, personal prompt, and individual limit at once."""
+        await forget_user_usecase(
             self._conn,
             user_id,
             delete_image,
             logger,
             images_dir=self.images_dir,
-        )
-        await user_settings_repository.delete_system_prompt(
-            self._conn,
-            user_id,
-        )
-        await history_limits_repository.delete_history_limit(
-            self._conn,
-            user_id,
         )
 
 

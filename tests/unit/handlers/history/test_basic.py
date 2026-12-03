@@ -3,6 +3,7 @@
 
 """Tests for history basic."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from types import SimpleNamespace
@@ -18,6 +19,7 @@ from bot_obormot.handlers.history.basic import (
 )
 from bot_obormot.handlers.prompt.handler import reset_prompt, save_prompt
 from bot_obormot.handlers.start.handler import cmd_start
+from bot_obormot.services.chat.locks import UserLocks
 from tests.support.dispatcher import (
     HISTORY_USER_ID,
     SETTINGS,
@@ -62,11 +64,41 @@ async def test_handlers_ignore_messages_without_sender(
 
     if handler in (cmd_start, show_history_limit):
         await handler(message, state, settings, database)
+    elif handler in (cmd_forget_me, cmd_history_clear):
+        await handler(message, state, database, UserLocks())
     else:
         await handler(message, state, database)
 
     expected_empty: list[str] = []
     assert message.answers == expected_empty, "answered a message without sender"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("handler", "operation", "user_id"),
+    [
+        (cmd_forget_me, "forget_user", HISTORY_USER_ID + 30),
+        (cmd_history_clear, "reset_history", HISTORY_USER_ID + 31),
+    ],
+)
+async def test_history_commands_wait_for_the_running_request(
+    handler: Callable[..., Awaitable[None]],
+    operation: str,
+    user_id: int,
+) -> None:
+    database = AccessDatabase()
+    user_locks = UserLocks()
+    async with user_locks.hold(user_id):
+        message = FakeMessage(user_id, "/забудь")
+        task = asyncio.create_task(
+            handler(message, SimpleNamespace(), database, user_locks)
+        )
+        await asyncio.sleep(0)
+        calls = database.log.arguments(operation)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    expected_empty: list[tuple[int, ...]] = []
+    assert calls == expected_empty, f"{operation} ran before the running request ended"
 
 
 def _denied_settings(

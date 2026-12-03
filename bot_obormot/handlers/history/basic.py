@@ -10,18 +10,20 @@ from aiogram.types import Message
 
 from bot_obormot.handlers.history import texts
 from bot_obormot.handlers.prompt.handler import send_prompt_status
+from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.database import Database
 from bot_obormot.settings import Settings
 
 
 async def cmd_history_clear(
-    message: Message, state: FSMContext, database: Database
+    message: Message, state: FSMContext, database: Database, user_locks: UserLocks
 ) -> None:
-    """Clears the dialog history of the user."""
+    """Clear the dialog history after the user's earlier requests finish."""
     if message.from_user is None:
         return
 
-    await database.reset_history(message.from_user.id)
+    async with user_locks.hold(message.from_user.id):
+        await database.reset_history(message.from_user.id)
 
     await send_prompt_status(
         message,
@@ -31,13 +33,14 @@ async def cmd_history_clear(
 
 
 async def cmd_forget_me(
-    message: Message, state: FSMContext, database: Database
+    message: Message, state: FSMContext, database: Database, user_locks: UserLocks
 ) -> None:
-    """Delete all stored data belonging to the user."""
+    """Delete the user's data after the user's earlier requests finish."""
     if message.from_user is None:
         return
 
-    await database.forget_user(message.from_user.id)
+    async with user_locks.hold(message.from_user.id):
+        await database.forget_user(message.from_user.id)
 
     await send_prompt_status(
         message,

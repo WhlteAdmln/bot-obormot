@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#337](https://github.com/WhlteAdmln/bot-obormot/issues/337) A GIF frame that enlarges the canvas past the GIF limits is refused as too large before it is decoded.
 - [#336](https://github.com/WhlteAdmln/bot-obormot/issues/336) `/history_clear` and `/forget_me` run after the user's earlier requests, and `/forget_me` deletes the history, the prompt and the limit in one transaction.
 - [#335](https://github.com/WhlteAdmln/bot-obormot/issues/335) Images in the history no longer make every request fail the context check, since old exchanges with images are dropped until the request fits.
 

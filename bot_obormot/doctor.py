@@ -28,6 +28,7 @@ MIN_PYTHON = (3, 11)
 HTTP_TIMEOUT_SECONDS = 3.0
 HTTP_OK_LIMIT = 400
 PRIVATE_MODE_MASK = 0o077
+MISSING_ENDPOINT_CODES = frozenset({404, 405})
 PLACEHOLDER_PREFIXES = ("YOUR_", "REPLACE_WITH")
 _SKIPPED_OFFLINE = "Skipped (--offline)."
 _SKIPPED_INVALID = "Skipped because the configuration is invalid."
@@ -169,27 +170,47 @@ def _nearest_existing_parent(path: Path) -> Path:
     return current
 
 
-def check_database_path(settings: Settings) -> DiagnosticCheck:
-    """Check that the SQLite database can be created or written."""
-    database_path = Path(settings.DATABASE_PATH)
+def _database_targets(database_path: Path) -> list[tuple[Path, int]]:
+    """Return the paths SQLite writes with WAL and the access each one needs."""
     if database_path.exists():
-        writable = os.access(database_path, os.W_OK)
-        target = database_path
-    else:
-        target = _nearest_existing_parent(database_path.parent)
-        writable = os.access(target, os.W_OK | os.X_OK)
-    if not writable:
+        return [(database_path, os.W_OK), (database_path.parent, os.W_OK | os.X_OK)]
+    return [(_nearest_existing_parent(database_path.parent), os.W_OK | os.X_OK)]
+
+
+def check_database_path(settings: Settings) -> DiagnosticCheck:
+    """Check that the SQLite database and its WAL files can be created or written."""
+    database_path = Path(settings.DATABASE_PATH)
+    denied = next(
+        (
+            path
+            for path, mode in _database_targets(database_path)
+            if not os.access(path, mode)
+        ),
+        None,
+    )
+    if denied is not None:
         return DiagnosticCheck(
-            "Database", "FAIL", f"{target} is not writable (DATABASE_PATH)."
+            "Database", "FAIL", f"{denied} is not writable (DATABASE_PATH)."
         )
     return DiagnosticCheck(
         "Database", "OK", f"Database path is writable: {database_path}."
     )
 
 
+def _require_http(scheme: str) -> None:
+    """Raise ValueError unless the URL scheme is http or https."""
+    if scheme not in {"http", "https"}:
+        message = "Only http and https URLs are supported."
+        raise ValueError(message)
+
+
 def _display_url(url: str) -> str:
-    """Return scheme, host and port only, so credentials never reach the output."""
+    """Return scheme, host and port only, so credentials never reach the output.
+
+    Raise ValueError for a URL that is not http or https or has an invalid port.
+    """
     parts = urlsplit(url)
+    _require_http(parts.scheme)
     port = f":{parts.port}" if parts.port else ""
     return f"{parts.scheme}://{parts.hostname}{port}"
 
@@ -210,9 +231,7 @@ def _open_status(request: urllib.request.Request, timeout: float) -> int:
 
 def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
     """Return the HTTP status of a GET request; raise OSError when unreachable."""
-    if urlsplit(url).scheme not in {"http", "https"}:
-        message = "Only http and https URLs are supported."
-        raise ValueError(message)
+    _require_http(urlsplit(url).scheme)
     request = urllib.request.Request(  # noqa: S310 - scheme checked above.
         url, headers=dict(headers), method="GET"
     )
@@ -226,26 +245,64 @@ def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
         raise OSError(message) from error
 
 
+def _status_check(
+    name: str,
+    shown: str,
+    status: int,
+    *,
+    failure: CheckStatus,
+    missing: CheckStatus,
+) -> DiagnosticCheck:
+    """Map the HTTP status of one probe to the result of its check."""
+    if status in MISSING_ENDPOINT_CODES:
+        return DiagnosticCheck(
+            name,
+            missing,
+            f"{shown} returned HTTP {status}; the optional endpoint is missing.",
+        )
+    if status >= HTTP_OK_LIMIT:
+        return DiagnosticCheck(name, failure, f"{shown} returned HTTP {status}.")
+    return DiagnosticCheck(name, "OK", f"{shown} is reachable (HTTP {status}).")
+
+
+def _probe(
+    name: str,
+    url: str,
+    headers: Mapping[str, str],
+    *,
+    failure: CheckStatus,
+    missing: CheckStatus,
+) -> DiagnosticCheck:
+    """Request a valid URL and map an unreachable server to the failure status."""
+    shown = _display_url(url)
+    try:
+        status = fetch_status(url, headers, HTTP_TIMEOUT_SECONDS)
+    except (OSError, ValueError) as error:
+        return DiagnosticCheck(name, failure, f"{shown} is unreachable: {error}.")
+    return _status_check(name, shown, status, failure=failure, missing=missing)
+
+
 def _check_http(
     name: str,
     url: str,
     headers: Mapping[str, str],
     *,
     failure: CheckStatus,
+    missing: CheckStatus,
 ) -> DiagnosticCheck:
-    """Run one reachability probe and map failures to the requested status."""
-    shown = _display_url(url)
+    """Run one reachability probe; an invalid URL always fails."""
     try:
-        status = fetch_status(url, headers, HTTP_TIMEOUT_SECONDS)
-    except (OSError, ValueError) as error:
-        return DiagnosticCheck(name, failure, f"{shown} is unreachable: {error}.")
-    if status >= HTTP_OK_LIMIT:
-        return DiagnosticCheck(name, failure, f"{shown} returned HTTP {status}.")
-    return DiagnosticCheck(name, "OK", f"{shown} is reachable (HTTP {status}).")
+        _display_url(url)
+    except ValueError as error:
+        return DiagnosticCheck(name, "FAIL", f"The URL is invalid: {error}")
+    return _probe(name, url, headers, failure=failure, missing=missing)
 
 
 def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
-    """Check that the OpenAI-compatible server answers on /models."""
+    """Check that the OpenAI-compatible server answers on /models.
+
+    The endpoint is optional, so a server without it only gets a warning.
+    """
     if offline:
         return DiagnosticCheck(_LLM_SERVER, "OK", _SKIPPED_OFFLINE)
     headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
@@ -254,6 +311,7 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
         f"{settings.LLM_BASE_URL}/models",
         headers,
         failure="FAIL",
+        missing="WARN",
     )
 
 
@@ -265,7 +323,7 @@ def _check_backend(
         return DiagnosticCheck(name, "OK", f"Not configured; {feature} is disabled.")
     if offline:
         return DiagnosticCheck(name, "OK", _SKIPPED_OFFLINE)
-    return _check_http(name, f"{base_url}/health", {}, failure="WARN")
+    return _check_http(name, f"{base_url}/health", {}, failure="WARN", missing="WARN")
 
 
 def check_transcription_backend(

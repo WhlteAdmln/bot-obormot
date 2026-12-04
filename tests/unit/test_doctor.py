@@ -619,3 +619,85 @@ def test_collect_explains_skipped_checks_for_invalid_settings(
     checks = doctor.collect_doctor_checks(environ, offline=True)
     by_name = {check.name: check for check in checks}
     assert invalid_note in by_name[name].message, f"{name} does not explain the skip"
+
+
+def test_check_database_path_fails_for_a_read_only_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    directory = tmp_path / "данные-7"
+    directory.mkdir()
+    existing = directory / "bot.sqlite3"
+    existing.write_text("", encoding="utf-8")
+    settings = Settings(DATABASE_PATH=str(existing))
+    monkeypatch.setattr(doctor.os, "access", lambda path, _mode: path != directory)
+    expected_status = "FAIL"
+    result = doctor.check_database_path(settings)
+    assert result.status == expected_status, "a read-only database directory passed"
+
+
+def test_check_database_path_names_the_read_only_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    directory = tmp_path / "wal dir"
+    directory.mkdir()
+    existing = directory / "obormot.db"
+    existing.write_text("", encoding="utf-8")
+    settings = Settings(DATABASE_PATH=str(existing))
+    monkeypatch.setattr(doctor.os, "access", lambda path, _mode: path != directory)
+    expected = f"{directory} is not writable (DATABASE_PATH)."
+    result = doctor.check_database_path(settings)
+    assert result.message == expected, "the read-only directory is not named"
+
+
+@pytest.mark.parametrize(
+    "url", ["http://llm.test:80800/v1", "http://llm.test:abc/v1", "localhost/v1"]
+)
+def test_check_llm_server_fails_for_an_invalid_url(url: str) -> None:
+    settings = Settings(LLM_BASE_URL=url)
+    expected_status = "FAIL"
+    result = doctor.check_llm_server(settings, offline=False)
+    assert result.status == expected_status, "an invalid URL was not a failure"
+
+
+def test_check_llm_server_explains_a_url_without_a_scheme() -> None:
+    settings = Settings(LLM_BASE_URL="192.168.3.14:8000/v1")
+    expected = "The URL is invalid: Only http and https URLs are supported."
+    result = doctor.check_llm_server(settings, offline=False)
+    assert result.message == expected, "a URL without a scheme was not explained"
+
+
+def test_check_llm_server_hides_the_invalid_port_url() -> None:
+    settings = Settings(LLM_BASE_URL="http://user:s3cr%C3%A9t@llm.test:99999/v1")
+    userinfo = "s3cr"
+    result = doctor.check_llm_server(settings, offline=False)
+    assert userinfo not in result.message, "the invalid URL leaked its credentials"
+
+
+def test_check_transcription_backend_fails_for_an_invalid_port() -> None:
+    settings = Settings(TRANSCRIPTION_BASE_URL="http://asr.test:7O00")
+    expected_status = "FAIL"
+    result = doctor.check_transcription_backend(settings, offline=False)
+    assert result.status == expected_status, "an invalid backend URL was not a failure"
+
+
+@pytest.mark.parametrize("code", [404, 405])
+def test_check_llm_server_warns_when_the_models_endpoint_is_missing(
+    monkeypatch: pytest.MonkeyPatch, code: int
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: code)
+    settings = Settings(LLM_BASE_URL="http://llm.test:8081/v1")
+    expected_status = "WARN"
+    result = doctor.check_llm_server(settings, offline=False)
+    assert result.status == expected_status, "a missing optional /models failed"
+
+
+def test_check_llm_server_explains_the_missing_models_endpoint(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 404)
+    settings = Settings(LLM_BASE_URL="https://llm.example:9443/v1")
+    expected = (
+        "https://llm.example:9443 returned HTTP 404; the optional endpoint is missing."
+    )
+    result = doctor.check_llm_server(settings, offline=False)
+    assert result.message == expected, "the missing endpoint was not explained"

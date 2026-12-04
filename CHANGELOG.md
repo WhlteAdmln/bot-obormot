@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#350](https://github.com/WhlteAdmln/bot-obormot/issues/350) `doctor` reports an invalid URL as a failure instead of crashing, warns instead of failing when the LLM server has no `/models`, and checks that the database directory is writable.
 - [#349](https://github.com/WhlteAdmln/bot-obormot/issues/349) A command that fails, for example on a database error, answers with the database error text or the unexpected-error text instead of giving no reply, and the error is logged once.
 - [#348](https://github.com/WhlteAdmln/bot-obormot/issues/348) A `MAX_HISTORY_EXCHANGES` below 30 also caps the default history limit and the limit a regular user can set, so `/history_limit` no longer fails without a reply.
 - [#347](https://github.com/WhlteAdmln/bot-obormot/issues/347) The release build finds the source distribution root from the built archive, so prereleases such as `0.2.0-rc.1` and `make build` without `VERSION` build again, and the release workflow rejects a version that is not a Python package version.

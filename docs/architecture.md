@@ -55,6 +55,7 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`, and prompt FSM handling.
 - `bot_obormot/handlers/chat/` — incoming-message coordination and Telegram response delivery.
 - `bot_obormot/handlers/fallback/` — fallback handling for unsupported input/states.
+- `bot_obormot/handlers/errors/` — the dispatcher error handler: an error that a message handler lets through is logged once and answered with its user text, such as the database error text, or the unexpected-error text.
 - `bot_obormot/fsm/` holds the prompt dialog state `PromptStates` and the FSM storage keys of the temporary messages that the handlers and the cleanup middleware share.
 - `bot_obormot/handlers/routers.py` is only a router aggregator. It exports `create_router`; it is not a compatibility-shim collection.
 

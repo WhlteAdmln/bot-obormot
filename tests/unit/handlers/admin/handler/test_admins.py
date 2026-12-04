@@ -10,6 +10,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 
 from bot_obormot.handlers.admin.handler import admins
+from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     HISTORY_USER_ID,
     SUPERVISOR_ID,
@@ -234,19 +235,16 @@ async def test_admins_lists_sorted_ids_or_empty_state(
     ("command_text", "operation"),
     [("/admin", "get_admin_ids"), ("/admins", "get_admin_ids")],
 )
-async def test_admin_read_commands_propagate_database_failures(
+async def test_admin_read_commands_report_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     command_text: str,
     operation: str,
 ) -> None:
     access_database.scenario.failed_operation = operation
-
-    with pytest.raises(RuntimeError) as excinfo:
-        await feed_command(dispatcher_runtime, SUPERVISOR_ID, command_text)
-
-    expected_text = "database unavailable"
-    assert expected_text in str(excinfo.value), "the database failure was replaced"
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, command_text)
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio
@@ -379,17 +377,14 @@ async def test_admin_add_with_a_blocked_user_adds_no_admin(
 
 
 @pytest.mark.asyncio
-async def test_admin_add_propagates_database_failure(
+async def test_admin_add_reports_database_failure(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
 ) -> None:
     access_database.scenario.failed_operation = "add_admin"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_add 8001")
-
-    expected_text = "database unavailable"
-    assert expected_text in str(excinfo.value), "the database failure was replaced"
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_add 8001")
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio
@@ -483,14 +478,13 @@ async def test_admin_remove_with_rejected_arguments_removes_no_admin(
 
 
 @pytest.mark.asyncio
-async def test_admin_remove_propagates_database_failure(
+async def test_admin_remove_reports_database_failure(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
 ) -> None:
     access_database.scenario.failed_operation = "remove_admin"
-
-    with pytest.raises(RuntimeError) as excinfo:
-        await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_remove 8001")
-
-    expected_text = "database unavailable"
-    assert expected_text in str(excinfo.value), "the database failure was replaced"
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, "/admin_remove 8001"
+    )
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"

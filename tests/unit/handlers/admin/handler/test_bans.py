@@ -10,6 +10,7 @@ import pytest
 from aiogram import Bot, Dispatcher
 
 from bot_obormot.handlers.admin.handler import bans
+from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     SUPERVISOR_ID,
     AccessDatabase,
@@ -333,16 +334,15 @@ async def test_ban_blocks_neither_supervisor_nor_administrators(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failed_operation", ["get_admin_ids", "block_user"])
-async def test_ban_propagates_database_failures(
+async def test_ban_reports_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     failed_operation: str,
 ) -> None:
     access_database.scenario.failed_operation = failed_operation
-    with pytest.raises(RuntimeError) as excinfo:
-        await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/ban 8001")
-    expected_text = "database unavailable"
-    assert expected_text in str(excinfo.value), "the database failure was lost"
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/ban 8001")
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio
@@ -415,12 +415,11 @@ async def test_unban_unblocks_nobody_for_invalid_target_ids(
 
 
 @pytest.mark.asyncio
-async def test_unban_propagates_database_failure(
+async def test_unban_reports_database_failure(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
 ) -> None:
     access_database.scenario.failed_operation = "unblock_user"
-    with pytest.raises(RuntimeError) as excinfo:
-        await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/unban 8001")
-    expected_text = "database unavailable"
-    assert expected_text in str(excinfo.value), "the database failure was lost"
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/unban 8001")
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"

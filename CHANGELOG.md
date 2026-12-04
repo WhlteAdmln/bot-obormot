@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#349](https://github.com/WhlteAdmln/bot-obormot/issues/349) A command that fails, for example on a database error, answers with the database error text or the unexpected-error text instead of giving no reply, and the error is logged once.
 - [#348](https://github.com/WhlteAdmln/bot-obormot/issues/348) A `MAX_HISTORY_EXCHANGES` below 30 also caps the default history limit and the limit a regular user can set, so `/history_limit` no longer fails without a reply.
 - [#347](https://github.com/WhlteAdmln/bot-obormot/issues/347) The release build finds the source distribution root from the built archive, so prereleases such as `0.2.0-rc.1` and `make build` without `VERSION` build again, and the release workflow rejects a version that is not a Python package version.
 - [#346](https://github.com/WhlteAdmln/bot-obormot/issues/346) `service install` writes a unit that starts the `bot-obormot` of the installation that ran it and refuses when that program is missing, so a source install no longer gets a unit with a missing program.

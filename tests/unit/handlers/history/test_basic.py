@@ -19,6 +19,7 @@ from bot_obormot.handlers.history.basic import (
 )
 from bot_obormot.handlers.prompt.handler import reset_prompt, save_prompt
 from bot_obormot.handlers.start.handler import cmd_start
+from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from bot_obormot.services.chat.locks import UserLocks
 from tests.support.dispatcher import (
     HISTORY_USER_ID,
@@ -175,20 +176,16 @@ async def test_basic_history_commands_update_the_database(
         (HISTORY_USER_ID + 22, "/history", "get_history_limit"),
     ],
 )
-async def test_history_basic_commands_propagate_database_failures(
+async def test_history_basic_commands_report_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     case: tuple[int, str, str],
 ) -> None:
     user_id, command_text, failed_operation = case
     access_database.scenario.failed_operation = failed_operation
-
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await feed_command(dispatcher_runtime, user_id, command_text)
-
-    expected_empty: list[str] = []
-    sent = sent_texts(dispatcher_runtime[2])
-    assert sent == expected_empty, "a reply was sent despite the failure"
+    session = await feed_command(dispatcher_runtime, user_id, command_text)
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio

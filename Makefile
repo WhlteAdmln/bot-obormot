@@ -1,8 +1,6 @@
 PYTHON_VERSION ?= 3.13
 PYTHON_BOOTSTRAP ?= python$(PYTHON_VERSION)
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
-VERSION ?= dev
-PROJECT_VERSION = $(shell $(PYTHON) -c "import tomllib; from pathlib import Path; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])")
 PYTHON_SCRIPTS_DIR = $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_path('scripts'))")
 
 LOCK_PYTHON_VERSION ?= 3.11
@@ -125,13 +123,13 @@ test-no-skips:
 	exit $$status
 
 release-check:
-	PATH="$(PYTHON_SCRIPTS_DIR):$$PATH" bash scripts/build_release.sh "$(PROJECT_VERSION)"
+	PATH="$(PYTHON_SCRIPTS_DIR):$$PATH" bash scripts/build_release.sh
 	test -s dist/constraints.txt
 	test -s dist/SHA256SUMS
 	cd dist && sha256sum --check --status SHA256SUMS
 
 build:
-	bash scripts/build_release.sh "$(VERSION)"
+	bash scripts/build_release.sh
 
 clean:
 	rm -rf .pytest_cache .ruff_cache .mypy_cache .coverage coverage.xml htmlcov junit.xml dist build

@@ -263,6 +263,7 @@ def test_workflows_contain_no_russian_text() -> None:
         "needs: ci",
         "scripts/release_notes.py",
         "scripts/build_release.sh",
+        "from packaging.version import Version",
         "actions/attest@",
         "--draft",
         "--prerelease",

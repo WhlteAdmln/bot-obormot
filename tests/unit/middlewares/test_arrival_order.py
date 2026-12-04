@@ -37,8 +37,9 @@ async def test_releases_the_turn_when_the_handler_fails() -> None:
     order = ArrivalOrder(5.0)
     handler = RecordingHandler(error=RuntimeError("сбой обработчика"))
     data: dict[str, object] = {"event_from_user": SimpleNamespace(id=4096)}
+    middleware = ArrivalOrderMiddleware(order)
     with pytest.raises(RuntimeError):
-        await ArrivalOrderMiddleware(order)(handler, "текст", data)
+        await middleware(handler, "текст", data)
     later = asyncio.create_task(order.enter(4096).wait())
     done, _ = await asyncio.wait({later}, timeout=1)
     assert later in done, "the failed message kept its turn"

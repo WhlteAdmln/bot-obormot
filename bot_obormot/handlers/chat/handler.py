@@ -212,8 +212,7 @@ async def handle_message(
         # It will be handled by the handler for the first message.
         if pending_text is None:
             return
-    else:
-        arrival.release()
+    arrival.release()
 
     if chat_runtime.user_locks.pending(user_id) >= MAX_PENDING_PER_USER:
         await message.answer(PENDING_REQUESTS_MESSAGE)

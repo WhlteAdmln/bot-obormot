@@ -8,6 +8,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from aiogram.types import MessageEntity
 
 from bot_obormot.services.chat.input import inspection as inspection_module
 from tests.support.message_input import make_message
@@ -46,12 +47,23 @@ def test_inspect_message_marks_plain_text(attribute: str, expected: object) -> N
 @pytest.mark.parametrize("attribute", ["has_text", "has_content"])
 def test_inspect_message_ignores_commands(attribute: str) -> None:
     text = "/start"
+    entity = MessageEntity(type="bot_command", offset=0, length=6)
+    info = inspection_module.inspect_message(
+        make_message(text=text, entities=[entity]),
+        media_info_getter=no_media,
+        audio_info_getter=no_audio,
+    )
+    assert getattr(info, attribute) is False, f"a command counts as {attribute}"
+
+
+def test_inspect_message_counts_slash_text_without_a_command_as_text() -> None:
+    text = "/etc/hosts что это?"
     info = inspection_module.inspect_message(
         make_message(text=text),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
-    assert getattr(info, attribute) is False, f"a command counts as {attribute}"
+    assert info.has_text is True, "slash text without a command was not counted as text"
 
 
 @pytest.mark.parametrize(

@@ -130,6 +130,23 @@ async def test_prompt_save_persists_the_new_personal_prompt(
 
 
 @pytest.mark.asyncio
+async def test_prompt_save_persists_a_prompt_that_starts_with_a_slash(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    dispatcher, bot, _ = dispatcher_runtime
+    user_id = 555000032
+    new_prompt = "/srv/notes объясняй как админу"
+    await feed_command(dispatcher_runtime, user_id, "/prompt_set")
+    await dispatcher.feed_update(
+        bot,
+        make_update(message=make_message(user_id=user_id, text=new_prompt)),
+    )
+    stored_prompt = access_database.user_prompts.get(user_id)
+    assert stored_prompt == new_prompt, "a slash-prefixed prompt was not stored"
+
+
+@pytest.mark.asyncio
 @pytest.mark.usefixtures("access_database")
 async def test_prompt_save_confirms_the_new_personal_prompt(
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
@@ -284,6 +301,17 @@ async def test_prompt_cancel_clears_the_input_flow(
         "❎ Ввод системного промпта отменён.",
     ]
     assert sent_texts(session) == expected_texts, "the input flow was not cancelled"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_cancel_outside_the_input_flow_says_there_is_nothing_to_cancel(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000031
+    session = await feed_command(dispatcher_runtime, user_id, "/cancel")
+    expected_texts = ["ℹ\ufe0f Сейчас нечего отменять."]
+    assert sent_texts(session) == expected_texts, "cancel outside the flow was not told"
 
 
 @pytest.mark.asyncio

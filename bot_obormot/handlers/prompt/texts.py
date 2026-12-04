@@ -34,3 +34,4 @@ PROMPT_RESET_ALREADY_DEFAULT = (
 PROMPT_RESET_DONE = """🔄 Персональный системный промпт удалён.
 Теперь используется стандартный промпт."""
 PROMPT_CANCELLED = "❎ Ввод системного промпта отменён."
+NOTHING_TO_CANCEL = "ℹ\ufe0f Сейчас нечего отменять."

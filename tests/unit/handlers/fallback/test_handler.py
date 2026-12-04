@@ -5,11 +5,15 @@
 
 import pytest
 from aiogram import Bot, Dispatcher
+from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import (
+    SendMessage,
     SetMyCommands,
 )
+from aiogram.types import MessageEntity
 
-from tests.support.dispatcher import USER_ID, sent_texts
+from bot_obormot.handlers.fallback.handler import create_router
+from tests.support.dispatcher import SETTINGS, USER_ID, sent_texts
 from tests.support.telegram import (
     FakeTelegramSession,
     make_message,
@@ -32,10 +36,15 @@ async def test_fallback_denies_unknown_commands_through_dispatcher(
 ) -> None:
     dispatcher, bot, session = dispatcher_runtime
     user_id, command_text = case
+    entity = MessageEntity(
+        type="bot_command", offset=0, length=len(command_text.split()[0])
+    )
 
     await dispatcher.feed_update(
         bot,
-        make_update(message=make_message(user_id=user_id, text=command_text)),
+        make_update(
+            message=make_message(user_id=user_id, text=command_text, entities=[entity])
+        ),
     )
 
     expected_texts = ["⛔ Доступ запрещён."]
@@ -57,12 +66,31 @@ async def test_fallback_does_not_set_commands_for_unknown_commands(
 ) -> None:
     dispatcher, bot, session = dispatcher_runtime
     user_id, command_text = case
+    entity = MessageEntity(
+        type="bot_command", offset=0, length=len(command_text.split()[0])
+    )
 
     await dispatcher.feed_update(
         bot,
-        make_update(message=make_message(user_id=user_id, text=command_text)),
+        make_update(
+            message=make_message(user_id=user_id, text=command_text, entities=[entity])
+        ),
     )
 
     assert not any(
         isinstance(request, SetMyCommands) for request in session.requests
     ), "commands were set for an unknown command"
+
+
+@pytest.mark.asyncio
+async def test_fallback_ignores_slash_text_without_a_command() -> None:
+    dispatcher = Dispatcher(storage=MemoryStorage())
+    dispatcher.include_router(create_router())
+    session = FakeTelegramSession({SendMessage: make_message(message_id=901)})
+    text = "/etc/hosts что это?"
+    await dispatcher.feed_update(
+        Bot(token=SETTINGS.BOT_TOKEN, session=session),
+        make_update(message=make_message(user_id=USER_ID + 14, text=text)),
+    )
+    expected_empty: list[str] = []
+    assert sent_texts(session) == expected_empty, "slash text got a fallback reply"

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from bot_obormot.services.audio import get_audio_info
 from bot_obormot.services.chat.input.models import MessageInfo
 from bot_obormot.services.media import get_media_info
+from bot_obormot.services.telegram.command import is_command
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -62,7 +63,7 @@ def inspect_message(
     has_media = file_id is not None
     has_audio = audio_file_id is not None
     has_document = document is not None and not has_media
-    has_text = bool(message.text and not message.text.startswith("/"))
+    has_text = bool(message.text and not is_command(message))
 
     return MessageInfo(
         file_id=file_id,

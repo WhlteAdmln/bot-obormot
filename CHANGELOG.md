@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#341](https://github.com/WhlteAdmln/bot-obormot/issues/341) `/cancel` outside the prompt dialog says there is nothing to cancel, and text that only starts with a slash goes to the LLM, or becomes the prompt during prompt input, instead of getting "Access denied".
 - [#340](https://github.com/WhlteAdmln/bot-obormot/issues/340) The parts of a prompt that Telegram split into several messages are combined in the order they arrived and checked as one prompt, so no part of a prompt over the limit is saved.
 - [#386](https://github.com/WhlteAdmln/bot-obormot/issues/386) The parts of a long text reach the aggregator in the order they arrived, so a later part that overtakes the first one is still combined with it.
 - [#339](https://github.com/WhlteAdmln/bot-obormot/issues/339) `LLM_TIMEOUT` limits the wait for the connection and between streamed parts of the answer, so a long answer that keeps streaming is no longer cut off.

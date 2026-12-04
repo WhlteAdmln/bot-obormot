@@ -6,6 +6,8 @@ The bot works in private chats. `/start` registers the command menu that
 matches the role of the user, so administrators and the supervisor see more
 commands than regular users.
 
+An unknown command gets "Access denied". Text that only starts with a slash, such as a file path, is not a command: Telegram marks no command at its start, so it goes to the LLM like any other text, or becomes the new prompt after `/prompt_set`.
+
 ### All users
 
 | Command | Description |
@@ -18,7 +20,7 @@ commands than regular users.
 | `/prompt` | Show the current system prompt. |
 | `/prompt_set` | Set a personal system prompt. |
 | `/prompt_reset` | Return to the default system prompt. |
-| `/cancel` | Cancel entering a system prompt. |
+| `/cancel` | Cancel entering a system prompt; outside that dialog the bot says there is nothing to cancel. |
 
 ### Administrators
 

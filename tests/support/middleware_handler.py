@@ -20,11 +20,12 @@ class RecordingHandler:
         self.result = result
         self.error = error
         self.events: list[TelegramObject] = []
+        self.data: list[MiddlewareData] = []
 
     async def __call__(self, event: TelegramObject, data: MiddlewareData) -> object:
         """Record the event and return the configured result."""
-        _ = data
         self.events.append(event)
+        self.data.append(data)
         if self.error is not None:
             raise self.error
         return self.result

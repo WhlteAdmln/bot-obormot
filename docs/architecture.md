@@ -8,7 +8,7 @@ The bot is an asynchronous Python 3.11+ application built on aiogram 3. Telegram
 
 ```mermaid
 flowchart LR
-    T[Telegram private message] --> M[Middleware: correlation ID, throttle, access, cleanup]
+    T[Telegram private message] --> M[Middleware: correlation ID, arrival order, turn release, throttle, access, cleanup]
     M --> R[Routers: start, admin, routers, chat]
     R --> C[Chat handler: inspect, aggregate, lock, prepare]
     C -->|audio and documents| A[Transcription and document backend]
@@ -20,7 +20,7 @@ flowchart LR
     P --> O[Reply in Telegram]
 ```
 
-`bot_obormot/app/bootstrap.py` registers `CorrelationIdMiddleware` as an outer update middleware, so every update gets its correlation ID before the message middleware runs. `bot_obormot/app/routers.py` registers the message middleware and the root routers. Middleware order is significant: the correlation ID is set first, throttling runs before access checks, and temporary-message cleanup runs after access. Root router order is `start`, `admin`, `routers`, then `chat`, with the general chat handler last so command handlers get the first opportunity to match. Every handler module builds its router with `create_router()`, so each dispatcher gets fresh routers. At dispatcher startup `bot_obormot/app/dependencies.py` checks that `workflow_data` holds `settings`, `llm_client` and `database` and stops the startup with an error that names each missing one.
+`bot_obormot/app/bootstrap.py` registers `CorrelationIdMiddleware` as an outer update middleware, so every update gets its correlation ID before the message middleware runs. `bot_obormot/app/routers.py` registers the message middleware and the root routers. Middleware order is significant: the correlation ID is set first, the outer `ArrivalOrderMiddleware` gives each message its turn before the filters run, `TurnReleaseMiddleware` runs first among the inner middleware, throttling runs before access checks, and temporary-message cleanup runs after access. Root router order is `start`, `admin`, `routers`, then `chat`, with the general chat handler last so command handlers get the first opportunity to match. Every handler module builds its router with `create_router()`, so each dispatcher gets fresh routers. At dispatcher startup `bot_obormot/app/dependencies.py` checks that `workflow_data` holds `settings`, `llm_client` and `database` and stops the startup with an error that names each missing one.
 
 ## 2. Startup and shutdown
 
@@ -37,6 +37,7 @@ flowchart LR
 ### Middleware and access rules
 
 - `bot_obormot/middlewares/correlation_id.py` puts the Telegram update ID into the context variable of `bot_obormot/log_context.py`, whose `CorrelationIdFilter` adds it to every log record.
+- `bot_obormot/middlewares/arrival_order.py` gives each message a turn in the arrival order of its user (`bot_obormot/services/arrival/`) before the filters and the database access run, and releases it once the message is handled. `bot_obormot/middlewares/turn_release.py` releases the turn at once when the chosen handler lacks the `arrival_order` flag, so commands and the prompt dialog never hold back later messages.
 - `bot_obormot/middlewares/throttle.py` permits up to 10 message events per user in a rolling 10-second window. It keeps a bounded LRU-like record for at most 5,000 users and silently drops excess events.
 - `bot_obormot/middlewares/access.py` rejects events without a sender and ignores non-private chats. Denial notifications are sent at most once per user per 60 seconds; the tracking dictionary is bounded.
 - `bot_obormot/middlewares/temporary_messages/` deletes the temporary service messages of the bot (status notes, the `/start` greeting, the unknown-command reply and the prompt dialog) when the user sends the next message; it keeps the prompt dialog while a new prompt is being entered.
@@ -65,7 +66,7 @@ Administrative actions use `bot_obormot/services/audit.py` and emit `AUDIT actio
 
 `bot_obormot/services/chat/input/` separates inspection, preparation, content construction, saved-history text, and media/audio/document parts. `prepare_message()` orchestrates audio, media, and document handling. `bot_obormot/services/chat/incoming_log.py` logs the content type of every incoming message, and `bot_obormot/services/telegram/chat_action.py` keeps the "typing" status active while a request is processed. User content and saved text are separate values: multimodal payloads can be sent to the model while the database stores a textual representation plus media references.
 
-Long plain-text messages are combined by `bot_obormot/services/chat/aggregation/aggregator.py`. Only ordinary text messages are aggregated; audio, media, and documents are not. A message of 3,000 or more UTF-16 code units starts an aggregation; a shorter one is answered at once. The continuation window is 3 seconds. The aggregator retains strong references to its background tasks and uses `MAX_INPUT_TEXT_LENGTH` as the threshold for refusing further continuation; the final combined text is validated against 12,288 characters.
+Long plain-text messages are combined by `bot_obormot/services/chat/aggregation/aggregator.py`. Only ordinary text messages are aggregated; audio, media, and documents are not. A message of 3,000 or more UTF-16 code units starts an aggregation; a shorter one is answered at once. The chat handler carries the `arrival_order` flag: it waits until the earlier messages of the user release their turns, at most for the continuation window, then registers the text and releases its own turn, so the parts reach the aggregator in the order they arrived. The continuation window is 3 seconds. The aggregator retains strong references to its background tasks and uses `MAX_INPUT_TEXT_LENGTH` as the threshold for refusing further continuation; the final combined text is validated against 12,288 characters.
 
 `bot_obormot/services/chat/locks.py` serializes each user's chat processing. The chat handler caps active plus waiting requests at 3 per user. `ThrottleMiddleware` independently caps incoming message-event frequency.
 

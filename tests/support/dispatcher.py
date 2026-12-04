@@ -3,6 +3,7 @@
 
 """Shared helpers for dispatcher tests."""
 
+import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -43,6 +44,19 @@ class DatabaseScenario:
     failed_operation: str | None = None
     fail_admin_lookup_on: int | None = None
     results: dict[str, bool] = field(default_factory=dict)
+    overtaken: bool = False
+    lookups: int = 0
+    later_lookup: asyncio.Event = field(default_factory=asyncio.Event)
+
+    async def overtake(self) -> None:
+        """Hold the first blocked-user lookup until a later one starts."""
+        self.lookups += 1
+        if not self.overtaken:
+            return
+        if self.lookups == 1:
+            await asyncio.wait_for(self.later_lookup.wait(), timeout=5)
+        else:
+            self.later_lookup.set()
 
     def check(self, operation: str) -> None:
         """Raise when the scenario makes this operation fail."""
@@ -90,6 +104,7 @@ class AccessDatabase:
     async def get_blocked_ids(self) -> set[int]:
         """Return configured blocked users."""
         self.scenario.check("get_blocked_ids")
+        await self.scenario.overtake()
         return self.blocked_user_ids
 
     async def get_admin_ids(self) -> set[int]:

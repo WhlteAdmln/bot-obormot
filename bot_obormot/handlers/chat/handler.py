@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from aiogram import Router
 
 from bot_obormot.handlers.chat.texts import PENDING_REQUESTS_MESSAGE
+from bot_obormot.services.arrival import ORDER_FLAG
 from bot_obormot.services.chat.errors.handler import handle_chat_error
 from bot_obormot.services.chat.formatting import (
     prepare_response,
@@ -41,6 +42,7 @@ from bot_obormot.settings import get_settings
 if TYPE_CHECKING:
     from aiogram.types import Message
 
+    from bot_obormot.services.arrival import ArrivalTurn
     from bot_obormot.services.chat.aggregation import MessageAggregator
     from bot_obormot.services.chat.input import MessageInfo
     from bot_obormot.services.chat.locks import UserLocks
@@ -163,6 +165,20 @@ def _reply_target(
     return reply_to
 
 
+async def _register_in_turn(
+    message: Message,
+    user_id: int,
+    aggregator: MessageAggregator,
+    arrival: ArrivalTurn,
+) -> asyncio.Future[str] | None:
+    """Register the text once the earlier messages of the user are registered."""
+    await arrival.wait()
+    try:
+        return await aggregator.register(message, user_id)
+    finally:
+        arrival.release()
+
+
 async def handle_message(
     message: Message,
     settings: Settings | None = None,
@@ -170,6 +186,7 @@ async def handle_message(
     llm_client: LLMClient,
     database: Database,
     chat_runtime: ChatRuntime,
+    arrival: ArrivalTurn,
 ) -> None:
     """Processes an incoming chat message and streams the LLM reply."""
     if settings is None:
@@ -187,12 +204,16 @@ async def handle_message(
     pending_text: asyncio.Future[str] | None = None
 
     if _is_plain_text(info):
-        pending_text = await chat_runtime.message_aggregator.register(message, user_id)
+        pending_text = await _register_in_turn(
+            message, user_id, chat_runtime.message_aggregator, arrival
+        )
 
         # This is a continuation of the previous part.
         # It will be handled by the handler for the first message.
         if pending_text is None:
             return
+    else:
+        arrival.release()
 
     if chat_runtime.user_locks.pending(user_id) >= MAX_PENDING_PER_USER:
         await message.answer(PENDING_REQUESTS_MESSAGE)
@@ -252,7 +273,9 @@ async def handle_message(
 def create_router(runtime: ChatRuntime) -> Router:
     """Build a router whose chat message handler serves one bot's runtime."""
     router = Router()
-    router.message.register(partial(handle_message, chat_runtime=runtime))
+    router.message.register(
+        partial(handle_message, chat_runtime=runtime), flags={ORDER_FLAG: True}
+    )
     return router
 
 

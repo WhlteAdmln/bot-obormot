@@ -9,10 +9,13 @@ import logging
 from aiogram import Bot, Dispatcher
 
 from bot_obormot.app.background.image_cleanup import periodic_image_cleanup
+from bot_obormot.middlewares.update_tasks import UpdateTaskMiddleware
 from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
 
 logger = logging.getLogger("bot_obormot.main")
+
+SHUTDOWN_TIMEOUT = 20.0
 
 
 async def _poll_with_cleanup_task(
@@ -20,7 +23,9 @@ async def _poll_with_cleanup_task(
     dispatcher: Dispatcher,
     database: Database,
 ) -> None:
-    """Run polling next to the periodic image cleanup task and stop the task."""
+    """Run polling next to the image cleanup, then finish handlers and the task."""
+    update_tasks = UpdateTaskMiddleware(SHUTDOWN_TIMEOUT)
+    dispatcher.update.outer_middleware(update_tasks)
     image_cleanup_task = asyncio.create_task(
         periodic_image_cleanup(database),
         name="image_cleanup",
@@ -33,6 +38,7 @@ async def _poll_with_cleanup_task(
             close_bot_session=False,
         )
     finally:
+        await update_tasks.drain()
         image_cleanup_task.cancel()
         await asyncio.gather(
             image_cleanup_task,

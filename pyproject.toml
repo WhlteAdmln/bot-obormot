@@ -216,7 +216,7 @@ source = ["bot_obormot"]
 show_missing = true
 skip_covered = true
 fail_under = 92.1
-exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", '\.\.\.']
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", '^\s*\.\.\.\s*$']
 
 [tool.deptry]
 optional_dependencies_dev_groups = ["dev", "test"]

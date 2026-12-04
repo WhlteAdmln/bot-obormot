@@ -43,6 +43,24 @@ def fixture_user_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return user_dir
 
 
+@pytest.fixture(name="program")
+def fixture_program(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Place an executable bot-obormot next to a fake running interpreter."""
+    directory = tmp_path / "venv" / "bin"
+    directory.mkdir(parents=True)
+    program = directory / "bot-obormot"
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    monkeypatch.setattr(cli.sys, "executable", str(directory / "python3"))
+    return program
+
+
+@pytest.fixture(name="missing_program")
+def fixture_missing_program(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Point the running interpreter at a directory without bot-obormot."""
+    monkeypatch.setattr(cli.sys, "executable", str(tmp_path / "bare" / "python3"))
+
+
 @pytest.fixture(name="received_env_files")
 def fixture_received_env_files(monkeypatch: pytest.MonkeyPatch) -> list[Path | None]:
     """Replace the bot runner and record the env file of every run."""
@@ -507,21 +525,22 @@ def test_doctor_quiet_hides_ok_lines(capsys: pytest.CaptureFixture[str]) -> None
     assert capsys.readouterr().out == expected_out, "quiet doctor printed OK lines"
 
 
-@pytest.mark.usefixtures("home")
+@pytest.mark.usefixtures("home", "program")
 def test_service_install_print_only_returns_zero() -> None:
     actual = cli.main(["service", "install", "--print"])
     assert actual == 0, "printing the unit must succeed"
 
 
+@pytest.mark.usefixtures("home")
 def test_service_install_print_only_prints_the_command(
-    capsys: pytest.CaptureFixture[str], home: Path
+    capsys: pytest.CaptureFixture[str], program: Path
 ) -> None:
     cli.main(["service", "install", "--print"])
-    expected_line = f'ExecStart="{home}/.venv/bin/bot-obormot" run'
+    expected_line = f'ExecStart="{program}" run'
     assert expected_line in capsys.readouterr().out, "the unit runs a wrong command"
 
 
-@pytest.mark.usefixtures("home")
+@pytest.mark.usefixtures("home", "program")
 def test_service_install_print_only_sets_the_home_variable(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -530,19 +549,20 @@ def test_service_install_print_only_sets_the_home_variable(
     assert home_variable in capsys.readouterr().out, "the unit misses the home"
 
 
+@pytest.mark.usefixtures("program")
 def test_service_install_print_only_writes_nothing(home: Path) -> None:
     cli.main(["service", "install", "--print"])
     created = (home / ".config").exists()
     assert created is False, "printing the unit wrote files"
 
 
-@pytest.mark.usefixtures("home", "user_home")
+@pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_install_returns_zero() -> None:
     actual = cli.main(["service", "install"])
     assert actual == 0, "installing the unit must succeed"
 
 
-@pytest.mark.usefixtures("home")
+@pytest.mark.usefixtures("home", "program")
 def test_service_install_writes_the_user_unit(user_home: Path) -> None:
     cli.main(["service", "install"])
     unit = user_home / ".config" / "systemd" / "user" / "bot-obormot.service"
@@ -558,7 +578,7 @@ def test_service_install_writes_the_user_unit(user_home: Path) -> None:
     ],
     ids=["note", "reload", "enable"],
 )
-@pytest.mark.usefixtures("home", "user_home")
+@pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_install_prints_commands(
     capsys: pytest.CaptureFixture[str], expected_text: str
 ) -> None:
@@ -566,13 +586,44 @@ def test_service_install_prints_commands(
     assert expected_text in capsys.readouterr().out, "an install hint is missing"
 
 
-@pytest.mark.usefixtures("home", "user_home")
+@pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_install_refuses_an_existing_unit() -> None:
     cli.main(["service", "install"])
     expected_code = 2
     with pytest.raises(SystemExit) as exit_info:
         cli.main(["service", "install"])
     assert exit_info.value.code == expected_code, "a second install must exit with 2"
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [["service", "install"], ["service", "install", "--print"]],
+    ids=["install", "print"],
+)
+@pytest.mark.usefixtures("home", "user_home", "missing_program")
+def test_service_install_refuses_a_missing_program(arguments: list[str]) -> None:
+    expected_code = 2
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(arguments)
+    assert exit_info.value.code == expected_code, "a missing program must exit with 2"
+
+
+@pytest.mark.usefixtures("home", "missing_program")
+def test_service_install_names_the_missing_program(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["service", "install", "--print"])
+    expected = str(tmp_path / "bare" / "bot-obormot")
+    assert expected in capsys.readouterr().err, "the error does not name the program"
+
+
+@pytest.mark.usefixtures("home", "user_home", "missing_program")
+def test_service_install_without_a_program_writes_no_unit(user_home: Path) -> None:
+    with pytest.raises(SystemExit):
+        cli.main(["service", "install"])
+    created = (user_home / ".config").exists()
+    assert created is False, "a unit was written for a missing program"
 
 
 @pytest.mark.usefixtures("home", "user_home")
@@ -590,7 +641,7 @@ def test_service_uninstall_without_a_unit_says_so(
     assert no_unit_note in capsys.readouterr().out, "the missing unit is not reported"
 
 
-@pytest.mark.usefixtures("home", "user_home")
+@pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_uninstall_removes_the_unit_and_returns_zero() -> None:
     cli.main(["service", "install"])
     actual = cli.main(["service", "uninstall"])
@@ -602,7 +653,7 @@ def test_service_uninstall_removes_the_unit_and_returns_zero() -> None:
     ["was not stopped", "disable --now bot-obormot.service"],
     ids=["note", "disable"],
 )
-@pytest.mark.usefixtures("home", "user_home")
+@pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_uninstall_prints_commands(
     capsys: pytest.CaptureFixture[str], expected_text: str
 ) -> None:

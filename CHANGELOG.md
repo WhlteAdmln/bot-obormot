@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#346](https://github.com/WhlteAdmln/bot-obormot/issues/346) `service install` writes a unit that starts the `bot-obormot` of the installation that ran it and refuses when that program is missing, so a source install no longer gets a unit with a missing program.
 - [#345](https://github.com/WhlteAdmln/bot-obormot/issues/345) The coverage gate measures functions whose lines contain `...`, since only stub bodies are excluded from the coverage report.
 - [#344](https://github.com/WhlteAdmln/bot-obormot/issues/344) The database stores images by their name inside the images directory and migrates the absolute paths of earlier versions, so moving the home directory no longer deletes the images of the history.
 - [#343](https://github.com/WhlteAdmln/bot-obormot/issues/343) A network error or timeout while downloading a file from Telegram asks the user to send the file again instead of reporting an unexpected error.

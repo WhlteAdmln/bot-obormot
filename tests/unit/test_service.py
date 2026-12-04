@@ -16,9 +16,11 @@ def _golden(name: str) -> str:
     return (UNITS / name).read_text(encoding="utf-8")
 
 
-def _render_refusal(home: Path, mode: str = "user") -> str:
+def _render_refusal(
+    home: Path, mode: str = "user", program: Path = Path("/opt/obormot/bot-obormot")
+) -> str:
     try:
-        service.render_service_unit(home, mode=mode)  # type: ignore[arg-type]  # invalid mode
+        service.render_service_unit(home, mode=mode, program=program)  # type: ignore[arg-type]  # invalid mode
     except ValueError as error:
         return str(error)
     return ""
@@ -27,9 +29,20 @@ def _render_refusal(home: Path, mode: str = "user") -> str:
 def _install_refusal(unit_directory: Path) -> str:
     try:
         service.install_service_unit(
-            Path("/srv/bot-obormot"), mode="user", unit_directory=unit_directory
+            Path("/srv/bot-obormot"),
+            mode="user",
+            program=Path("/srv/bot-obormot/.venv/bin/bot-obormot"),
+            unit_directory=unit_directory,
         )
     except FileExistsError as error:
+        return str(error)
+    return ""
+
+
+def _program_refusal(interpreter: Path) -> str:
+    try:
+        service.installed_program(interpreter)
+    except FileNotFoundError as error:
         return str(error)
     return ""
 
@@ -46,7 +59,9 @@ def _install_refusal(unit_directory: Path) -> str:
 def test_render_matches_the_golden_unit(
     home: str, mode: service.ServiceMode, golden: str
 ) -> None:
-    unit = service.render_service_unit(Path(home), mode=mode)
+    unit = service.render_service_unit(
+        Path(home), mode=mode, program=Path(home) / ".venv" / "bin" / "bot-obormot"
+    )
     assert unit == _golden(golden), "the unit differs from the golden file"
 
 
@@ -58,6 +73,61 @@ def test_render_matches_the_golden_unit(
 def test_render_rejects_a_relative_home(home: Path) -> None:
     expected = "The bot-obormot home directory must be an absolute path."
     assert _render_refusal(home) == expected, "a relative home must be refused"
+
+
+def test_render_starts_the_given_program() -> None:
+    unit = service.render_service_unit(
+        Path("/home/mira/bot-obormot"),
+        mode="user",
+        program=Path("/home/mira/src/obormot/.venv/bin/bot-obormot"),
+    )
+    expected = 'ExecStart="/home/mira/src/obormot/.venv/bin/bot-obormot" run'
+    assert expected in unit, "the unit does not start the given program"
+
+
+@pytest.mark.parametrize(
+    "program",
+    [Path("bot-obormot"), Path(".venv/bin/bot-obormot")],
+    ids=["bare", "relative"],
+)
+def test_render_rejects_a_relative_program(program: Path) -> None:
+    expected = "The bot-obormot program must be an absolute path"
+    assert _render_refusal(Path("/srv/ob"), program=program) == expected, (
+        "a relative program must be refused"
+    )
+
+
+def test_installed_program_is_next_to_the_interpreter(tmp_path: Path) -> None:
+    program = tmp_path / "bot-obormot"
+    program.write_text("#!/bin/sh\n", encoding="utf-8")
+    program.chmod(0o755)
+    actual = service.installed_program(tmp_path / "python3.12")
+    assert actual == program, "the program next to the interpreter was not found"
+
+
+def test_installed_program_refuses_a_missing_program(tmp_path: Path) -> None:
+    expected = f"Program {tmp_path / 'bot-obormot'} is missing or not executable"
+    assert _program_refusal(tmp_path / "python3") == expected, (
+        "a missing program must be refused"
+    )
+
+
+def test_installed_program_refuses_a_program_that_cannot_run(tmp_path: Path) -> None:
+    program = tmp_path / "bot-obormot"
+    program.write_text("print(1)\n", encoding="utf-8")
+    program.chmod(0o644)
+    expected = f"Program {program} is missing or not executable"
+    assert _program_refusal(tmp_path / "python") == expected, (
+        "a program without the execute bit must be refused"
+    )
+
+
+def test_installed_program_refuses_a_directory(tmp_path: Path) -> None:
+    (tmp_path / "bot-obormot").mkdir(mode=0o755)
+    expected = f"Program {tmp_path / 'bot-obormot'} is missing or not executable"
+    assert _program_refusal(tmp_path / "python") == expected, (
+        "a directory must not count as the program"
+    )
 
 
 @pytest.mark.parametrize(
@@ -83,7 +153,10 @@ def test_render_rejects_control_characters_in_the_home(home: str) -> None:
 
 def test_install_writes_the_rendered_unit(tmp_path: Path) -> None:
     unit_path = service.install_service_unit(
-        Path("/srv/bot-obormot"), mode="user", unit_directory=tmp_path / "units"
+        Path("/srv/bot-obormot"),
+        mode="user",
+        program=Path("/srv/bot-obormot/.venv/bin/bot-obormot"),
+        unit_directory=tmp_path / "units",
     )
     expected = _golden("user.service").replace(
         "/home/alice/bot-obormot", "/srv/bot-obormot"
@@ -93,7 +166,10 @@ def test_install_writes_the_rendered_unit(tmp_path: Path) -> None:
 
 def test_install_writes_the_unit_with_mode_644(tmp_path: Path) -> None:
     unit_path = service.install_service_unit(
-        Path("/opt/obormot"), mode="system", unit_directory=tmp_path
+        Path("/opt/obormot"),
+        mode="system",
+        program=Path("/opt/obormot/.venv/bin/bot-obormot"),
+        unit_directory=tmp_path,
     )
     expected = 0o644
     assert unit_path.stat().st_mode & 0o777 == expected, "the unit must have mode 644"
@@ -101,7 +177,10 @@ def test_install_writes_the_unit_with_mode_644(tmp_path: Path) -> None:
 
 def test_install_leaves_only_the_unit_in_its_directory(tmp_path: Path) -> None:
     unit_path = service.install_service_unit(
-        Path("/srv/bot-obormot"), mode="user", unit_directory=tmp_path / "units"
+        Path("/srv/bot-obormot"),
+        mode="user",
+        program=Path("/srv/bot-obormot/.venv/bin/bot-obormot"),
+        unit_directory=tmp_path / "units",
     )
     expected = [tmp_path / "units" / service.UNIT_NAME]
     assert list(unit_path.parent.iterdir()) == expected, "no temporary file may stay"
@@ -134,7 +213,11 @@ def test_install_refuses_a_dangling_symlink_without_force(tmp_path: Path) -> Non
 def test_install_with_force_saves_a_backup(tmp_path: Path) -> None:
     (tmp_path / service.UNIT_NAME).write_text("old", encoding="utf-8")
     service.install_service_unit(
-        Path("/srv/bot-obormot"), mode="user", force=True, unit_directory=tmp_path
+        Path("/srv/bot-obormot"),
+        mode="user",
+        program=Path("/srv/bot-obormot/.venv/bin/bot-obormot"),
+        force=True,
+        unit_directory=tmp_path,
     )
     backup = tmp_path / f"{service.UNIT_NAME}.bak"
     expected = "old"
@@ -145,7 +228,11 @@ def test_install_with_force_replaces_the_unit(tmp_path: Path) -> None:
     unit_path = tmp_path / service.UNIT_NAME
     unit_path.write_text("old", encoding="utf-8")
     service.install_service_unit(
-        Path("/srv/bot-obormot"), mode="user", force=True, unit_directory=tmp_path
+        Path("/srv/bot-obormot"),
+        mode="user",
+        program=Path("/srv/bot-obormot/.venv/bin/bot-obormot"),
+        force=True,
+        unit_directory=tmp_path,
     )
     exec_start_key = "ExecStart="
     assert exec_start_key in unit_path.read_text(encoding="utf-8"), (

@@ -64,8 +64,10 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 .venv/bin/bot-obormot run
 ```
 
-To run the bot under systemd, use `bot-obormot service install` (add `--system`
-for a system unit). It only writes the unit; you enable and start it yourself.
+To run the bot under systemd, use `.venv/bin/bot-obormot service install` (add
+`--system` for a system unit). It only writes the unit; you enable and start it
+yourself. The unit starts the `bot-obormot` of the virtual environment that ran
+the command, and the command stops with an error when that program is missing.
 
 ## Configuration
 

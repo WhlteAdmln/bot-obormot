@@ -28,6 +28,7 @@ from bot_obormot.service import (
     USER_MODE,
     ServiceMode,
     install_service_unit,
+    installed_program,
     render_service_unit,
     uninstall_service_unit,
 )
@@ -267,10 +268,11 @@ def _run_service_command(
 
 def _service_install(args: argparse.Namespace, home: Path, mode: ServiceMode) -> int:
     """Print or install the unit and show the next commands."""
+    program = installed_program(Path(sys.executable))
     if args.print_unit:
-        sys.stdout.write(render_service_unit(home, mode=mode))
+        sys.stdout.write(render_service_unit(home, mode=mode, program=program))
         return 0
-    unit_path = install_service_unit(home, mode=mode, force=args.force)
+    unit_path = install_service_unit(home, mode=mode, program=program, force=args.force)
     sys.stdout.write(f"Installed {mode} systemd unit: {unit_path}\n")
     sys.stdout.write("The service was not enabled or started. When ready, run:\n")
     for command in _systemctl_commands(

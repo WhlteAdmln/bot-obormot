@@ -53,4 +53,4 @@ After the probe of `auto` chose exact counting, a failed `/apply-template` or `/
 | vLLM | Use `estimate` or `auto`. The context size comes from `max_model_len`. |
 | Other OpenAI-compatible servers | Set `LLM_CONTEXT_SIZE` and use `estimate`. |
 
-Run `bot-obormot doctor` to check that the server answers on `/models`.
+Run `bot-obormot doctor` to check that the server answers on `/models`; a server without `/models` gets a warning, since the endpoint is optional.

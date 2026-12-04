@@ -45,6 +45,7 @@ def configure_dispatcher(
         dispatcher.workflow_data["llm_client"] = llm_client
     if message_aggregator is None:
         message_aggregator = MessageAggregator()
+    dispatcher.workflow_data["message_aggregator"] = message_aggregator
     if database is not None:
         dispatcher.workflow_data["database"] = database
     if user_locks is None:

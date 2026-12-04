@@ -15,6 +15,8 @@ from aiogram.types import Message
 from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, PROMPT_STATUS_MESSAGE_KEY
 from bot_obormot.fsm.states import PromptStates
 from bot_obormot.handlers.prompt import texts
+from bot_obormot.services.arrival import ORDER_FLAG, ArrivalTurn
+from bot_obormot.services.chat.aggregation import MessageAggregator
 from bot_obormot.services.database import Database
 
 if TYPE_CHECKING:
@@ -132,29 +134,42 @@ async def cmd_prompt_set(message: Message, state: FSMContext) -> None:
     await track_message(state, response)
 
 
-async def save_prompt(message: Message, state: FSMContext, database: Database) -> None:
+def _prompt_error(prompt: str) -> str | None:
+    """Return the error text for an empty or too long prompt."""
+    if not prompt:
+        return texts.PROMPT_EMPTY_ERROR
+    if len(prompt) > MAX_SYSTEM_PROMPT_LENGTH:
+        return texts.PROMPT_TOO_LONG_ERROR.format(max_length=MAX_SYSTEM_PROMPT_LENGTH)
+    return None
+
+
+async def save_prompt(
+    message: Message,
+    state: FSMContext,
+    database: Database,
+    message_aggregator: MessageAggregator,
+    arrival: ArrivalTurn,
+) -> None:
     """Validates and saves the personal system prompt sent by the user."""
     if message.text is None or message.from_user is None:
         return
 
-    prompt = message.text.strip()
+    await arrival.wait()
+    try:
+        pending = await message_aggregator.register(message, message.from_user.id)
+    finally:
+        arrival.release()
 
-    if not prompt:
+    if pending is None:
         await track_message(state, message)
-        await send_prompt_status(
-            message,
-            state,
-            texts.PROMPT_EMPTY_ERROR,
-        )
         return
 
-    if len(prompt) > MAX_SYSTEM_PROMPT_LENGTH:
+    prompt = (await pending).strip()
+    error = _prompt_error(prompt)
+
+    if error is not None:
         await track_message(state, message)
-        await send_prompt_status(
-            message,
-            state,
-            texts.PROMPT_TOO_LONG_ERROR.format(max_length=MAX_SYSTEM_PROMPT_LENGTH),
-        )
+        await send_prompt_status(message, state, error)
         return
 
     await database.set_system_prompt(message.from_user.id, prompt)
@@ -232,6 +247,7 @@ def create_router() -> Router:
         PromptStates.waiting_for_prompt,
         F.text,
         ~F.text.startswith("/"),
+        flags={ORDER_FLAG: True},
     )
     router.message.register(cmd_prompt_reset, Command("prompt_reset"))
     router.message.register(

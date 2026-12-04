@@ -66,6 +66,8 @@ async def test_handlers_ignore_messages_without_sender(
         await handler(message, state, settings, database)
     elif handler in (cmd_forget_me, cmd_history_clear):
         await handler(message, state, database, UserLocks())
+    elif handler is save_prompt:
+        await handler(message, state, database, SimpleNamespace(), SimpleNamespace())
     else:
         await handler(message, state, database)
 

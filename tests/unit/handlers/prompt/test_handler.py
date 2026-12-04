@@ -3,6 +3,7 @@
 
 """Tests for prompt handler."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -11,9 +12,19 @@ from aiogram.methods import (
     DeleteMessage,
 )
 
-from tests.support.dispatcher import SETTINGS, AccessDatabase, feed_command, sent_texts
+from bot_obormot.services.chat.aggregation import aggregator as aggregator_module
+from tests.support.dispatcher import (
+    SETTINGS,
+    AccessDatabase,
+    DatabaseScenario,
+    feed_command,
+    sent_texts,
+)
 from tests.support.telegram import (
     FakeTelegramSession,
+    deleted_messages,
+    make_message,
+    make_update,
 )
 
 
@@ -395,3 +406,93 @@ async def test_prompt_commands_are_denied_without_access(
 
     expected_texts = ["⛔ У тебя нет доступа к этому боту."]
     assert sent_texts(session) == expected_texts, "a user without access was served"
+
+
+async def _feed_split_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+    runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    user_id: int,
+    parts: list[tuple[int, str]],
+    database: AccessDatabase | None = None,
+) -> FakeTelegramSession:
+    monkeypatch.setattr(aggregator_module, "MESSAGE_AGGREGATION_WINDOW", 0.05)
+    dispatcher, bot, session = runtime
+    await feed_command(runtime, user_id, "/prompt_set")
+    if database is not None:
+        database.scenario = DatabaseScenario(overtaken=True)
+    await asyncio.gather(
+        *(
+            dispatcher.feed_update(
+                bot,
+                make_update(
+                    message=make_message(
+                        message_id=message_id, user_id=user_id, text=text
+                    )
+                ),
+            )
+            for message_id, text in parts
+        )
+    )
+    return session
+
+
+@pytest.mark.asyncio
+async def test_prompt_save_keeps_no_part_of_a_split_prompt_over_the_limit(
+    monkeypatch: pytest.MonkeyPatch,
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000031
+    parts = [(41, "Будь краток. " * 315), (42, "Отвечай по-латыни. " * 37)]
+    await _feed_split_prompt(monkeypatch, dispatcher_runtime, user_id, parts)
+    expected_empty: dict[int, str] = {}
+    assert access_database.user_prompts == expected_empty, "a split part was saved"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_prompt_save_rejects_a_split_prompt_over_the_limit_once(
+    monkeypatch: pytest.MonkeyPatch,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000032
+    parts = [(73, "Пиши без смайликов! " * 204), (74, "И без канцелярита. " * 61)]
+    session = await _feed_split_prompt(monkeypatch, dispatcher_runtime, user_id, parts)
+    expected_texts = [
+        (
+            "✍️ Отправь следующим сообщением новый системный промпт.\n\n"
+            "Максимальная длина — 4000 символов.\n"
+            "Для отмены используй /cancel."
+        ),
+        "Промпт слишком длинный. Максимум 4000 символов.",
+    ]
+    assert sent_texts(session) == expected_texts, "the split prompt was not rejected"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_prompt_cancel_deletes_every_part_of_a_rejected_split_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000033
+    parts = [(108, "Зови меня капитаном. " * 195), (109, "Финал. " * 90)]
+    await _feed_split_prompt(monkeypatch, dispatcher_runtime, user_id, parts)
+    session = await feed_command(dispatcher_runtime, user_id, "/cancel")
+    deleted_ids = {message_id for _, message_id in deleted_messages(session)}
+    assert {108, 109} <= deleted_ids, "a part of the split prompt was not deleted"
+
+
+@pytest.mark.asyncio
+async def test_prompt_save_keeps_no_part_of_a_split_prompt_that_arrived_out_of_order(
+    monkeypatch: pytest.MonkeyPatch,
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000034
+    parts = [(205, "Говори как пират. " * 227), (206, "Без рифм, " * 83)]
+    await _feed_split_prompt(
+        monkeypatch, dispatcher_runtime, user_id, parts, access_database
+    )
+    expected_empty: dict[int, str] = {}
+    assert access_database.user_prompts == expected_empty, "a part was saved"

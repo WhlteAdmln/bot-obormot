@@ -65,9 +65,11 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 .venv/bin/bot-obormot run
 ```
 
-Чтобы запускать бота через systemd, используйте `bot-obormot service install`
+Чтобы запускать бота через systemd, используйте `.venv/bin/bot-obormot service install`
 (для системного unit добавьте `--system`). Команда только записывает unit;
-включать и запускать сервис вы будете сами.
+включать и запускать сервис вы будете сами. Unit запускает `bot-obormot` из того
+виртуального окружения, из которого запущена команда, а если этой программы нет,
+команда завершается с ошибкой.
 
 ## Настройка
 

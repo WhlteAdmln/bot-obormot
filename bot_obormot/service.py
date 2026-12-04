@@ -53,10 +53,22 @@ def default_unit_directory(mode: ServiceMode) -> Path:
     return Path.home() / ".config" / "systemd" / "user"
 
 
-def render_service_unit(home: Path, *, mode: ServiceMode) -> str:
+def installed_program(interpreter: Path) -> Path:
+    """Return the executable bot-obormot installed next to the interpreter."""
+    program = interpreter.parent / "bot-obormot"
+    if not (program.is_file() and os.access(program, os.X_OK)):
+        message = f"Program {program} is missing or not executable"
+        raise FileNotFoundError(message)
+    return program
+
+
+def render_service_unit(home: Path, *, mode: ServiceMode, program: Path) -> str:
     """Render a systemd unit without filesystem or system side effects."""
     if not home.is_absolute():
         message = "The bot-obormot home directory must be an absolute path."
+        raise ValueError(message)
+    if not program.is_absolute():
+        message = "The bot-obormot program must be an absolute path"
         raise ValueError(message)
     if mode not in {USER_MODE, SYSTEM_MODE}:
         message = f"Unsupported systemd service mode: {mode}"
@@ -66,7 +78,7 @@ def render_service_unit(home: Path, *, mode: ServiceMode) -> str:
     if mode == SYSTEM_MODE:
         directives.extend(("User=bot-obormot", "Group=bot-obormot"))
 
-    executable = _quote_systemd_value(str(home / ".venv" / "bin" / "bot-obormot"))
+    executable = _quote_systemd_value(str(program))
     directives.extend(
         (
             f"WorkingDirectory={_escape_systemd_path(str(home))}",
@@ -128,6 +140,7 @@ def install_service_unit(
     home: Path,
     *,
     mode: ServiceMode,
+    program: Path,
     force: bool = False,
     unit_directory: Path | None = None,
 ) -> Path:
@@ -144,7 +157,7 @@ def install_service_unit(
         message = f"Systemd unit exists: {unit_path}; pass --force to replace it."
         raise FileExistsError(message)
 
-    content = render_service_unit(home, mode=mode)
+    content = render_service_unit(home, mode=mode, program=program)
     directory.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{UNIT_NAME}.", dir=directory

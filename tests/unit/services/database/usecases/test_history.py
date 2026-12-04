@@ -22,7 +22,7 @@ from tests.support.database_repositories import USER_ID
 async def _first_image_path(database: Database) -> Path:
     cursor = await database.connection.execute("SELECT file_path FROM message_media")
     row = await cursor.fetchone()
-    return Path(row["file_path"])
+    return database.images_dir / row["file_path"]
 
 
 def _jpeg_frames(count: int) -> list[bytes]:
@@ -279,7 +279,7 @@ async def test_history_keeps_image_parts_when_contact_sheet_creation_fails(
         media=[b"frame-one", b"frame-two"],
     )
 
-    def read_invalid_image(_image_path: Path, _mime_type: str) -> str:
+    def read_invalid_image(_stored: str, _mime_type: str) -> str:
         return "invalid-data-url"
 
     history = await history_usecase.get_history(
@@ -314,7 +314,7 @@ async def test_history_skips_images_when_image_read_fails(
     prompt = "Unreadable picture question"
     await test_db.add_exchange(USER_ID, prompt, "Answer", media=[b"image-bytes"])
 
-    def fail_read_image(_image_path: Path, _mime_type: str) -> str:
+    def fail_read_image(_stored: str, _mime_type: str) -> str:
         msg = "Image read failed"
         raise error_type(msg)
 
@@ -348,7 +348,7 @@ async def test_history_logs_a_warning_when_image_read_fails(
         USER_ID, "Broken picture", "Reply", media=[b"broken-image-bytes"]
     )
 
-    def fail_read_image(_image_path: Path, _mime_type: str) -> str:
+    def fail_read_image(_stored: str, _mime_type: str) -> str:
         msg = "Image read failed"
         raise error_type(msg)
 

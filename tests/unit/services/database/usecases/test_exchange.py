@@ -206,3 +206,14 @@ async def test_add_exchange_leaves_no_images_after_image_failures(
     expected_empty: list[Path] = []
     images = list(test_db.images_dir.iterdir())
     assert images == expected_empty, "an image file was left behind"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_stores_the_image_name_relative_to_the_images_dir(
+    test_db: Database,
+) -> None:
+    await test_db.add_exchange(USER_ID, "Глянь", "Гляжу", media=[b"jpeg-bytes"])
+    cursor = await test_db.connection.execute("SELECT file_path FROM message_media")
+    stored = (await cursor.fetchone())["file_path"]
+    expected = next(test_db.images_dir.iterdir()).name
+    assert stored == expected, "the image is not stored by its name"

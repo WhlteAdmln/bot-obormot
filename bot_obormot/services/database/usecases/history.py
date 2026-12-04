@@ -18,7 +18,10 @@ from bot_obormot.common.llm_messages import (
     ImageURLPart,
     MessageContent,
 )
-from bot_obormot.services.database.files.image_storage import is_managed_image
+from bot_obormot.services.database.files.image_storage import (
+    is_managed_image,
+    locate_image,
+)
 from bot_obormot.services.database.repositories import (
     history_limits,
     messages,
@@ -26,7 +29,7 @@ from bot_obormot.services.database.repositories import (
 )
 from bot_obormot.services.media.contact_sheet import build_contact_sheet
 
-ImageReader = Callable[[Path, str], str]
+ImageReader = Callable[[str, str], str]
 ImageDeleter = Callable[[Path], None]
 
 
@@ -123,19 +126,18 @@ async def _read_image_part(
     if not file_path:
         return None
 
-    image_path = Path(file_path)
     mime_type = row["mime_type"] or "image/jpeg"
 
     try:
         data_url = await asyncio.to_thread(
             read_image_as_base64,
-            image_path,
+            file_path,
             mime_type,
         )
     except FileNotFoundError:
-        logger.warning("History image not found: %s", image_path)
+        logger.warning("History image not found: %s", file_path)
     except OSError:
-        logger.exception("Could not read history image: %s", image_path)
+        logger.exception("Could not read history image: %s", file_path)
     else:
         return {"type": "image_url", "image_url": {"url": data_url}}
     return None
@@ -180,7 +182,7 @@ async def reset_history(
     user_id: int,
     delete_image: ImageDeleter,
     logger: logging.Logger,
-    images_dir: Path | None = None,
+    images_dir: Path,
 ) -> None:
     """Delete the user's history and associated image files."""
     rows = await messages.fetch_user_media_paths(connection, user_id)
@@ -194,7 +196,7 @@ async def forget_user(
     user_id: int,
     delete_image: ImageDeleter,
     logger: logging.Logger,
-    images_dir: Path | None = None,
+    images_dir: Path,
 ) -> None:
     """Delete the user's history, prompt and limit in one transaction, then images."""
     await connection.execute("BEGIN IMMEDIATE")
@@ -210,13 +212,13 @@ async def _delete_images(
     rows: Iterable[sqlite3.Row],
     delete_image: ImageDeleter,
     logger: logging.Logger,
-    images_dir: Path | None,
+    images_dir: Path,
 ) -> None:
     """Delete the image files of removed messages inside the images directory."""
     for row in rows:
-        image_path = Path(row["file_path"])
+        image_path = locate_image(images_dir, row["file_path"])
 
-        if images_dir is not None and not is_managed_image(image_path, images_dir):
+        if not is_managed_image(image_path, images_dir):
             logger.warning("Skipping image outside images directory: %s", image_path)
             continue
 

@@ -4,7 +4,6 @@
 """Conversation history operations of the database facade."""
 
 import asyncio
-from pathlib import Path
 
 from bot_obormot.common.llm_messages import ChatMessage
 from bot_obormot.services.database.decorators import handle_database_errors
@@ -12,6 +11,7 @@ from bot_obormot.services.database.facade.core import DatabaseCore, logger
 from bot_obormot.services.database.files.image_storage import (
     delete_image,
     is_managed_image,
+    locate_image,
     read_image_as_base64,
 )
 from bot_obormot.services.database.repositories import (
@@ -84,7 +84,7 @@ class HistoryOperations(DatabaseCore):
         )
 
         for file_path in paths:
-            image_path = Path(file_path)
+            image_path = locate_image(self.images_dir, file_path)
             if is_managed_image(image_path, self.images_dir):
                 await asyncio.to_thread(delete_image, image_path)
 
@@ -101,9 +101,13 @@ class HistoryOperations(DatabaseCore):
             user_id,
             limit,
             max_images,
-            read_image_as_base64,
+            self._read_image,
             logger,
         )
+
+    def _read_image(self, stored: str, mime_type: str) -> str:
+        """Read a stored image as a data URL."""
+        return read_image_as_base64(locate_image(self.images_dir, stored), mime_type)
 
     @handle_database_errors
     async def cleanup_old_images(

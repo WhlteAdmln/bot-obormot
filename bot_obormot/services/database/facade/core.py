@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Self, cast
 from bot_obormot.errors import DatabaseError
 from bot_obormot.services.database.connection import open_connection
 from bot_obormot.services.database.decorators import handle_database_errors
+from bot_obormot.services.database.migrations import apply_migrations
 from bot_obormot.services.database.schema import create_schema
 from bot_obormot.settings import Settings
 
@@ -77,7 +78,7 @@ class DatabaseCore:
         self.connection = await open_connection(self.settings.DATABASE_PATH)
 
         await create_schema(self.connection)
-
+        await apply_migrations(self.connection)
         await self.connection.commit()
 
         logger.info("SQLite database initialized")

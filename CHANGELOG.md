@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- [#392](https://github.com/WhlteAdmln/bot-obormot/issues/392) The tests of `run_application` live in `tests/unit/app/test_lifecycle.py`, the test file that mirrors `bot_obormot/app/lifecycle.py`.
+
 ### Fixed
 
 - [#343](https://github.com/WhlteAdmln/bot-obormot/issues/343) A network error or timeout while downloading a file from Telegram asks the user to send the file again instead of reporting an unexpected error.

@@ -99,6 +99,16 @@ def test_load_settings_disables_the_backends_when_no_url_is_configured(
     assert actual == expected, f"{attribute} is not the disabled default"
 
 
+@pytest.mark.parametrize(("maximum", "expected"), [("11", 11), ("47", 30)])
+def test_load_settings_keeps_the_default_history_limit_within_the_maximum(
+    maximum: str, expected: int
+) -> None:
+    environ = {"SUPERVISOR_ID": "7", "MAX_HISTORY_EXCHANGES": maximum}
+    settings = load_settings(environ)
+    actual = settings.DEFAULT_HISTORY_EXCHANGES
+    assert actual == expected, "the default history limit exceeds the maximum"
+
+
 @pytest.mark.parametrize(
     ("name", "value", "attribute", "expected"),
     [

@@ -89,6 +89,10 @@ class _SettingsLoader:
         """Build settings and raise one error containing all invalid values."""
         defaults = self.defaults
         system_prompt_path = self._read_system_prompt_path()
+        maximum = self.reader.read_int(
+            "MAX_HISTORY_EXCHANGES",
+            defaults.MAX_HISTORY_EXCHANGES,
+        )
 
         result = Settings(
             BOT_TOKEN=self.reader.read_str(
@@ -144,11 +148,11 @@ class _SettingsLoader:
                 "LLM_MAX_CONCURRENT_GENERATIONS",
                 defaults.LLM_MAX_CONCURRENT_GENERATIONS,
             ),
-            DEFAULT_HISTORY_EXCHANGES=defaults.DEFAULT_HISTORY_EXCHANGES,
-            MAX_HISTORY_EXCHANGES=self.reader.read_int(
-                "MAX_HISTORY_EXCHANGES",
-                defaults.MAX_HISTORY_EXCHANGES,
+            DEFAULT_HISTORY_EXCHANGES=min(
+                defaults.DEFAULT_HISTORY_EXCHANGES,
+                maximum,
             ),
+            MAX_HISTORY_EXCHANGES=maximum,
             MAX_STORED_EXCHANGES=self.reader.read_int(
                 "MAX_STORED_EXCHANGES",
                 defaults.MAX_STORED_EXCHANGES,

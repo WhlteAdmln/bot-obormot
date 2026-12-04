@@ -76,6 +76,11 @@ jobs:
             exit 1
           fi
 
+          if ! python -c 'import sys; from packaging.version import Version; Version(sys.argv[1])' "$RELEASE_VERSION" 2>/dev/null; then
+            echo "Invalid version: ${RELEASE_VERSION} is not a Python package version (PEP 440), so setuptools cannot build it." >&2
+            exit 1
+          fi
+
           tag="v${RELEASE_VERSION}"
           project_version="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
           if [[ "$project_version" != "$RELEASE_VERSION" ]]; then
@@ -110,9 +115,7 @@ jobs:
             "$RUNNER_TEMP/release-notes.md"
 
       - name: Build source distribution and wheel
-        env:
-          RELEASE_VERSION: ${{ inputs.version }}
-        run: bash scripts/build_release.sh "$RELEASE_VERSION"
+        run: bash scripts/build_release.sh
 
       - name: Verify release assets
         shell: bash

@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:?usage: build_release.sh VERSION}"
-
-if [[ ! "$VERSION" =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]]; then
-  echo "Invalid release version: $VERSION" >&2
-  exit 2
-fi
-
 PROJECT_NAME="$(sed -n 's/^name = "\(.*\)"$/\1/p' pyproject.toml | head -n 1)"
 if [[ -z "$PROJECT_NAME" ]]; then
   echo "Could not read the project name from pyproject.toml." >&2
   exit 1
 fi
 DIST_NAME="${PROJECT_NAME//-/_}"
-SDIST_ROOT="${DIST_NAME}-${VERSION}"
 
 mkdir -p dist
 rm -f "dist/${DIST_NAME}"-*.zip "dist/${DIST_NAME}"-*.tar.gz "dist/${DIST_NAME}"-*.whl \
@@ -34,6 +26,7 @@ if [[ ${#wheels[@]} -ne 1 ]]; then
   exit 1
 fi
 
+SDIST_ROOT="$(basename "${sdists[0]}" .tar.gz)"
 sdist_files="$(tar -tzf "${sdists[0]}")"
 if ! grep -Fx "${SDIST_ROOT}/.env.example" <<< "$sdist_files" > /dev/null; then
   echo "Source distribution is missing .env.example." >&2

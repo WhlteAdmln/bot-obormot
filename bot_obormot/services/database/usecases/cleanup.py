@@ -14,6 +14,7 @@ import aiosqlite
 from bot_obormot.services.database.files.image_storage import (
     delete_image,
     list_image_files,
+    locate_image,
 )
 from bot_obormot.services.database.files.image_storage import (
     is_managed_image as is_managed_image_path,
@@ -39,7 +40,11 @@ async def _load_cleanup_targets(
         connection,
         retention_days,
     )
-    old_paths = [Path(row["file_path"]) for row in old_rows if row["file_path"]]
+    old_paths = [
+        locate_image(images_dir, row["file_path"])
+        for row in old_rows
+        if row["file_path"]
+    ]
 
     # Delete only media records; message rows remain in history.
     await media_repository.delete_old_media_records(connection, retention_days)
@@ -49,7 +54,9 @@ async def _load_cleanup_targets(
     )
     referenced_paths = set()
     for file_path in referenced_file_paths:
-        resolved_path = await asyncio.to_thread(Path(file_path).resolve)
+        resolved_path = await asyncio.to_thread(
+            locate_image(images_dir, file_path).resolve
+        )
         referenced_paths.add(resolved_path)
 
     resolved_images_dir = await asyncio.to_thread(images_dir.resolve)

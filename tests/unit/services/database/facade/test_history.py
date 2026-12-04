@@ -4,6 +4,7 @@
 """Tests for the history operations of the database facade."""
 
 import asyncio
+import os
 from dataclasses import replace
 from pathlib import Path
 
@@ -11,13 +12,14 @@ import pytest
 
 from bot_obormot.errors import DatabaseError
 from bot_obormot.services.database import Database
+from tests.support.settings import make_settings
 
 
 async def _latest_image_path(db: Database) -> Path:
     cursor = await db.connection.execute(
         "SELECT file_path FROM message_media ORDER BY id DESC LIMIT 1"
     )
-    return Path((await cursor.fetchone())["file_path"])
+    return db.images_dir / (await cursor.fetchone())["file_path"]
 
 
 async def _image_path_of(db: Database, user_id: int) -> Path:
@@ -26,7 +28,7 @@ async def _image_path_of(db: Database, user_id: int) -> Path:
         "JOIN messages m ON m.id = mm.message_id WHERE m.user_id = ?",
         (user_id,),
     )
-    return Path((await cursor.fetchone())["file_path"])
+    return db.images_dir / (await cursor.fetchone())["file_path"]
 
 
 async def _attach_external_image(db: Database, user_id: int, image: Path) -> None:
@@ -466,3 +468,34 @@ async def test_rolls_back_failed_exchange_with_its_images(test_db: Database) -> 
     expected_empty: list[Path] = []
     remaining_files = list(test_db.images_dir.iterdir())
     assert remaining_files == expected_empty, "a failed exchange left image files"
+
+
+async def _moved_home(tmp_path: Path, user_id: int) -> Database:
+    old_home = tmp_path / "old-home"
+    new_home = tmp_path / "new-home"
+    async with Database(
+        make_settings(DATABASE_PATH=str(old_home / "history.db"))
+    ) as db:
+        await db.add_exchange(user_id, "Что на фото?", "Кот", media=[b"cat-photo"])
+    await asyncio.to_thread(old_home.rename, new_home)
+    for image in new_home.joinpath("images").iterdir():
+        os.utime(image, (86400, 86400))
+    return Database(make_settings(DATABASE_PATH=str(new_home / "history.db")))
+
+
+@pytest.mark.asyncio
+async def test_cleanup_keeps_the_images_after_the_home_moves(tmp_path: Path) -> None:
+    async with await _moved_home(tmp_path, 343434343) as db:
+        await db.cleanup_old_images()
+        remaining = len(list(db.images_dir.iterdir()))
+    assert remaining == 1, "the cleanup deleted an image after the home moved"
+
+
+@pytest.mark.asyncio
+async def test_history_reads_the_image_after_the_home_moves(tmp_path: Path) -> None:
+    user_id = 565656565
+    async with await _moved_home(tmp_path, user_id) as db:
+        history = await db.get_history(user_id)
+    expected_parts = 2
+    parts = len(history[0]["content"])
+    assert parts == expected_parts, "the history lost the image after the home moved"

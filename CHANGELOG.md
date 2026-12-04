@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#344](https://github.com/WhlteAdmln/bot-obormot/issues/344) The database stores images by their name inside the images directory and migrates the absolute paths of earlier versions, so moving the home directory no longer deletes the images of the history.
 - [#343](https://github.com/WhlteAdmln/bot-obormot/issues/343) A network error or timeout while downloading a file from Telegram asks the user to send the file again instead of reporting an unexpected error.
 - [#342](https://github.com/WhlteAdmln/bot-obormot/issues/342) Shutdown waits up to 20 seconds for the running handlers and cancels the rest before it closes the database, the LLM client and the Telegram session, so an answer that is still streaming is finished instead of failing on a closed resource.
 - [#341](https://github.com/WhlteAdmln/bot-obormot/issues/341) `/cancel` outside the prompt dialog says there is nothing to cancel, and text that only starts with a slash goes to the LLM, or becomes the prompt during prompt input, instead of getting "Access denied".

@@ -53,7 +53,7 @@ async def _write_exchange(
             )
             VALUES (?, ?, 'image/jpeg')
             """,
-            (user_message_id, str(image_path)),
+            (user_message_id, image_path.name),
         )
 
     await connection.execute(

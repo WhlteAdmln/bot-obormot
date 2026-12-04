@@ -48,7 +48,7 @@ See [LLM servers](llm-servers.md) for server compatibility.
 | `LLM_CONTEXT_SIZE` | empty | Context size in tokens. Set it when the server does not report it. |
 | `LLM_TOKEN_COUNTING` | `auto` | `auto`, `llamacpp` or `estimate`. |
 | `LLM_MAX_CONCURRENT_GENERATIONS` | `1` | Number of generations that run at the same time. |
-| `MAX_HISTORY_EXCHANGES` | `1000` | Upper bound of the history limit that administrators and the supervisor can set for themselves and for other users. A regular user can set at most the default limit of 30 exchanges, which is not configurable. At most 100 exchanges are sent as context, whatever the limit. |
+| `MAX_HISTORY_EXCHANGES` | `1000` | Upper bound of the history limit that administrators and the supervisor can set for themselves and for other users. A regular user can set at most the default limit of 30 exchanges, which is not configurable; when `MAX_HISTORY_EXCHANGES` is lower, it caps both the default limit and the limit of a regular user. At most 100 exchanges are sent as context, whatever the limit. |
 | `MAX_STORED_EXCHANGES` | `2000` | Number of exchanges kept per user in SQLite. |
 
 ### System prompt

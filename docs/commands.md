@@ -14,7 +14,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 | --- | --- |
 | `/start` | Show the help message and register the command menu. |
 | `/history` | Show the history limit. |
-| `/history_limit N` | Change the number of exchanges that are sent as context, from 1 to 30. Administrators and the supervisor can set up to `MAX_HISTORY_EXCHANGES`. At most 100 exchanges are sent as context, whatever the limit. |
+| `/history_limit N` | Change the number of exchanges that are sent as context, from 1 to 30, or to `MAX_HISTORY_EXCHANGES` when it is lower. Administrators and the supervisor can set up to `MAX_HISTORY_EXCHANGES`. At most 100 exchanges are sent as context, whatever the limit. |
 | `/history_clear` | Delete the conversation history. |
 | `/forget_me` | Delete the conversation history with its images, the personal system prompt and the personal history limit. The administrator and block lists stay unchanged. |
 | `/prompt` | Show the current system prompt. |

@@ -3,7 +3,7 @@
 
 """Fallback handler for unknown slash commands."""
 
-from aiogram import F, Router
+from aiogram import Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
@@ -12,6 +12,7 @@ from bot_obormot.fsm.keys import (
     UNKNOWN_COMMAND_STATUS_MESSAGE_KEY,
 )
 from bot_obormot.handlers.fallback.texts import UNKNOWN_COMMAND_MESSAGE
+from bot_obormot.services.telegram.command import is_command
 
 
 async def cmd_unknown(message: Message, state: FSMContext) -> None:
@@ -28,5 +29,5 @@ async def cmd_unknown(message: Message, state: FSMContext) -> None:
 def create_router() -> Router:
     """Build a router with the unknown command handler."""
     router = Router()
-    router.message.register(cmd_unknown, F.text.startswith("/"))
+    router.message.register(cmd_unknown, is_command)
     return router

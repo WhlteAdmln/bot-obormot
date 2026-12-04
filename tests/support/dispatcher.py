@@ -11,6 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.methods import (
     SendMessage,
 )
+from aiogram.types import MessageEntity
 
 from tests.support.settings import make_settings
 from tests.support.telegram import (
@@ -216,10 +217,21 @@ async def feed_command(
     user_id: int,
     text: str,
 ) -> FakeTelegramSession:
-    """Feed one private-chat command through the configured dispatcher."""
+    """Feed one private-chat message, marking a leading command as Telegram does."""
     dispatcher, bot, session = runtime
+    entities = (
+        [
+            MessageEntity(
+                type="bot_command", offset=0, length=len(text.split(maxsplit=1)[0])
+            )
+        ]
+        if text.startswith("/")
+        else None
+    )
     await dispatcher.feed_update(
         bot,
-        make_update(message=make_message(user_id=user_id, text=text)),
+        make_update(
+            message=make_message(user_id=user_id, text=text, entities=entities)
+        ),
     )
     return session

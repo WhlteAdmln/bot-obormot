@@ -14,6 +14,7 @@ def make_message(**overrides: object) -> SimpleNamespace:
     """Make message."""
     values = {
         "text": "Привет",
+        "entities": None,
         "caption": None,
         "document": None,
         "photo": None,

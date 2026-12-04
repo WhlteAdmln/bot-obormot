@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from aiogram.client.session.base import BaseSession
 from aiogram.methods import DeleteMessage
-from aiogram.types import Chat, Message, Update, User
+from aiogram.types import Chat, Message, MessageEntity, Update, User
 from typing_extensions import override
 
 if TYPE_CHECKING:
@@ -95,6 +95,7 @@ def make_message(
     user_id: int = 1,
     text: str | None = "Test message",
     date: datetime | None = None,
+    entities: list[MessageEntity] | None = None,
 ) -> Message:
     """Create a deterministic Telegram message."""
     return Message(
@@ -103,6 +104,7 @@ def make_message(
         chat=Chat(id=chat_id, type="private"),
         from_user=User(id=user_id, is_bot=False, first_name="Test"),
         text=text,
+        entities=entities,
     )
 
 

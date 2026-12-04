@@ -18,6 +18,7 @@ from bot_obormot.handlers.prompt import texts
 from bot_obormot.services.arrival import ORDER_FLAG, ArrivalTurn
 from bot_obormot.services.chat.aggregation import MessageAggregator
 from bot_obormot.services.database import Database
+from bot_obormot.services.telegram.command import is_command
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -237,6 +238,11 @@ async def cmd_cancel(message: Message, state: FSMContext) -> None:
     )
 
 
+async def cmd_cancel_idle(message: Message, state: FSMContext) -> None:
+    """Tells the user that no input waits to be cancelled."""
+    await send_prompt_status(message, state, texts.NOTHING_TO_CANCEL)
+
+
 def create_router() -> Router:
     """Build a router with the system prompt commands."""
     router = Router()
@@ -246,11 +252,12 @@ def create_router() -> Router:
         save_prompt,
         PromptStates.waiting_for_prompt,
         F.text,
-        ~F.text.startswith("/"),
+        ~F.func(is_command),
         flags={ORDER_FLAG: True},
     )
     router.message.register(cmd_prompt_reset, Command("prompt_reset"))
     router.message.register(
         cmd_cancel, Command("cancel"), PromptStates.waiting_for_prompt
     )
+    router.message.register(cmd_cancel_idle, Command("cancel"))
     return router

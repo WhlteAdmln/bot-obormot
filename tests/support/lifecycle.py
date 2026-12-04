@@ -6,9 +6,16 @@
 import asyncio
 from dataclasses import dataclass, field
 from types import SimpleNamespace, TracebackType
-from typing import Self
+from typing import TYPE_CHECKING, Self
+
+from aiogram.types import Update
 
 from bot_obormot.settings import Settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Coroutine
+
+    from bot_obormot.middlewares.aliases import MiddlewareData, NextHandler
 
 
 class FakeRouterDispatcher:
@@ -42,17 +49,26 @@ def make_lifecycle_bot(calls: list[str]) -> SimpleNamespace:
 
 
 class FakeLifecycleDispatcher:
-    """Record polling and the arguments it was started with."""
+    """Record polling and start the given handlers through the update middleware."""
 
     def __init__(self, calls: list[str]) -> None:
-        """Share the call log with the other lifecycle fakes."""
+        """Share the call log; no handler runs until one is added to the handlers."""
         self.calls = calls
         self.polling_arguments: list[tuple[object, dict[str, object]]] = []
+        self.middlewares: list[Callable[..., Coroutine[object, object, object]]] = []
+        self.update = SimpleNamespace(outer_middleware=self.middlewares.append)
+        self.handlers: list[NextHandler] = []
+        self.handler_tasks: list[asyncio.Task[object]] = []
 
     async def start_polling(self, bot: object, **kwargs: object) -> None:
-        """Record polling and let pending background tasks start."""
+        """Record polling, start each handler as an update task and yield once."""
         self.polling_arguments.append((bot, kwargs))
         self.calls.append("polling")
+        data: MiddlewareData = {}
+        self.handler_tasks.extend(
+            asyncio.create_task(self.middlewares[0](handler, Update(update_id=1), data))
+            for handler in self.handlers
+        )
         await asyncio.sleep(0)
 
 

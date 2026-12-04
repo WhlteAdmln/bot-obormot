@@ -85,14 +85,18 @@ class _SettingsLoader:
             self.reader.errors.append(f"SYSTEM_PROMPT_PATH: {error}")
             return self.defaults.DEFAULT_SYSTEM_PROMPT
 
+    def _read_history_maximum(self) -> int:
+        """Return the highest history limit that can be set."""
+        return self.reader.read_int(
+            "MAX_HISTORY_EXCHANGES",
+            self.defaults.MAX_HISTORY_EXCHANGES,
+        )
+
     def load(self) -> Settings:
         """Build settings and raise one error containing all invalid values."""
         defaults = self.defaults
         system_prompt_path = self._read_system_prompt_path()
-        maximum = self.reader.read_int(
-            "MAX_HISTORY_EXCHANGES",
-            defaults.MAX_HISTORY_EXCHANGES,
-        )
+        maximum = self._read_history_maximum()
 
         result = Settings(
             BOT_TOKEN=self.reader.read_str(
@@ -148,10 +152,7 @@ class _SettingsLoader:
                 "LLM_MAX_CONCURRENT_GENERATIONS",
                 defaults.LLM_MAX_CONCURRENT_GENERATIONS,
             ),
-            DEFAULT_HISTORY_EXCHANGES=min(
-                defaults.DEFAULT_HISTORY_EXCHANGES,
-                maximum,
-            ),
+            DEFAULT_HISTORY_EXCHANGES=min(defaults.DEFAULT_HISTORY_EXCHANGES, maximum),
             MAX_HISTORY_EXCHANGES=maximum,
             MAX_STORED_EXCHANGES=self.reader.read_int(
                 "MAX_STORED_EXCHANGES",

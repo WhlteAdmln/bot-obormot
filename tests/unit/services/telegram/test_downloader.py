@@ -5,6 +5,7 @@
 
 import asyncio
 
+import aiohttp
 import pytest
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.methods import GetFile
@@ -144,6 +145,22 @@ async def test_translates_a_telegram_failure(
 ) -> None:
     bot = FakeDownloadBot(error=error)
     assert await _failure(bot, "broken") == expected, "the failure is not translated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        aiohttp.ClientConnectionError("Connection reset by peer"),
+        aiohttp.ClientPayloadError("Response payload is not completed"),
+        TimeoutError(),
+    ],
+    ids=["connection", "payload", "timeout"],
+)
+async def test_translates_a_network_failure_of_the_download(error: Exception) -> None:
+    bot = FakeDownloadBot(file_size=7, download_error=error)
+    expected = ("telegram_error", "Could not download file from Telegram")
+    assert await _failure(bot, "slow-link") == expected, "the failure is not translated"
 
 
 @pytest.mark.asyncio

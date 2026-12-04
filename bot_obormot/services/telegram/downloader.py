@@ -8,6 +8,7 @@ import io
 import logging
 from typing import TYPE_CHECKING, cast
 
+import aiohttp
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.types import Message
 
@@ -73,7 +74,7 @@ class TelegramDownloader:
             msg = "Could not download file from Telegram"
             raise TelegramError(msg) from error
 
-        except TelegramAPIError as error:
+        except (TelegramAPIError, aiohttp.ClientError, TimeoutError) as error:
             logger.exception("Failed to download file from Telegram")
             msg = "Could not download file from Telegram"
             raise TelegramError(msg) from error

@@ -13,6 +13,7 @@ from aiogram.methods import (
 )
 
 from bot_obormot.services.chat.aggregation import aggregator as aggregator_module
+from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     SETTINGS,
     AccessDatabase,
@@ -338,20 +339,16 @@ async def test_prompt_cancel_deletes_the_input_messages(
     "failed_operation",
     ["get_user_system_prompt", "get_system_prompt"],
 )
-async def test_prompt_view_propagates_database_failures(
+async def test_prompt_view_reports_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     failed_operation: str,
 ) -> None:
     user_id = 555000010
     access_database.scenario.failed_operation = failed_operation
-
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await feed_command(dispatcher_runtime, user_id, "/prompt")
-
-    expected_empty: list[str] = []
-    sent = sent_texts(dispatcher_runtime[2])
-    assert sent == expected_empty, "a reply was sent after a database failure"
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt")
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio
@@ -362,7 +359,7 @@ async def test_prompt_view_propagates_database_failures(
         ("delete_system_prompt", True),
     ],
 )
-async def test_prompt_reset_propagates_database_failures(
+async def test_prompt_reset_reports_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     case: tuple[str, bool],
@@ -372,43 +369,29 @@ async def test_prompt_reset_propagates_database_failures(
     if has_personal_prompt:
         access_database.user_prompts[user_id] = "Personal prompt"
     access_database.scenario.failed_operation = failed_operation
-
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await feed_command(
-            dispatcher_runtime,
-            user_id,
-            "/prompt_reset",
-        )
-
-    expected_empty: list[str] = []
-    sent = sent_texts(dispatcher_runtime[2])
-    assert sent == expected_empty, "a reply was sent after a database failure"
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt_reset")
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"
 
 
 @pytest.mark.asyncio
-async def test_prompt_save_propagates_database_failure(
+async def test_prompt_save_reports_database_failure(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
 ) -> None:
     user_id = 555000012
     session = await feed_command(dispatcher_runtime, user_id, "/prompt_set")
     access_database.scenario.failed_operation = "set_system_prompt"
-
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await feed_command(
-            dispatcher_runtime,
-            user_id,
-            "New prompt",
-        )
-
+    await feed_command(dispatcher_runtime, user_id, "Новый промпт для бота №7")
     expected_texts = [
         (
             "✍️ Отправь следующим сообщением новый системный промпт.\n\n"
             "Максимальная длина — 4000 символов.\n"
             "Для отмены используй /cancel."
-        )
+        ),
+        DATABASE_ERROR,
     ]
-    assert sent_texts(session) == expected_texts, "a save was reported after failure"
+    assert sent_texts(session) == expected_texts, "the failed save got no error reply"
 
 
 @pytest.mark.asyncio

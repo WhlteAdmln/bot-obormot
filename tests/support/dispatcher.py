@@ -13,6 +13,7 @@ from aiogram.methods import (
 )
 from aiogram.types import MessageEntity
 
+from bot_obormot.errors import DatabaseError
 from tests.support.settings import make_settings
 from tests.support.telegram import (
     FakeTelegramSession,
@@ -63,7 +64,7 @@ class DatabaseScenario:
         """Raise when the scenario makes this operation fail."""
         if self.failed_operation == operation:
             msg = "database unavailable"
-            raise RuntimeError(msg)
+            raise DatabaseError(msg)
 
     def result_of(self, operation: str) -> bool:
         """Return the outcome of a change operation, successful by default."""
@@ -113,7 +114,7 @@ class AccessDatabase:
         self.log.record("get_admin_ids")
         if self.log.count("get_admin_ids") == self.scenario.fail_admin_lookup_on:
             msg = "database unavailable"
-            raise RuntimeError(msg)
+            raise DatabaseError(msg)
         self.scenario.check("get_admin_ids")
         return self.admin_ids
 

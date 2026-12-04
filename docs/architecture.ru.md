@@ -55,6 +55,7 @@ flowchart LR
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel` и FSM-обработка системного промпта.
 - `bot_obormot/handlers/chat/` — координация входящего сообщения и отправка ответа Telegram.
 - `bot_obormot/handlers/fallback/` — резервная обработка неподдерживаемого ввода и состояний.
+- `bot_obormot/handlers/errors/` — обработчик ошибок диспетчера: ошибка, которую пропустил обработчик сообщения, один раз пишется в лог, а пользователь получает её текст, например текст ошибки базы данных, или текст непредвиденной ошибки.
 - `bot_obormot/fsm/` содержит состояние диалога промпта `PromptStates` и ключи FSM-хранилища временных сообщений, общие для обработчиков и middleware очистки.
 - `bot_obormot/handlers/routers.py` — только агрегатор роутеров. Он экспортирует `create_router` и не является набором compatibility-заглушек.
 

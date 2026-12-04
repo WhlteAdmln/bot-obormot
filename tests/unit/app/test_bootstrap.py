@@ -53,8 +53,10 @@ def fixture_configured(
     settings: Settings,
 ) -> SimpleNamespace:
     """Configure a recording dispatcher with stand-in routers."""
-    router_refs = {name: object() for name in ("start", "admin", "routers", "chat")}
-    for name in ("start", "admin", "routers"):
+    router_refs = {
+        name: object() for name in ("start", "admin", "routers", "chat", "errors")
+    }
+    for name in ("start", "admin", "routers", "errors"):
         router = router_refs[name]
         stand_in = SimpleNamespace(create_router=lambda router=router: router)
         monkeypatch.setattr(app_routers, name, stand_in)
@@ -146,7 +148,13 @@ def test_configure_dispatcher_includes_routers_once_in_original_order(
     configured: SimpleNamespace,
 ) -> None:
     refs = configured.router_refs
-    expected_routers = [refs["start"], refs["admin"], refs["routers"], refs["chat"]]
+    expected_routers = [
+        refs["start"],
+        refs["admin"],
+        refs["routers"],
+        refs["chat"],
+        refs["errors"],
+    ]
     routers = configured.dispatcher.routers
     assert routers == expected_routers, "routers differ in identity or order"
 

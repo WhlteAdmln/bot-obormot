@@ -11,6 +11,7 @@ from aiogram import Bot, Dispatcher
 
 from bot_obormot.handlers.history import limits as history_limits_handler
 from bot_obormot.handlers.history.limits import cmd_history_limit
+from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     HISTORY_ADMIN_ID,
     HISTORY_USER_ID,
@@ -399,7 +400,7 @@ async def test_history_limit_rejects_too_many_arguments(
         (HISTORY_USER_ID + 81, "/history_limit", "get_admin_ids"),
     ],
 )
-async def test_history_limit_propagates_database_failures(
+async def test_history_limit_reports_database_failures(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     case: tuple[int, str, str],
@@ -411,9 +412,6 @@ async def test_history_limit_propagates_database_failures(
     else:
         access_database.scenario.failed_operation = failed_operation
 
-    session = dispatcher_runtime[2]
-    with pytest.raises(RuntimeError, match="database unavailable"):
-        await feed_command(dispatcher_runtime, user_id, command_text)
-
-    expected_empty: list[str] = []
-    assert sent_texts(session) == expected_empty, "a reply was sent after a failure"
+    session = await feed_command(dispatcher_runtime, user_id, command_text)
+    expected_texts = [DATABASE_ERROR]
+    assert sent_texts(session) == expected_texts, "the database failure got no reply"

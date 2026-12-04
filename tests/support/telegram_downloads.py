@@ -16,6 +16,14 @@ class DownloadActivity:
     peak: int = 0
 
 
+@dataclass(frozen=True)
+class DownloadErrors:
+    """Errors raised when the file is described and when it is transferred."""
+
+    lookup: Exception | None = None
+    transfer: Exception | None = None
+
+
 class FakeDownloadBot:
     """Serve one file and record downloads; optionally hold them until released."""
 
@@ -26,10 +34,11 @@ class FakeDownloadBot:
         data: object = b"telegram-file",
         hold: bool = False,
         error: Exception | None = None,
+        download_error: Exception | None = None,
     ) -> None:
-        """Store the size, the payload, whether to hold and an error to raise."""
+        """Store the size, the payload, whether to hold and the errors to raise."""
         self.file_size = file_size
-        self.error = error
+        self.errors = DownloadErrors(lookup=error, transfer=download_error)
         self.data = data
         self.download_calls: list[object] = []
         self.activity = DownloadActivity()
@@ -40,12 +49,12 @@ class FakeDownloadBot:
 
     async def get_file(self, file_id: str) -> SimpleNamespace:
         """Raise the configured error or describe the file with its size."""
-        if self.error is not None:
-            raise self.error
+        if self.errors.lookup is not None:
+            raise self.errors.lookup
         return SimpleNamespace(file_size=self.file_size, file_path=f"files/{file_id}")
 
     async def download_file(self, file_path: object, destination: object) -> None:
-        """Write the payload once the download is released."""
+        """Write the payload or raise the download error once released."""
         self.download_calls.append(file_path)
         async with self._changed:
             self.activity.current += 1
@@ -55,6 +64,8 @@ class FakeDownloadBot:
             await self.release.wait()
         finally:
             self.activity.current -= 1
+        if self.errors.transfer is not None:
+            raise self.errors.transfer
         destination.write(self.data)
 
     async def wait_for_active(self, count: int) -> None:

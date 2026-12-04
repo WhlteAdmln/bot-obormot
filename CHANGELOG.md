@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#343](https://github.com/WhlteAdmln/bot-obormot/issues/343) A network error or timeout while downloading a file from Telegram asks the user to send the file again instead of reporting an unexpected error.
 - [#342](https://github.com/WhlteAdmln/bot-obormot/issues/342) Shutdown waits up to 20 seconds for the running handlers and cancels the rest before it closes the database, the LLM client and the Telegram session, so an answer that is still streaming is finished instead of failing on a closed resource.
 - [#341](https://github.com/WhlteAdmln/bot-obormot/issues/341) `/cancel` outside the prompt dialog says there is nothing to cancel, and text that only starts with a slash goes to the LLM, or becomes the prompt during prompt input, instead of getting "Access denied".
 - [#340](https://github.com/WhlteAdmln/bot-obormot/issues/340) The parts of a prompt that Telegram split into several messages are combined in the order they arrived and checked as one prompt, so no part of a prompt over the limit is saved.

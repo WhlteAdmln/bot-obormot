@@ -7,6 +7,8 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from aiogram.types import Message
+
 
 class RecordingAggregator:
     """Return a configured aggregation result and record each call."""
@@ -16,12 +18,14 @@ class RecordingAggregator:
         self.calls = calls
         self.result: str | None = "входящий текст"
         self.delayed = False
+        self.texts: list[str | None] = []
 
     async def register(
-        self, _message: object, _user_id: int
+        self, message: Message, _user_id: int
     ) -> asyncio.Future[str] | None:
         """Record the call and return the configured result as a future."""
         self.calls.append("aggregate")
+        self.texts.append(message.text)
         if self.result is None:
             return None
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()

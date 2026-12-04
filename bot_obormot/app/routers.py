@@ -10,11 +10,17 @@ from bot_obormot.handlers import admin, routers, start
 from bot_obormot.handlers.chat import handler as chat
 from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
+from bot_obormot.middlewares.arrival_order import ArrivalOrderMiddleware
 from bot_obormot.middlewares.temporary_messages import (
     TemporaryMessagesCleanupMiddleware,
 )
 from bot_obormot.middlewares.throttle import ThrottleMiddleware
-from bot_obormot.services.chat.aggregation import MessageAggregator
+from bot_obormot.middlewares.turn_release import TurnReleaseMiddleware
+from bot_obormot.services.arrival import ArrivalOrder
+from bot_obormot.services.chat.aggregation import (
+    MESSAGE_AGGREGATION_WINDOW,
+    MessageAggregator,
+)
 from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
@@ -53,8 +59,13 @@ def configure_dispatcher(
         media_slots=MediaSlots(),
     )
 
-    # Apply throttling first, then check access
+    # Record the arrival order before the filters run, free the turns of
+    # handlers that do not keep it, then throttle, check access
     # and clean up temporary messages.
+    dispatcher.message.outer_middleware(
+        ArrivalOrderMiddleware(ArrivalOrder(MESSAGE_AGGREGATION_WINDOW))
+    )
+    dispatcher.message.middleware(TurnReleaseMiddleware())
     dispatcher.message.middleware(ThrottleMiddleware())
     dispatcher.message.middleware(AccessMiddleware())
     dispatcher.message.middleware(TemporaryMessagesCleanupMiddleware())

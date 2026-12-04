@@ -19,11 +19,13 @@ from bot_obormot.app.background import image_cleanup
 from bot_obormot.app.dependencies import check_dependencies
 from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
+from bot_obormot.middlewares.arrival_order import ArrivalOrderMiddleware
 from bot_obormot.middlewares.correlation_id import CorrelationIdMiddleware
 from bot_obormot.middlewares.temporary_messages import (
     TemporaryMessagesCleanupMiddleware,
 )
 from bot_obormot.middlewares.throttle import ThrottleMiddleware
+from bot_obormot.middlewares.turn_release import TurnReleaseMiddleware
 from bot_obormot.services.chat.aggregation import MessageAggregator
 from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.settings import ConfigError, Settings
@@ -123,12 +125,22 @@ def test_configure_dispatcher_registers_middlewares_once_in_original_order(
     configured: SimpleNamespace,
 ) -> None:
     expected_types = [
+        TurnReleaseMiddleware,
         ThrottleMiddleware,
         AccessMiddleware,
         TemporaryMessagesCleanupMiddleware,
     ]
     registered = [type(item) for item in configured.dispatcher.middleware_calls]
     assert registered == expected_types, "middlewares differ in kind or order"
+
+
+def test_configure_dispatcher_registers_arrival_order_as_outer_message_middleware(
+    configured: SimpleNamespace,
+) -> None:
+    expected_types = [ArrivalOrderMiddleware]
+    calls = configured.dispatcher.outer_middleware_calls
+    registered = [type(item) for item in calls]
+    assert registered == expected_types, "the arrival order is not the outer middleware"
 
 
 def test_configure_dispatcher_includes_routers_once_in_original_order(

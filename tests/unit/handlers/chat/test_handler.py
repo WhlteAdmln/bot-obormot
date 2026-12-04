@@ -16,6 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from bot_obormot.handlers.chat import handler as handler_module
+from bot_obormot.services.arrival import ArrivalOrder
 from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
@@ -43,6 +44,7 @@ def _create_chat_handler_state() -> SimpleNamespace:
         error_calls=[],
         pipeline=SimpleNamespace(),
         aggregator=aggregator,
+        arrival_order=ArrivalOrder(5.0),
         chat_runtime=handler_module.ChatRuntime(
             message_aggregator=aggregator,
             user_locks=user_locks,
@@ -188,6 +190,7 @@ async def _handle(state: SimpleNamespace, message: Message) -> None:
         database=state.database,
         chat_runtime=state.chat_runtime,
         settings=state.settings,
+        arrival=state.arrival_order.enter(message.from_user.id),
     )
 
 
@@ -324,6 +327,7 @@ async def test_router_handler_passes_given_runtime_to_prepare_message(
         llm_client=state.llm_client,
         database=state.database,
         settings=state.settings,
+        arrival=state.arrival_order.enter(58),
     )
     received = [id(argument) for argument in state.prepare_args[:2]]
     assert received == expected, "the router handler got another runtime"
@@ -494,6 +498,32 @@ async def test_handler_sends_no_answer_for_aggregated_continuation(
     state.aggregator.result = None
     await _handle(state, message)
     assert message.answers == expected_empty, "an answer was sent for a continuation"
+
+
+@pytest.mark.asyncio
+async def test_handler_waits_for_an_earlier_message_before_aggregating(
+    state: SimpleNamespace,
+) -> None:
+    aggregation = "aggregate"
+    earlier = state.arrival_order.enter(31)
+    state.aggregator.result = None
+    handling = asyncio.create_task(_handle(state, Message(text="вторая", user_id=31)))
+    await asyncio.wait({handling}, timeout=0.05)
+    calls = list(state.calls)
+    earlier.release()
+    await handling
+    assert aggregation not in calls, "the handler aggregated before an earlier message"
+
+
+@pytest.mark.asyncio
+async def test_handler_releases_its_turn_after_aggregating_a_continuation(
+    state: SimpleNamespace,
+) -> None:
+    state.aggregator.result = None
+    await _handle(state, Message(text="продолжение", user_id=64))
+    later = asyncio.create_task(state.arrival_order.enter(64).wait())
+    done, _ = await asyncio.wait({later}, timeout=1)
+    assert later in done, "the handler kept its turn after aggregating"
 
 
 @pytest.mark.asyncio

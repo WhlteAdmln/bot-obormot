@@ -10,7 +10,7 @@ without requiring a running Telegram/LLM service.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
@@ -225,10 +225,10 @@ async def _answer_streamed(
 ) -> None:
     """Handle a message whose pipeline streams two updates, then answers."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> str:
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> str:
         state.typing_stopped_in_processing = state.typing_stopped.is_set()
-        await kwargs["on_update"]("A" * 300)
-        await kwargs["on_update"]("B" * 300)
+        kwargs["on_update"]("A" * 300)
+        kwargs["on_update"]("B" * 300)
         return final
 
     state.pipeline.process = process
@@ -238,8 +238,8 @@ async def _answer_streamed(
 async def _cancel_after_update(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose pipeline streams once and is then cancelled."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> None:
-        await kwargs["on_update"]("X" * 300)
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
+        kwargs["on_update"]("X" * 300)
         raise asyncio.CancelledError
 
     state.pipeline.process = process
@@ -261,8 +261,8 @@ async def _fail_processing(state: SimpleNamespace, message: Message) -> None:
 async def _lose_llm_connection(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose LLM connection breaks after one streamed update."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> None:
-        await kwargs["on_update"]("S" * 300)
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
+        kwargs["on_update"]("S" * 300)
         msg = "llama-server stopped"
         raise ConnectionError(msg)
 
@@ -407,7 +407,8 @@ async def test_handler_shows_the_placeholder_draft(state: SimpleNamespace) -> No
     await _answer_streamed(state, message, "Итоговый ответ")
     expected = ("send_message_draft", "")
     name, kwargs = message.bot.drafts[0]
-    assert (name, kwargs["text"]) == expected, "the placeholder draft was not shown"
+    actual = (name, kwargs["text"])
+    assert actual == expected, "the placeholder draft was not shown"
 
 
 @pytest.mark.asyncio

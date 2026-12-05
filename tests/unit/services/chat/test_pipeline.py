@@ -42,7 +42,7 @@ async def test_reports_the_accumulated_text_after_every_chunk() -> None:
     chunks = ["Ёж", " бежит"]
     updates: list[str] = []
 
-    async def on_update(text: str) -> None:
+    def on_update(text: str) -> None:
         updates.append(text)
 
     await _run(FakePipelineDatabase(), FakePipelineLLM(chunks), on_update=on_update)

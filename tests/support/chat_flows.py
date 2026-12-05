@@ -9,11 +9,12 @@ from contextlib import asynccontextmanager
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import (
-    EditMessageText,
     GetFile,
     SendChatAction,
     SendMessage,
+    SendMessageDraft,
     SendRichMessage,
+    SendRichMessageDraft,
 )
 from aiogram.types import Document, Message, Voice
 from aiogram.types import File as TelegramFile
@@ -110,12 +111,8 @@ def make_voice_telegram_session(
                 user_id=901,
                 text=None,
             ),
-            EditMessageText: make_message(
-                message_id=901,
-                chat_id=user_id,
-                user_id=901,
-                text=None,
-            ),
+            SendMessageDraft: True,
+            SendRichMessageDraft: True,
         },
         stream_data=audio_data,
     )
@@ -161,12 +158,8 @@ def make_document_telegram_session(
                 user_id=902,
                 text=None,
             ),
-            EditMessageText: make_message(
-                message_id=902,
-                chat_id=user_id,
-                user_id=902,
-                text=None,
-            ),
+            SendMessageDraft: True,
+            SendRichMessageDraft: True,
         },
         stream_data=document_data,
     )
@@ -223,22 +216,19 @@ def replies(session: FakeTelegramSession) -> list[SendMessage | SendRichMessage]
     ]
 
 
-def edited_texts(session: FakeTelegramSession) -> list[str]:
-    """Return the text or the rich Markdown of every edit, in order."""
+def rich_parts(session: FakeTelegramSession) -> list[str]:
+    """Return the Markdown of every rich message sent, in order."""
     return [
         request.rich_message.markdown or ""
-        if request.rich_message is not None
-        else request.text or ""
         for request in session.requests
-        if isinstance(request, EditMessageText)
+        if isinstance(request, SendRichMessage)
     ]
 
 
-def rich_parts(session: FakeTelegramSession) -> list[str]:
-    """Return the Markdown of every rich message sent or edited, in order."""
+def rich_drafts(session: FakeTelegramSession) -> list[str]:
+    """Return the Markdown of every rich draft sent, in order."""
     return [
         request.rich_message.markdown or ""
         for request in session.requests
-        if isinstance(request, EditMessageText | SendRichMessage)
-        and request.rich_message is not None
+        if isinstance(request, SendRichMessageDraft)
     ]

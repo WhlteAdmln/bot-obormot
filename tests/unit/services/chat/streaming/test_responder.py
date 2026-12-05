@@ -44,7 +44,7 @@ async def _stream(text: str) -> FakeDraftBot:
     bot = FakeDraftBot()
     responder = _responder(FakeReplyMessage(bot=bot))
     await responder.start()
-    await responder.on_update(text)
+    responder.on_update(text)
     await _drafted(bot, 2)
     await responder.finish()
     return bot
@@ -65,8 +65,9 @@ async def test_shows_an_empty_placeholder_draft_on_start() -> None:
     await responder.start()
     await responder.finish()
     name, kwargs = bot.drafts[0]
+    actual = (name, kwargs["text"])
     expected = ("send_message_draft", "")
-    assert (name, kwargs["text"]) == expected, "the placeholder is not an empty draft"
+    assert actual == expected, "the placeholder is not an empty draft"
 
 
 @pytest.mark.asyncio
@@ -113,8 +114,9 @@ async def test_streams_the_text_as_a_rich_draft() -> None:
     text = "**Жирный** шаг 3"
     bot = await _stream(text)
     name, kwargs = bot.drafts[1]
+    actual = (name, kwargs["rich_message"].markdown)
     expected = ("send_rich_message_draft", text)
-    assert (name, kwargs["rich_message"].markdown) == expected, "the text is not rich"
+    assert actual == expected, "the text is not rich"
 
 
 @pytest.mark.asyncio
@@ -137,8 +139,8 @@ async def test_sends_the_latest_text_in_the_next_draft() -> None:
     bot = FakeDraftBot()
     responder = _responder(FakeReplyMessage(bot=bot))
     await responder.start()
-    await responder.on_update("Шу")
-    await responder.on_update("Шум, гам")
+    responder.on_update("Шу")
+    responder.on_update("Шум, гам")
     await _drafted(bot, 2)
     await responder.finish()
     expected = "Шум, гам"
@@ -150,7 +152,7 @@ async def test_sends_no_draft_before_the_update_interval() -> None:
     bot = FakeDraftBot()
     responder = _responder(FakeReplyMessage(bot=bot), interval=30.0)
     await responder.start()
-    await responder.on_update("слишком рано")
+    responder.on_update("слишком рано")
     count = await _count_after_pause(bot, 1)
     await responder.finish()
     expected_count = 1
@@ -186,7 +188,7 @@ async def test_finish_waits_for_the_draft_being_sent() -> None:
     responder = _responder(FakeReplyMessage(bot=bot))
     await responder.start()
     hold.clear()
-    await responder.on_update("в пути")
+    responder.on_update("в пути")
     await _drafted(bot, 2)
     finishing = asyncio.create_task(responder.finish())
     await asyncio.wait({finishing}, timeout=0.05)
@@ -239,9 +241,9 @@ async def test_sends_no_more_drafts_after_a_failed_one() -> None:
     bot = FakeDraftBot(failures=[None, bad_request("Bad Request: rich draft")])
     responder = _responder(FakeReplyMessage(bot=bot), keepalive=0.01)
     await responder.start()
-    await responder.on_update("сбой")
+    responder.on_update("сбой")
     await _drafted(bot, 2)
-    await responder.on_update("после сбоя")
+    responder.on_update("после сбоя")
     count = await _count_after_pause(bot, 2)
     await responder.finish()
     expected_count = 2
@@ -330,7 +332,7 @@ async def test_cancel_reraises_cancellation_of_caller() -> None:
     responder = _responder(FakeReplyMessage(bot=bot))
     await responder.start()
     hold.clear()
-    await responder.on_update("отмена в пути")
+    responder.on_update("отмена в пути")
     await _drafted(bot, 2)
     task = asyncio.create_task(responder.cancel())
     await asyncio.wait({task}, timeout=0.05)

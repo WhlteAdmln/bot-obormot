@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from bot_obormot.errors import LLMEmptyResponseError
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Callable
 
     from bot_obormot.services.database import Database
     from bot_obormot.services.llm.client import LLMClient
@@ -37,7 +37,7 @@ async def process_chat(
     user_content: str,
     saved_user_text: str,
     media: list[bytes] | None = None,
-    on_update: Callable[[str], Awaitable[None]] | None = None,
+    on_update: Callable[[str], None] | None = None,
     *,
     dependencies: ChatPipelineDependencies,
 ) -> str:
@@ -77,7 +77,7 @@ async def process_chat(
         response_text += token
 
         if on_update is not None:
-            await on_update(response_text)
+            on_update(response_text)
 
     response = response_text.strip()
 

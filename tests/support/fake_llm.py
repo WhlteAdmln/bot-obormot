@@ -52,6 +52,7 @@ class FakeChatOptions:
 
     status: int = HTTPStatus.OK
     first_token_delay: float = 0.0
+    chunk_delay: float = 0.0
     drop_after_chunks: int | None = None
     chunks: tuple[str, ...] = ("Hello", ", world!")
 
@@ -282,6 +283,8 @@ class FakeLLM:
         for index, event in enumerate(events, start=1):
             if index == 1 and self.options.chat.first_token_delay:
                 await asyncio.sleep(self.options.chat.first_token_delay)
+            if index > 1 and self.options.chat.chunk_delay:
+                await asyncio.sleep(self.options.chat.chunk_delay)
             try:
                 await response.write(event)
             except ConnectionResetError:

@@ -102,7 +102,7 @@ class StreamingResponder:
         if self.state is ResponderState.DRAFTING and self._task is None:
             self._task = asyncio.create_task(self._run())
 
-    async def on_update(self, current_text: str) -> None:
+    def on_update(self, current_text: str) -> None:
         """Remember the text generated so far for the next draft."""
         if self.state in {ResponderState.IDLE, ResponderState.DRAFTING}:
             self._text = current_text

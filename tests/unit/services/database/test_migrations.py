@@ -48,6 +48,70 @@ async def _stored_path(database: Path, legacy: str, *, runs: int) -> str:
     return "" if row is None else row["file_path"]
 
 
+async def _create_legacy_tables(connection: "aiosqlite.Connection") -> None:
+    await connection.execute(
+        "CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "user_id INTEGER NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL)"
+    )
+    await connection.execute(
+        "CREATE TABLE message_media (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+        "message_id INTEGER NOT NULL, file_path TEXT NOT NULL, "
+        "mime_type TEXT NOT NULL DEFAULT 'image/jpeg')"
+    )
+    await connection.execute("CREATE TABLE app_migrations (name TEXT PRIMARY KEY)")
+
+
+async def _add_turn(connection: "aiosqlite.Connection", images: int) -> None:
+    cursor = await connection.execute(
+        "INSERT INTO messages(user_id, role, content) VALUES (?, 'user', ?)",
+        (515151, "Кадры гифки"),
+    )
+    for index in range(images):
+        await connection.execute(
+            "INSERT INTO message_media(message_id, file_path) VALUES (?, ?)",
+            (cursor.lastrowid, f"{index}f3a9c1e7b5d24680.jpg"),
+        )
+
+
+async def _latest_kind(database: Path, images: list[int]) -> str:
+    async with _connection(database) as connection:
+        await _create_legacy_tables(connection)
+        for count in images:
+            await _add_turn(connection, count)
+            await apply_migrations(connection)
+            await connection.commit()
+        cursor = await connection.execute(
+            "SELECT image_kind FROM messages ORDER BY id DESC LIMIT 1"
+        )
+        row = await cursor.fetchone()
+    return "" if row is None else row["image_kind"]
+
+
+@pytest.mark.asyncio
+async def test_migration_marks_a_legacy_turn_with_several_images_as_frames(
+    tmp_path: Path,
+) -> None:
+    kind = await _latest_kind(tmp_path / "frames.db", [3])
+    expected_kind = "frames"
+    assert kind == expected_kind, "the legacy animation frames were not marked"
+
+
+@pytest.mark.asyncio
+async def test_migration_keeps_a_legacy_turn_with_one_image_separate(
+    tmp_path: Path,
+) -> None:
+    kind = await _latest_kind(tmp_path / "single.db", [1])
+    expected_kind = "separate"
+    assert kind == expected_kind, "a legacy turn with one image was marked as frames"
+
+
+@pytest.mark.asyncio
+async def test_migration_leaves_a_later_album_turn_separate(tmp_path: Path) -> None:
+    kind = await _latest_kind(tmp_path / "album.db", [2, 4])
+    expected_kind = "separate"
+    assert kind == expected_kind, "the migration marked a later album as frames"
+
+
 @pytest.mark.asyncio
 async def test_migration_keeps_only_the_name_of_a_legacy_image(
     tmp_path: Path,

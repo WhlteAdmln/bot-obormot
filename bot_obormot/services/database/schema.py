@@ -14,7 +14,9 @@ async def create_schema(connection: aiosqlite.Connection) -> None:
             user_id INTEGER NOT NULL,
             role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
             content TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            image_kind TEXT NOT NULL DEFAULT 'separate'
+                CHECK(image_kind IN ('separate', 'frames'))
         )
     """)
 

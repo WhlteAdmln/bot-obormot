@@ -32,6 +32,8 @@ from bot_obormot.services.media.contact_sheet import build_contact_sheet
 ImageReader = Callable[[str, str], str]
 ImageDeleter = Callable[[Path], None]
 
+_ANIMATION_FRAMES = "frames"
+
 
 def _decode_data_url(data_url: str) -> bytes:
     """Decodes the base64 payload of an image data URL."""
@@ -60,11 +62,12 @@ def _combine_animation_frames(
 def _build_history_message_content(
     message_id: int,
     current_content: str,
+    image_kind: str,
     image_parts: list[ImageURLPart],
     logger: logging.Logger,
 ) -> MessageContent:
     message_image_parts = list(image_parts)
-    if len(message_image_parts) > 1:
+    if image_kind == _ANIMATION_FRAMES and len(message_image_parts) > 1:
         # Older versions stored each animation frame as a separate file.
         # Combine frames into one contact sheet when reading history.
         try:
@@ -93,6 +96,7 @@ class _PendingMessage:
     message_id: int
     role: str
     content: str
+    image_kind: str
     image_parts: list[ImageURLPart] = field(default_factory=list)
 
 
@@ -109,6 +113,7 @@ def _append_history_message(
             "content": _build_history_message_content(
                 pending.message_id,
                 pending.content,
+                pending.image_kind,
                 pending.image_parts,
                 logger,
             ),
@@ -167,7 +172,9 @@ async def get_history(
     for row in rows:
         if pending is None or row["id"] != pending.message_id:
             _append_history_message(history, pending, logger)
-            pending = _PendingMessage(row["id"], row["role"], row["content"])
+            pending = _PendingMessage(
+                row["id"], row["role"], row["content"], row["image_kind"]
+            )
 
         image_part = await _read_image_part(row, read_image_as_base64, logger)
         if image_part is not None:

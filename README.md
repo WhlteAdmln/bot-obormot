@@ -10,7 +10,7 @@ Russian version: [README.ru.md](README.ru.md).
 ## Features
 
 - Streaming answers from any OpenAI-compatible server, such as llama.cpp or vLLM.
-- Replies to your message, with Markdown and HTML in the answer shown as Telegram formatting.
+- Replies to your message with a Telegram rich message, so headings, lists, tables, task lists, code blocks and formulas in the answer are shown as formatting, and an answer of up to 32,768 characters arrives as one message.
 - Per-user history with adjustable limits and per-user system prompts.
 - Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install.
 - Voice messages, audio files and documents through a transcription and document backend (optional).

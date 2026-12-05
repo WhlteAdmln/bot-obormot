@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#352](https://github.com/WhlteAdmln/bot-obormot/issues/352) LLM answers arrive as Telegram rich messages of up to 32,768 characters with headings, tables, task lists and formulas, media, buttons and links to files or other schemes are shown as text, and the own MarkdownV2 converter, HTML sanitizer and format detection are removed.
+
 - [#392](https://github.com/WhlteAdmln/bot-obormot/issues/392) The tests of `run_application` live in `tests/unit/app/test_lifecycle.py`, the test file that mirrors `bot_obormot/app/lifecycle.py`.
 
 ### Fixed

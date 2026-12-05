@@ -16,10 +16,7 @@ from aiogram import Router
 from bot_obormot.handlers.chat.texts import PENDING_REQUESTS_MESSAGE
 from bot_obormot.services.arrival import ORDER_FLAG
 from bot_obormot.services.chat.errors.handler import handle_chat_error
-from bot_obormot.services.chat.formatting import (
-    prepare_response,
-    split_formatted_message,
-)
+from bot_obormot.services.chat.formatting import prepare_response
 from bot_obormot.services.chat.incoming_log import log_incoming_message
 from bot_obormot.services.chat.input import inspect_message, prepare_message
 from bot_obormot.services.chat.pipeline import (
@@ -36,6 +33,7 @@ from bot_obormot.services.chat.streaming import (
     deliver_final_response,
 )
 from bot_obormot.services.chat.streaming.delivery import DeliveryOptions
+from bot_obormot.services.chat.streaming.sending import edit_rich_message
 from bot_obormot.services.telegram.chat_action import keep_typing
 from bot_obormot.settings import get_settings
 
@@ -115,6 +113,7 @@ async def _answer_turn(
         safe_edit=safe_edit,
         options=DeliveryOptions(
             preparer=prepare_response,
+            edit_rich=edit_rich_message,
             max_message_length=MAX_MESSAGE_LENGTH,
             user_id=turn.user_id,
             reply_to=turn.reply_to,
@@ -285,6 +284,7 @@ __all__ = [
     "STREAM_UPDATE_INTERVAL",
     "ChatRuntime",
     "create_router",
+    "edit_rich_message",
     "handle_chat_error",
     "handle_message",
     "inspect_message",
@@ -295,5 +295,4 @@ __all__ = [
     "prepare_response",
     "process_chat",
     "safe_edit",
-    "split_formatted_message",
 ]

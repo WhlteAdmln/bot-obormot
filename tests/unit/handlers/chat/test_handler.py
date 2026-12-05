@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
 
 import pytest
+from aiogram.types import InputRichMessage
 
 from bot_obormot.handlers.chat import handler as handler_module
 from bot_obormot.services.arrival import ArrivalOrder
@@ -142,11 +143,15 @@ def _patch_reporting_stubs(
     ) -> None:
         state.safe_edits.append((message, text, parse_mode))
 
+    async def edit_rich(message: object, markdown: str) -> None:
+        state.safe_edits.append((message, markdown, "rich"))
+
     async def handle_error(**kwargs: object) -> None:
         state.error_calls.append(kwargs)
 
     monkeypatch.setattr(handler_module, "handle_chat_error", handle_error)
     monkeypatch.setattr(handler_module, "safe_edit", safe_edit)
+    monkeypatch.setattr(handler_module, "edit_rich_message", edit_rich)
 
 
 @pytest.fixture(name="state")
@@ -180,6 +185,15 @@ class Message:
         """Answer."""
         self.answers.append((text, kwargs))
         return SimpleNamespace(text=text)
+
+    async def answer_rich(
+        self, rich_message: InputRichMessage, **kwargs: object
+    ) -> SimpleNamespace:
+        """Record a rich answer by its Markdown, with the rich message in kwargs."""
+        self.answers.append(
+            (rich_message.markdown or "", {"rich_message": rich_message, **kwargs})
+        )
+        return SimpleNamespace(text=rich_message.markdown)
 
 
 async def _handle(state: SimpleNamespace, message: Message) -> None:
@@ -267,6 +281,7 @@ async def _break_stream_edits(
         raise RuntimeError(msg)
 
     monkeypatch.setattr(handler_module, "safe_edit", broken_edit)
+    monkeypatch.setattr(handler_module, "edit_rich_message", broken_edit)
     await _answer_streamed(state, message, final)
 
 
@@ -338,7 +353,9 @@ async def test_handler_sends_short_answer_without_streaming(
     state: SimpleNamespace,
 ) -> None:
     answer = "короткий ответ"
-    expected_answers: list[tuple[str, dict[str, object]]] = [(answer, {})]
+    expected_answers: list[tuple[str, dict[str, object]]] = [
+        (answer, {"rich_message": InputRichMessage(markdown=answer)})
+    ]
     message = Message()
     await _answer_short(state, message, answer)
     assert message.answers == expected_answers, "the short answer was not sent once"
@@ -608,7 +625,7 @@ async def test_handler_preserves_final_answer_after_stream_edit_failure(
     final = "Финальный ответ не должен потеряться"
     expected_answers: list[tuple[str, dict[str, object]]] = [
         ("A" * 300, {}),
-        (final, {}),
+        (final, {"rich_message": InputRichMessage(markdown=final)}),
     ]
     message = Message(user_id=121)
     await _break_stream_edits(state, monkeypatch, message, final)
@@ -670,25 +687,25 @@ async def test_handler_stops_typing_after_llm_connection_loss(
 
 
 @pytest.mark.asyncio
-async def test_handler_sends_markdown_answer_as_markdown_v2(
+async def test_handler_sends_markdown_answer_unchanged(
     state: SimpleNamespace,
 ) -> None:
-    expected_text = "*ответ*"
+    answer = "**ответ** | и таблица |"
     message = Message(message_id=11)
-    await _answer_short(state, message, "**ответ**")
+    await _answer_short(state, message, answer)
     text, _kwargs = single_answer(message)
-    assert text == expected_text, "the answer was not converted to MarkdownV2"
+    assert text == answer, "the Markdown of the answer was changed"
 
 
 @pytest.mark.asyncio
-async def test_handler_sets_markdown_v2_parse_mode_for_markdown_answer(
+async def test_handler_sends_the_answer_as_a_rich_message(
     state: SimpleNamespace,
 ) -> None:
-    expected_parse_mode = "MarkdownV2"
+    answer = "## жирный"
     message = Message(message_id=12)
-    await _answer_short(state, message, "**жирный**")
+    await _answer_short(state, message, answer)
     _text, kwargs = single_answer(message)
-    assert kwargs["parse_mode"] == expected_parse_mode, "the parse mode is wrong"
+    assert kwargs["rich_message"].markdown == answer, "the answer is not rich"
 
 
 @pytest.mark.asyncio

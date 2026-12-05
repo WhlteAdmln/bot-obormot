@@ -52,8 +52,9 @@ def env_file_paths(
     ``./.env``.
     """
     explicit = [] if env_file is None else [Path(env_file).expanduser()]
+    candidates = (*explicit, get_home_dir(environ) / ".env", Path.cwd() / ".env")
     unique: dict[Path, Path] = {}
-    for path in (*explicit, get_home_dir(environ) / ".env", Path.cwd() / ".env"):
+    for path in candidates:
         unique.setdefault(path.resolve(), path)
     return list(unique.values())
 

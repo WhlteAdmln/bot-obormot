@@ -104,6 +104,7 @@ def build_user_content(
 
 
 def _text_part(text: str) -> TextPart:
+    """Wrap text in a text part of multimodal content."""
     return {"type": "text", "text": text}
 
 

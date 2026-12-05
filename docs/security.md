@@ -8,6 +8,7 @@
   only on purpose.
 - Only the supervisor can add or remove administrators.
 - Administrator actions are written to the audit log.
+- The bot works only in private chats. At every start it turns off adding it to groups, so allowing groups in BotFather lasts only until the next start; the events of groups the bot is already in are ignored.
 
 ## Secrets
 

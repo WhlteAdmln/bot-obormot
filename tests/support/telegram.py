@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import DeleteMessage
-from aiogram.types import Chat, Message, MessageEntity, Update, User
+from aiogram.types import BotFullInfo, Chat, Message, MessageEntity, Update, User
 from typing_extensions import override
 
 if TYPE_CHECKING:
@@ -116,6 +116,27 @@ def make_message(
         from_user=User(id=user_id, is_bot=False, first_name="Test"),
         text=text,
         entities=entities,
+    )
+
+
+def make_bot_info(*, can_join_groups: bool) -> BotFullInfo:
+    """Create the full information of a bot that has every other option off."""
+    return BotFullInfo(
+        id=7_301_552,
+        is_bot=True,
+        first_name="Обормот",
+        can_join_groups=can_join_groups,
+        can_read_all_group_messages=False,
+        supports_guest_queries=False,
+        supports_inline_queries=False,
+        needs_inline_query_location=False,
+        can_connect_to_business=False,
+        has_main_web_app=False,
+        has_topics_enabled=False,
+        allows_users_to_create_topics=False,
+        has_topic_sidebar=False,
+        can_manage_bots=False,
+        supports_join_request_queries=False,
     )
 
 

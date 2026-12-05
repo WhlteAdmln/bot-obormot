@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 """Environment-variable readers."""
 
+import io
 import math
 import os
 import warnings
@@ -12,6 +13,10 @@ from dotenv import load_dotenv
 # The application name comes from the top-level package ("bot_obormot").
 _APP_NAME = __name__.partition(".")[0].replace("_", "-")
 HOME_VARIABLE = f"{_APP_NAME.upper().replace('-', '_')}_HOME"
+
+
+class EnvFileError(ValueError):
+    """Raised when an environment file is missing or cannot be read."""
 
 
 def get_home_dir(environ: Mapping[str, str] | None = None) -> Path:
@@ -38,22 +43,50 @@ def resolve_home_path(value: str, home: Path) -> Path:
     return path if path.is_absolute() else home / path
 
 
+def env_file_paths(
+    env_file: str | Path | None = None, environ: Mapping[str, str] | None = None
+) -> list[Path]:
+    """Return the environment files in precedence order, each file once.
+
+    The file given with ``--env-file`` comes first, then ``<home>/.env`` and
+    ``./.env``.
+    """
+    explicit = [] if env_file is None else [Path(env_file).expanduser()]
+    unique: dict[Path, Path] = {}
+    for path in (*explicit, get_home_dir(environ) / ".env", Path.cwd() / ".env"):
+        unique.setdefault(path.resolve(), path)
+    return list(unique.values())
+
+
+def _env_file_problem(path: Path, *, required: bool) -> str | None:
+    """Load one environment file and return why it could not be loaded."""
+    try:
+        content = path.read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError):
+        return f"Environment file not found: {path}" if required else None
+    except OSError as error:
+        return f"Cannot read environment file {path}: {error.strerror or error}"
+    load_dotenv(stream=io.StringIO(content), override=False)
+    return None
+
+
 def load_env_file(env_file: str | Path | None = None) -> None:
-    """Load environment files in precedence order without overriding existing values."""
-    loaded_paths: set[Path] = set()
+    """Load environment files in precedence order without overriding existing values.
 
-    if env_file is not None:
-        explicit_path = Path(env_file).expanduser()
-        load_dotenv(explicit_path, override=False)
-        loaded_paths.add(explicit_path.resolve())
-
-    dotenv_paths = (get_home_dir() / ".env", Path.cwd() / ".env")
-    for dotenv_path in dotenv_paths:
-        resolved_path = dotenv_path.resolve()
-        if resolved_path in loaded_paths:
-            continue
-        load_dotenv(dotenv_path, override=False)
-        loaded_paths.add(resolved_path)
+    The explicit file is loaded first, so it can set the home directory. Every
+    readable file is loaded; then a missing explicit file or an unreadable file
+    raises EnvFileError.
+    """
+    explicit = None if env_file is None else Path(env_file).expanduser()
+    problems = [] if explicit is None else [_env_file_problem(explicit, required=True)]
+    problems.extend(
+        _env_file_problem(path, required=False)
+        for path in env_file_paths(env_file)
+        if path != explicit
+    )
+    message = "; ".join(problem for problem in problems if problem)
+    if message:
+        raise EnvFileError(message)
 
 
 def get_bool(

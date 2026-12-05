@@ -21,7 +21,7 @@ from bot_obormot.doctor import (
     check_bot_token,
     collect_doctor_checks,
 )
-from bot_obormot.env_readers import get_home_dir, load_env_file
+from bot_obormot.env_readers import EnvFileError, get_home_dir, load_env_file
 from bot_obormot.initial_env import write_initial_env
 from bot_obormot.service import (
     UNIT_NAME,
@@ -98,6 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     doctor_parser.add_argument(
         "--quiet", action="store_true", help="Print only warnings and failures."
     )
+    doctor_parser.add_argument("--env-file", type=Path)
 
     service_parser = commands.add_parser("service", help="Manage the systemd unit.")
     service_commands = service_parser.add_subparsers(
@@ -146,7 +147,7 @@ def _handle_run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     """Run the bot until it is stopped."""
     try:
         _run_until_stopped(args.env_file)
-    except ConfigError as error:
+    except (ConfigError, EnvFileError) as error:
         parser.error(str(error))
     return 0
 
@@ -177,11 +178,14 @@ def configuration_problems(environ: Mapping[str, str]) -> list[str]:
     return problems
 
 
-def _handle_config(args: argparse.Namespace, _parser: argparse.ArgumentParser) -> int:
+def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     """Handle ``config check``."""
     if args.config_command != CONFIG_CHECK_COMMAND:
         return 2
-    load_env_file(args.env_file)
+    try:
+        load_env_file(args.env_file)
+    except EnvFileError as error:
+        parser.error(str(error))
     warnings = ignored_setting_warnings(os.environ)
     warnings += deprecated_setting_warnings(os.environ)
     for warning in warnings:
@@ -229,9 +233,16 @@ def _format_check(check: DiagnosticCheck) -> str:
 
 
 def _handle_doctor(args: argparse.Namespace, _parser: argparse.ArgumentParser) -> int:
-    """Print the installation diagnostics and fail on any FAIL result."""
-    load_env_file()
-    checks = collect_doctor_checks(os.environ, offline=args.offline)
+    """Print the installation diagnostics and fail on any FAIL result.
+
+    An environment file that cannot be loaded does not stop the diagnostics;
+    the environment file check reports it.
+    """
+    with suppress(EnvFileError):
+        load_env_file(args.env_file)
+    checks = collect_doctor_checks(
+        os.environ, offline=args.offline, env_file=args.env_file
+    )
     for check in checks:
         if args.quiet and check.status == OK_STATUS:
             continue

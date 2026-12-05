@@ -3,8 +3,7 @@
 
 """Tests for env readers."""
 
-import importlib
-import importlib.util
+import os
 import re
 from pathlib import Path
 
@@ -73,28 +72,18 @@ def test_get_bool_rejects_invalid_value(monkeypatch: pytest.MonkeyPatch) -> None
     assert name in str(excinfo.value), "the error does not name the setting"
 
 
-def test_load_env_file_uses_home_and_working_directory_only(
+def test_env_file_paths_lists_the_home_and_working_directory_files(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    config_module = importlib.import_module("bot_obormot.config")
-    env_module = importlib.import_module("bot_obormot.env_readers")
-    home = tmp_path / "home"
-    cwd = tmp_path / "cwd"
-    monkeypatch.setenv("BOT_OBORMOT_HOME", str(home))
-    monkeypatch.setattr(Path, "cwd", classmethod(lambda _cls: cwd))
-
-    loaded_paths: list[Path] = []
-    monkeypatch.setattr(
-        env_module,
-        "load_dotenv",
-        lambda path, **_kwargs: loaded_paths.append(Path(path)),
-    )
-
-    config_module.load_env_file()
-
+    home = tmp_path / "hjem"
+    cwd = tmp_path / "arbeit"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    environ = {"BOT_OBORMOT_HOME": str(home)}
+    paths = env_readers.env_file_paths(environ=environ)
     expected_paths = [home / ".env", cwd / ".env"]
-    assert loaded_paths == expected_paths, "the loaded env files differ"
+    assert paths == expected_paths, "the env file paths differ"
 
 
 @pytest.mark.parametrize("value", [None, "", "   "])
@@ -166,25 +155,98 @@ def test_resolve_home_path_joins_a_relative_path_to_the_home(tmp_path: Path) -> 
     assert resolved == expected_path, "a relative path is not joined to the home"
 
 
-def test_load_env_file_skips_duplicate_paths(
+def test_env_file_paths_lists_a_file_once(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
-    home = tmp_path / "home"
-    cwd = tmp_path / "cwd"
-    calls: list[tuple[Path, bool]] = []
-    monkeypatch.setattr(env_readers, "get_home_dir", lambda: home)
-    monkeypatch.setattr(Path, "cwd", classmethod(lambda _cls: cwd))
-    monkeypatch.setattr(
-        env_readers,
-        "load_dotenv",
-        lambda path, override=False: calls.append((Path(path), override)),
-    )
+    home = tmp_path / "домик"
+    cwd = tmp_path / "taller"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    environ = {"BOT_OBORMOT_HOME": str(home)}
+    paths = env_readers.env_file_paths(home / ".env", environ)
+    expected_paths = [home / ".env", cwd / ".env"]
+    assert paths == expected_paths, "a duplicate env file is listed twice"
 
-    env_readers.load_env_file(home / ".env")
 
-    expected_calls = [(home / ".env", False), (cwd / ".env", False)]
-    assert calls == expected_calls, "a duplicate env file was loaded twice"
+def test_load_env_file_rejects_a_missing_explicit_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setenv("BOT_OBORMOT_HOME", str(tmp_path / "casa"))
+    monkeypatch.chdir(tmp_path)
+    missing = tmp_path / "prod-typo.env"
+    with pytest.raises(env_readers.EnvFileError) as caught:
+        env_readers.load_env_file(missing)
+    assert str(missing) in str(caught.value), "the missing file is not named"
+
+
+def test_load_env_file_rejects_an_unreadable_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "maison"
+    home.mkdir()
+    locked = home / ".env"
+    locked.write_text("QX_LOCKED=7\n", encoding="utf-8")
+    locked.chmod(0o000)
+    monkeypatch.setenv("BOT_OBORMOT_HOME", str(home))
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(env_readers.EnvFileError) as caught:
+        env_readers.load_env_file()
+    assert str(locked) in str(caught.value), "the unreadable file is not named"
+
+
+def test_load_env_file_loads_the_readable_files_before_the_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "talo"
+    home.mkdir()
+    (home / ".env").write_text("QX_HOME=1\n", encoding="utf-8")
+    (home / ".env").chmod(0o000)
+    cwd = tmp_path / "werk"
+    cwd.mkdir()
+    (cwd / ".env").write_text("QX_WORK=öl-42\n", encoding="utf-8")
+    monkeypatch.setenv("BOT_OBORMOT_HOME", str(home))
+    monkeypatch.delenv("QX_WORK", raising=False)
+    monkeypatch.chdir(cwd)
+    with pytest.raises(env_readers.EnvFileError):
+        env_readers.load_env_file()
+    expected_value = "öl-42"
+    assert os.environ.get("QX_WORK") == expected_value, "a readable file was skipped"
+
+
+def test_load_env_file_skips_a_missing_default_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    cwd = tmp_path / "ofis"
+    cwd.mkdir()
+    (cwd / ".env").write_text("QX_ONLY_CWD=ja\n", encoding="utf-8")
+    monkeypatch.setenv("BOT_OBORMOT_HOME", str(tmp_path / "absent"))
+    monkeypatch.delenv("QX_ONLY_CWD", raising=False)
+    monkeypatch.chdir(cwd)
+    env_readers.load_env_file()
+    expected_value = "ja"
+    assert os.environ.get("QX_ONLY_CWD") == expected_value, "the cwd file was skipped"
+
+
+def test_load_env_file_takes_the_home_from_the_explicit_file(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    home = tmp_path / "chosen"
+    home.mkdir()
+    (home / ".env").write_text("QX_FROM_HOME=Ω\n", encoding="utf-8")
+    explicit = tmp_path / "start.env"
+    explicit.write_text(f"BOT_OBORMOT_HOME={home}\n", encoding="utf-8")
+    monkeypatch.delenv("BOT_OBORMOT_HOME", raising=False)
+    monkeypatch.delenv("QX_FROM_HOME", raising=False)
+    monkeypatch.chdir(tmp_path)
+    env_readers.load_env_file(explicit)
+    expected_value = "Ω"
+    assert os.environ.get("QX_FROM_HOME") == expected_value, "the home was not taken"
 
 
 def test_get_bool_reads_a_value_from_the_given_environ() -> None:

@@ -16,7 +16,7 @@ from typing import Literal
 from urllib.parse import urlsplit
 
 from bot_obormot.config.token import is_valid_bot_token
-from bot_obormot.env_readers import get_home_dir
+from bot_obormot.env_readers import env_file_paths
 from bot_obormot.services.media.animation.tgs import tgs_support_available
 from bot_obormot.settings import ConfigError, Settings, load_settings
 
@@ -61,44 +61,76 @@ def check_python_version() -> DiagnosticCheck:
     return DiagnosticCheck("Python", "OK", f"Python {major}.{minor} is supported.")
 
 
-def check_env_file(environ: Mapping[str, str]) -> DiagnosticCheck:
-    """Check that the .env file exists and is private.
+def check_env_files(
+    environ: Mapping[str, str], env_file: Path | None = None
+) -> list[DiagnosticCheck]:
+    """Check every environment file the bot loads, one result per existing file.
 
-    A missing file is only a warning because Docker and systemd can provide
-    the settings through the process environment.
+    A missing default file is only a warning, and only when no file exists,
+    because Docker and systemd can provide the settings through the process
+    environment. A missing explicit file fails.
     """
-    env_path = get_home_dir(environ) / ".env"
-    try:
-        metadata = env_path.lstat()
-    except FileNotFoundError:
-        return DiagnosticCheck(
+    explicit = None if env_file is None else env_file.expanduser()
+    paths = env_file_paths(env_file, environ)
+    checks = [
+        check
+        for path in paths
+        if (check := _check_env_path(path, required=path == explicit)) is not None
+    ]
+    return checks or [
+        DiagnosticCheck(
             _ENVIRONMENT_FILE,
             "WARN",
-            f"Not found: {env_path}. Using the process environment only. "
-            "Run 'bot-obormot init' to create it.",
+            f"Not found: {', '.join(str(path) for path in paths)}. Using the process "
+            "environment only. Run 'bot-obormot init' to create it.",
+        )
+    ]
+
+
+def _check_env_path(path: Path, *, required: bool) -> DiagnosticCheck | None:
+    """Check one environment file; a missing optional file gives no result."""
+    try:
+        metadata = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return (
+            DiagnosticCheck(_ENVIRONMENT_FILE, "FAIL", f"Not found: {path}.")
+            if required
+            else None
         )
     except OSError as error:
         return DiagnosticCheck(
-            _ENVIRONMENT_FILE, "FAIL", f"Cannot inspect {env_path}: {error}."
+            _ENVIRONMENT_FILE, "FAIL", f"Cannot inspect {path}: {error}."
         )
-    return _check_env_file_mode(env_path, metadata)
+    return _check_env_file_mode(path, metadata)
 
 
 def _check_env_file_mode(env_path: Path, metadata: os.stat_result) -> DiagnosticCheck:
-    """Check that the existing .env file is a regular file only the owner reads."""
+    """Check that the existing file is a regular file the bot can read."""
     if not stat.S_ISREG(metadata.st_mode):
         return DiagnosticCheck(
             _ENVIRONMENT_FILE, "FAIL", f"{env_path} is not a regular file."
         )
-    if metadata.st_mode & PRIVATE_MODE_MASK:
-        mode = stat.S_IMODE(metadata.st_mode)
+    if not os.access(env_path, os.R_OK):
+        return DiagnosticCheck(
+            _ENVIRONMENT_FILE,
+            "FAIL",
+            f"Cannot read {env_path}; run: chmod 600 {env_path}",
+        )
+    return _check_env_file_privacy(env_path, stat.S_IMODE(metadata.st_mode))
+
+
+def _check_env_file_privacy(env_path: Path, mode: int) -> DiagnosticCheck:
+    """Check that only the owner can read the file."""
+    if mode & PRIVATE_MODE_MASK:
         return DiagnosticCheck(
             _ENVIRONMENT_FILE,
             "WARN",
             f"{env_path} is readable by other users (mode {mode:03o}); "
             f"run: chmod 600 {env_path}",
         )
-    return DiagnosticCheck(_ENVIRONMENT_FILE, "OK", f"Found {env_path} (mode 600).")
+    return DiagnosticCheck(
+        _ENVIRONMENT_FILE, "OK", f"Found {env_path} (mode {mode:03o})."
+    )
 
 
 def check_settings(
@@ -352,12 +384,13 @@ def collect_doctor_checks(
     environ: Mapping[str, str],
     *,
     offline: bool = False,
+    env_file: Path | None = None,
 ) -> list[DiagnosticCheck]:
     """Run all diagnostics and return their results in display order."""
     settings_check, settings = check_settings(environ)
     checks = [
         check_python_version(),
-        check_env_file(environ),
+        *check_env_files(environ, env_file),
         settings_check,
         check_bot_token(environ),
         check_ffmpeg(),

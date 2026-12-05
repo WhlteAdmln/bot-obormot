@@ -49,52 +49,149 @@ def test_check_python_version_names_the_minimum_version(
     assert minimum_version in result.message, "the minimum version is not named"
 
 
-def test_check_env_file_accepts_private_permissions(tmp_path: Path) -> None:
+def _statuses(environ: dict[str, str], env_file: Path | None = None) -> list[str]:
+    """Return the statuses of the environment file checks."""
+    return [check.status for check in doctor.check_env_files(environ, env_file)]
+
+
+def test_check_env_files_accepts_private_permissions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     env_path = tmp_path / ".env"
     env_path.write_text("LOG_ÉTAPE=debug\n", encoding="utf-8")
     env_path.chmod(0o600)
-    expected_status = "OK"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert result.status == expected_status, "a private .env file was not accepted"
+    expected = ["OK"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "a private .env file was not accepted"
 
 
-def test_check_env_file_warns_when_the_file_is_missing(tmp_path: Path) -> None:
-    expected_status = "WARN"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert result.status == expected_status, "a missing .env file gave no warning"
-
-
-def test_check_env_file_mentions_the_process_environment_when_missing(
-    tmp_path: Path,
+def test_check_env_files_warns_when_the_file_is_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    monkeypatch.chdir(tmp_path)
+    expected = ["WARN"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "a missing .env file gave no warning"
+
+
+def test_check_env_files_mentions_the_process_environment_when_missing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     environment_source = "process environment"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert environment_source in result.message, "the fallback source is not named"
+    result = doctor.check_env_files(_environ(tmp_path))
+    assert environment_source in result[0].message, "the fallback source is not named"
 
 
-def test_check_env_file_warns_when_others_can_read_it(tmp_path: Path) -> None:
+def test_check_env_files_warns_when_others_can_read_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     env_path = tmp_path / ".env"
     env_path.write_text("Z_9=\t~\n", encoding="utf-8")
     env_path.chmod(0o644)
-    expected_status = "WARN"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert result.status == expected_status, "an open .env file gave no warning"
+    expected = ["WARN"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "an open .env file gave no warning"
 
 
-def test_check_env_file_suggests_chmod_for_open_permissions(tmp_path: Path) -> None:
+def test_check_env_files_suggests_chmod_for_open_permissions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     env_path = tmp_path / ".env"
     env_path.write_text("ÆØÅ=1\n", encoding="utf-8")
     env_path.chmod(0o604)
     permission_hint = "chmod 600"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert permission_hint in result.message, "the permission fix is not suggested"
+    result = doctor.check_env_files(_environ(tmp_path))
+    assert permission_hint in result[0].message, "the permission fix is not suggested"
 
 
-def test_check_env_file_fails_for_a_directory(tmp_path: Path) -> None:
+def test_check_env_files_fails_for_a_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").mkdir()
-    expected_status = "FAIL"
-    result = doctor.check_env_file(_environ(tmp_path))
-    assert result.status == expected_status, "a .env directory was not rejected"
+    expected = ["FAIL"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "a .env directory was not rejected"
+
+
+def test_check_env_files_fails_for_an_unreadable_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    env_path = tmp_path / ".env"
+    env_path.write_text("SECRET_ZÜ=x\n", encoding="utf-8")
+    env_path.chmod(0o000)
+    expected = ["FAIL"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "an unreadable .env file was not rejected"
+
+
+def test_check_env_files_shows_the_real_private_mode(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    env_path = tmp_path / ".env"
+    env_path.write_text("READ_ONLY_Ж=1\n", encoding="utf-8")
+    env_path.chmod(0o400)
+    shown_mode = "(mode 400)"
+    result = doctor.check_env_files(_environ(tmp_path))
+    assert shown_mode in result[0].message, "the private mode is shown wrongly"
+
+
+def test_check_env_files_accepts_a_symlink_to_a_private_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    target = tmp_path / "secrets" / "bot.env"
+    target.parent.mkdir()
+    target.write_text("LINKED_ß=3\n", encoding="utf-8")
+    target.chmod(0o600)
+    (tmp_path / ".env").symlink_to(target)
+    expected = ["OK"]
+    actual = _statuses(_environ(tmp_path))
+    assert actual == expected, "a symlinked private .env file was not accepted"
+
+
+def test_check_env_files_checks_the_working_directory_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".env").write_text("A_1=1\n", encoding="utf-8")
+    (home / ".env").chmod(0o600)
+    cwd = tmp_path / "work"
+    cwd.mkdir()
+    (cwd / ".env").write_text("B_2=2\n", encoding="utf-8")
+    (cwd / ".env").chmod(0o640)
+    monkeypatch.chdir(cwd)
+    expected = ["OK", "WARN"]
+    actual = _statuses(_environ(home))
+    assert actual == expected, "the working directory .env file was not checked"
+
+
+def test_check_env_files_fails_for_a_missing_explicit_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    missing = tmp_path / "prdo.env"
+    expected = ["FAIL"]
+    actual = _statuses(_environ(tmp_path), missing)
+    assert actual == expected, "a missing --env-file was not rejected"
+
+
+def test_check_env_files_checks_the_explicit_file_first(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    explicit = tmp_path / "stage.env"
+    explicit.write_text("C_3=3\n", encoding="utf-8")
+    explicit.chmod(0o600)
+    result = doctor.check_env_files(_environ(tmp_path), explicit)
+    assert str(explicit) in result[0].message, "the explicit file was not checked"
 
 
 def test_check_settings_accepts_a_valid_environment(tmp_path: Path) -> None:
@@ -537,6 +634,7 @@ def test_collect_runs_every_check_in_order(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 200)
+    monkeypatch.chdir(tmp_path)
     expected_names = [
         "Python",
         "Environment file",
@@ -558,11 +656,27 @@ def test_collect_reports_no_failure_for_a_valid_environment(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 200)
+    monkeypatch.chdir(tmp_path)
     failed_status = "FAIL"
     expected_empty: list[doctor.DiagnosticCheck] = []
     checks = doctor.collect_doctor_checks(_environ(tmp_path), offline=True)
     failed = [check for check in checks if check.status == failed_status]
     assert failed == expected_empty, "a valid environment produced failures"
+
+
+def test_collect_checks_the_given_env_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    missing = tmp_path / "ghost-prod.env"
+    checks = doctor.collect_doctor_checks(
+        _environ(tmp_path), offline=True, env_file=missing
+    )
+    failed_status = "FAIL"
+    messages = [check.message for check in checks if check.status == failed_status]
+    assert any(str(missing) in message for message in messages), (
+        "the given env file was not checked"
+    )
 
 
 def test_collect_makes_no_request_offline(

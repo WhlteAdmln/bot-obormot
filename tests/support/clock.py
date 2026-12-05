@@ -22,3 +22,15 @@ class FakeClock:
         if isinstance(reading, Exception):
             raise reading
         return reading
+
+
+class FakeSleep:
+    """Record the delays of a replaced asyncio.sleep without waiting."""
+
+    def __init__(self) -> None:
+        """Start with no recorded delays."""
+        self.delays: list[float] = []
+
+    async def __call__(self, delay: float) -> None:
+        """Record the delay and return at once."""
+        self.delays.append(delay)

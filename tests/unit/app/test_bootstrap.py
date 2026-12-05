@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram import Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
 
 import bot_obormot.app.routers as app_routers
 import bot_obormot.main as main_module
@@ -28,6 +29,7 @@ from bot_obormot.middlewares.throttle import ThrottleMiddleware
 from bot_obormot.middlewares.turn_release import TurnReleaseMiddleware
 from bot_obormot.services.chat.aggregation import MessageAggregator
 from bot_obormot.services.chat.locks import UserLocks
+from bot_obormot.services.telegram.flood_control import FloodControlMiddleware
 from bot_obormot.settings import ConfigError, Settings
 from tests.support.lifecycle import (
     FakeLifecycleLLM,
@@ -671,9 +673,9 @@ def fixture_created_tokens(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace the Telegram Bot class with a recorder of created tokens."""
     tokens: list[str] = []
 
-    def create_bot(token: str) -> SimpleNamespace:
+    def create_bot(token: str, session: AiohttpSession) -> SimpleNamespace:
         tokens.append(token)
-        return SimpleNamespace(token=token)
+        return SimpleNamespace(token=token, session=session)
 
     monkeypatch.setattr(bootstrap, "Bot", create_bot)
     return tokens
@@ -724,3 +726,15 @@ def test_create_bot_creates_exactly_one_bot_for_valid_token(
     bootstrap.create_bot(settings)
 
     assert created_tokens == expected_tokens, "the bot was not created exactly once"
+
+
+def test_create_bot_repeats_requests_after_flood_control(
+    created_tokens: list[str],
+) -> None:
+    settings = make_settings(BOT_TOKEN="555444333:" + "Fl00d-c" * 5)
+    expected = [FloodControlMiddleware]
+
+    bot = bootstrap.create_bot(settings)
+
+    middlewares = [type(middleware) for middleware in bot.session.middleware]
+    assert middlewares == expected, f"no single flood control; tokens {created_tokens}"

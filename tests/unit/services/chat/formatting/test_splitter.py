@@ -353,3 +353,72 @@ def test_splitter_rejects_non_positive_limit() -> None:
     with pytest.raises(ValueError, match=re.escape(expected_message)) as excinfo:
         split_formatted_message(text, max_length=max_length)
     assert str(excinfo.value) == expected_message, "the limit error message differs"
+
+
+def test_splitter_counts_tags_inside_preformatted_text_as_text() -> None:
+    text = "<pre><b>ab</b></pre>"
+    max_length = 4
+    expected_chunks = ["<pre><b>a</pre>", "<pre>b</pre>", "<pre></b></pre>"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "tags inside preformatted text are not counted"
+
+
+def test_splitter_reopens_a_language_code_inside_preformatted_text() -> None:
+    text = '<pre><code class="language-go">fmtx</code></pre>'
+    max_length = 2
+    expected_chunks = [
+        '<pre><code class="language-go">fm</code></pre>',
+        '<pre><code class="language-go">tx</code></pre>',
+    ]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "the language code block is not reopened"
+
+
+def test_splitter_counts_an_unmatched_closing_tag_as_text() -> None:
+    text = "kv</i>wz"
+    max_length = 4
+    expected_chunks = ["kv", "</i>", "wz"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "an unmatched closing tag is not counted"
+
+
+def test_splitter_cuts_at_a_blank_line() -> None:
+    text = "alpha beta\n\ngamma delta"
+    max_length = 16
+    expected_chunks = ["alpha beta\n\n", "gamma delta"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "the text is not cut at the blank line"
+
+
+def test_splitter_prefers_a_line_break_to_a_space() -> None:
+    text = "one two\nthree four"
+    max_length = 12
+    expected_chunks = ["one two\n", "three four"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "the text is not cut at the line break"
+
+
+def test_splitter_cuts_between_words() -> None:
+    text = "lorem ipsum dolor"
+    max_length = 13
+    expected_chunks = ["lorem ipsum ", "dolor"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "a word is cut in the middle"
+
+
+def test_splitter_closes_the_tags_open_at_the_word_boundary() -> None:
+    text = "<b>ab cdef</b> <i>gh</i>"
+    max_length = 5
+    expected_chunks = ["<b>ab </b>", "<b>cdef</b> ", "<i>gh</i>"]
+    chunks = split_formatted_message(text, max_length=max_length)
+    assert chunks == expected_chunks, "the tags at the word boundary are broken"
+
+
+def test_splitter_keeps_the_preformatted_text_of_long_markup_within_the_limit() -> None:
+    text = "<pre>" + "".join(f"<b>row {n}</b>\n" for n in range(400)) + "</pre>"
+    max_length = 3900
+    lengths = [
+        _utf16_length(html.unescape(re.sub(r"</?pre>", "", chunk)))
+        for chunk in split_formatted_message(text, max_length=max_length)
+    ]
+    assert max(lengths) <= max_length, "a preformatted chunk exceeds the limit"

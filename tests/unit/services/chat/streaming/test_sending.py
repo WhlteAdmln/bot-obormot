@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Tests for sending and editing rich messages."""
+"""Tests for sending rich messages."""
 
 import logging
 
@@ -12,13 +12,10 @@ from bot_obormot.services.chat.formatting import RichPart
 from bot_obormot.services.chat.reply import ReplyTarget
 from bot_obormot.services.chat.streaming.sending import (
     answer_plain,
-    edit_part,
-    edit_rich_message,
     send_part,
 )
 from tests.support.chat_streaming import (
     FakeReplyMessage,
-    FakeStatus,
     bad_request,
     network_error,
 )
@@ -29,23 +26,6 @@ async def _send(
 ) -> None:
     target = ReplyTarget(chat_id=5, message_id=77)
     await send_part(message, part, max_length=max_length, reply_to=target)
-
-
-async def _edit(
-    status: FakeStatus, part: RichPart, edits: list[tuple[str, str | None]]
-) -> list[str]:
-    async def safe_edit(_status: object, text: str, parse_mode: str | None) -> None:
-        edits.append((text, parse_mode))
-
-    return await edit_part(status, part, (edit_rich_message, safe_edit), 12)
-
-
-@pytest.mark.asyncio
-async def test_edits_a_message_into_rich_markdown() -> None:
-    status = FakeStatus()
-    markdown = "## Итог\n\n| a | b |"
-    await edit_rich_message(status, markdown)
-    assert status.edits[0]["rich_message"].markdown == markdown, "the edit is not rich"
 
 
 @pytest.mark.asyncio
@@ -162,60 +142,3 @@ async def test_does_not_retry_a_network_error() -> None:
     with pytest.raises(TelegramNetworkError):
         await _send(message, RichPart(markdown="n", text="n"))
     assert len(message.answers) == expected_count, "the network error was retried"
-
-
-@pytest.mark.asyncio
-async def test_edit_leaves_no_pieces_after_a_rich_edit() -> None:
-    edits: list[tuple[str, str | None]] = []
-    rest = await _edit(
-        FakeStatus(), RichPart(markdown="# Итог 1", text="# Итог 1"), edits
-    )
-    expected_empty: list[str] = []
-    assert rest == expected_empty, "a rich edit left pieces to send"
-
-
-@pytest.mark.asyncio
-async def test_edit_falls_back_to_the_first_plain_piece() -> None:
-    edits: list[tuple[str, str | None]] = []
-    status = FakeStatus(failures=[bad_request("Bad Request: rich")])
-    part = RichPart(markdown="альфа бета гамма", text="альфа бета гамма")
-    await _edit(status, part, edits)
-    expected = [("альфа бета", None)]
-    assert edits == expected, "the edit did not fall back to the first plain piece"
-
-
-@pytest.mark.asyncio
-async def test_edit_returns_the_plain_pieces_left_after_a_rejection() -> None:
-    edits: list[tuple[str, str | None]] = []
-    status = FakeStatus(failures=[bad_request("Bad Request: rich")])
-    part = RichPart(markdown="один\nдва\nтри\nпять", text="один\nдва\nтри\nпять")
-    rest = await _edit(status, part, edits)
-    expected = ["пять"]
-    assert rest == expected, "the pieces left to send are wrong"
-
-
-@pytest.mark.asyncio
-async def test_edit_logs_a_failed_plain_edit(caplog: pytest.LogCaptureFixture) -> None:
-    status = FakeStatus(failures=[bad_request("Bad Request: rich")])
-
-    async def broken(_status: object, _text: str, parse_mode: str | None) -> None:
-        del parse_mode
-        reason = "Bad Request: message to edit not found"
-        raise bad_request(reason)
-
-    with pytest.raises(TelegramBadRequest):
-        await edit_part(
-            status, RichPart(markdown="z", text="z"), (edit_rich_message, broken), 9
-        )
-    failure = "Plain-text edit retry failed"
-    assert failure in caplog.text, "the failure was not logged"
-
-
-@pytest.mark.asyncio
-async def test_edit_does_not_retry_a_network_error() -> None:
-    edits: list[tuple[str, str | None]] = []
-    status = FakeStatus(failures=[network_error()])
-    with pytest.raises(TelegramNetworkError):
-        await _edit(status, RichPart(markdown="s", text="s"), edits)
-    expected_empty: list[tuple[str, str | None]] = []
-    assert edits == expected_empty, "the network error was retried"

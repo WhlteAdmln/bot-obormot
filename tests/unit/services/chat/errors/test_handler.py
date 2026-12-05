@@ -23,7 +23,7 @@ def _capture_reports(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace the error reporter and collect the reported texts."""
     captured: list[str] = []
 
-    async def fake_report(_message: object, _status: object, text: str) -> None:
+    async def fake_report(_message: object, text: str) -> None:
         captured.append(text)
 
     monkeypatch.setattr(chat_error_handler, "report_error", fake_report)
@@ -41,18 +41,16 @@ def _rule_index(error_type: type[Exception]) -> int:
 async def test_chat_error_handler_uses_specific_subclass_rule(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    captured: list[tuple[object, object, str]] = []
+    captured: list[tuple[object, str]] = []
 
-    async def fake_report(message: object, status: object, text: str) -> None:
-        captured.append((message, status, text))
+    async def fake_report(message: object, text: str) -> None:
+        captured.append((message, text))
 
     monkeypatch.setattr(chat_error_handler, "report_error", fake_report)
     message = object()
-    status = object()
 
     await chat_error_handler.handle_chat_error(
         message,
-        status,
         88,
         TranscriptionEmptyAudioError(),
     )
@@ -60,7 +58,6 @@ async def test_chat_error_handler_uses_specific_subclass_rule(
     expected = [
         (
             message,
-            status,
             (
                 "🎤 Не удалось распознать речь. "
                 "Попробуй записать голосовое сообщение ещё раз."
@@ -83,7 +80,7 @@ async def test_chat_error_handler_reports_document_api_errors(
     captured = _capture_reports(monkeypatch)
     error = DocumentAPIError(503, "upstream unavailable")
 
-    await chat_error_handler.handle_chat_error(object(), None, 909, error)
+    await chat_error_handler.handle_chat_error(object(), 909, error)
 
     expected = [
         (
@@ -102,7 +99,7 @@ async def test_chat_error_handler_preserves_api_error_log_fields(
     error = DocumentAPIError(502, "bad gateway")
 
     with caplog.at_level(logging.ERROR, logger=chat_error_handler.logger.name):
-        await chat_error_handler.handle_chat_error(object(), None, 707, error)
+        await chat_error_handler.handle_chat_error(object(), 707, error)
 
     api_error_line = "Document backend API error for user_id=707: HTTP 502, bad gateway"
     assert api_error_line in caplog.text, "the API error fields are not logged"
@@ -116,7 +113,7 @@ async def test_chat_error_handler_logs_transcription_api_error_fields(
     error = TranscriptionAPIError(429, "asr quota spent")
 
     with caplog.at_level(logging.ERROR, logger=chat_error_handler.logger.name):
-        await chat_error_handler.handle_chat_error(object(), None, 613, error)
+        await chat_error_handler.handle_chat_error(object(), 613, error)
 
     api_error_line = (
         "Transcription backend API error for user_id=613: HTTP 429, asr quota spent"
@@ -144,7 +141,7 @@ async def test_chat_error_handler_logs_escaped_error_bodies(
     _capture_reports(monkeypatch)
 
     with caplog.at_level(logging.ERROR, logger=chat_error_handler.logger.name):
-        await chat_error_handler.handle_chat_error(object(), None, 909, error)
+        await chat_error_handler.handle_chat_error(object(), 909, error)
 
     assert escaped_body in caplog.text, "the escaped error body is not logged"
 
@@ -169,7 +166,7 @@ async def test_chat_error_handler_sanitizes_backend_and_llm_error_bodies(
     _capture_reports(monkeypatch)
 
     with caplog.at_level(logging.ERROR, logger=chat_error_handler.logger.name):
-        await chat_error_handler.handle_chat_error(object(), None, 808, error)
+        await chat_error_handler.handle_chat_error(object(), 808, error)
 
     assert raw_body not in caplog.text, "a raw error body was logged"
 
@@ -180,10 +177,8 @@ async def test_chat_error_handler_formats_media_error_and_unknown_fallback(
 ) -> None:
     captured = _capture_reports(monkeypatch)
 
-    await chat_error_handler.handle_chat_error(
-        object(), None, 1, MediaError("bad media")
-    )
-    await chat_error_handler.handle_chat_error(object(), None, 1, ValueError("unknown"))
+    await chat_error_handler.handle_chat_error(object(), 1, MediaError("bad media"))
+    await chat_error_handler.handle_chat_error(object(), 1, ValueError("unknown"))
 
     expected = [
         "⚠️ bad media",

@@ -33,14 +33,12 @@ def _log_rule_error(rule: ChatErrorRule, error: Exception, user_id: int) -> None
     getattr(logger, rule.log_method)(rule.log_template, *args, **kwargs)
 
 
-async def handle_chat_error(
-    message: Message, status: Message | None, user_id: int, error: Exception
-) -> None:
+async def handle_chat_error(message: Message, user_id: int, error: Exception) -> None:
     """Log a message-processing error and notify the user."""
     for rule in CHAT_ERROR_RULES:
         if isinstance(error, rule.error_type):
             _log_rule_error(rule, error, user_id)
-            await report_error(message, status, texts.user_text(error))
+            await report_error(message, texts.user_text(error))
             return
 
     logger.error(
@@ -48,4 +46,4 @@ async def handle_chat_error(
         user_id,
         exc_info=(type(error), error, error.__traceback__),
     )
-    await report_error(message, status, texts.user_text(error))
+    await report_error(message, texts.user_text(error))

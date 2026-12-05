@@ -22,7 +22,7 @@ async def handle_error(event: ErrorEvent, message: Message) -> None:
         message.chat.id,
         exc_info=event.exception,
     )
-    await report_error(message, None, texts.user_text(event.exception))
+    await report_error(message, texts.user_text(event.exception))
 
 
 def create_router() -> Router:

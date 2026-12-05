@@ -100,7 +100,6 @@ async def _run_openai_scenario(
         async with open_llm_client(settings) as client:
             results["context_size"] = await client.get_context_size()
             results["mode"] = await client.get_token_counting_mode()
-            results["text_tokens"] = await client.count_text_tokens("Привет")
             fit = await client.fit_messages_to_context(
                 "system prompt",
                 [
@@ -173,7 +172,6 @@ async def _run_llamacpp_scenario() -> tuple[dict[str, object], list[tuple[str, s
     [
         ("context_size", 8192),
         ("mode", "estimate"),
-        ("text_tokens", 2),
         ("roles", ["system", "user", "assistant", "user"]),
         ("response", "Hello, world!"),
         ("health", (True, "Доступен")),

@@ -11,7 +11,6 @@ from http import HTTPStatus
 import pytest
 
 from bot_obormot.errors import LLMAPIError, LLMUnavailableError
-from bot_obormot.services.llm import LLMClient
 from bot_obormot.settings import Settings
 from tests.support.fake_llm import (
     FakeLLM,
@@ -248,216 +247,6 @@ async def test_count_tokens_rejects_invalid_normalized_content(
 
 
 @pytest.mark.asyncio
-async def test_count_text_tokens_returns_the_token_count(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake_session = FakeSession([FakeResponse({"tokens": [1, 2, 3]})])
-    client = make_client(monkeypatch, fake_session)
-
-    result = await client.count_text_tokens("Привет")
-
-    expected_result = 3
-    assert result == expected_result, "the token count differs from the token list"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_sends_expected_payload(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake_session = FakeSession([FakeResponse({"tokens": [44, 8]})])
-    client = make_client(monkeypatch, fake_session)
-    text = "Здравствуй, мир"
-
-    await client.count_text_tokens(text)
-
-    expected_calls = [
-        (
-            "http://llm.test/tokenize",
-            {
-                "json": {
-                    "model": client.settings.LLM_MODEL,
-                    "content": text,
-                    "add_special": False,
-                    "parse_special": True,
-                }
-            },
-        )
-    ]
-    assert fake_session.post_calls == expected_calls, "the tokenize request differs"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_empty_text_skips_http(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    client = LLMClient(settings=with_token_counting(Settings(), "llamacpp"))
-
-    async def unexpected_session() -> None:
-        msg = "HTTP session must not be requested for empty text"
-        raise AssertionError(msg)
-
-    monkeypatch.setattr(client, "_get_session", unexpected_session)
-
-    expected_count = 0
-    result = await client.count_text_tokens("")
-    assert result == expected_count, "empty text has tokens"
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "payload",
-    [{"tokens": "not-a-list"}, {"count": 7}, {"tokens": None}],
-)
-async def test_count_text_tokens_raises_api_error_for_an_invalid_token_list(
-    monkeypatch: pytest.MonkeyPatch, payload: dict[str, object]
-) -> None:
-    fake_session = FakeSession([FakeResponse(payload)])
-    client = make_client(monkeypatch, fake_session)
-
-    with pytest.raises(LLMAPIError) as error:
-        await client.count_text_tokens("ЩЁЛК без токенов")
-
-    expected_detail = "Malformed tokenize response"
-    assert error.value.detail == expected_detail, "the token list is not reported"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_logs_the_missing_token_list(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    fake_session = FakeSession([FakeResponse({"tokens": {"0": 12}})])
-    client = make_client(monkeypatch, fake_session)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
-        pytest.raises(LLMAPIError),
-    ):
-        await client.count_text_tokens("лог без списка")
-
-    expected_log = "tokenize returned a malformed response: no list 'tokens'"
-    assert expected_log in caplog.text, "the log does not name the missing field"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_keeps_the_raw_error_detail(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    private_detail = "user prompt\nsecond line"
-    fake_session = FakeSession([FakeResponse({}, status=503, body=private_detail)])
-    client = make_client(monkeypatch, fake_session)
-
-    with pytest.raises(LLMAPIError) as error:
-        await client.count_text_tokens("private request")
-
-    assert error.value.detail == private_detail, "the error lost the response detail"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_logs_escaped_error_detail(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    private_detail = "secret draft\nnext line"
-    fake_session = FakeSession([FakeResponse({}, status=502, body=private_detail)])
-    client = make_client(monkeypatch, fake_session)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
-        pytest.raises(LLMAPIError),
-    ):
-        await client.count_text_tokens("another private request")
-
-    escaped_detail = r"secret draft\nnext line"
-    assert escaped_detail in caplog.text, "the log lacks the escaped detail"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_does_not_log_raw_error_detail(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    private_detail = "user prompt\nsecond line"
-    fake_session = FakeSession([FakeResponse({}, status=503, body=private_detail)])
-    client = make_client(monkeypatch, fake_session)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
-        pytest.raises(LLMAPIError),
-    ):
-        await client.count_text_tokens("private request")
-
-    assert private_detail not in caplog.text, "the log contains a raw line break"
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "payload",
-    [[3, 14, 15], "tokens", None, 92],
-)
-async def test_count_text_tokens_raises_api_error_for_a_non_object_reply(
-    monkeypatch: pytest.MonkeyPatch, payload: object
-) -> None:
-    fake_session = FakeSession([FakeResponse(payload)])
-    client = make_client(monkeypatch, fake_session)
-
-    with pytest.raises(LLMAPIError) as error:
-        await client.count_text_tokens("строка для подсчёта")
-
-    expected_detail = "Malformed tokenize response"
-    assert error.value.detail == expected_detail, "the reply is not reported"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_raises_api_error_for_a_non_json_reply(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    decode_error = json.JSONDecodeError("Expecting value", "<html>", 0)
-    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
-    client = make_client(monkeypatch, fake_session)
-
-    with pytest.raises(LLMAPIError) as error:
-        await client.count_text_tokens("текст без JSON")
-
-    expected_detail = "Malformed tokenize response"
-    assert error.value.detail == expected_detail, "the non-JSON reply is not reported"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_logs_the_type_of_a_non_object_reply(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    fake_session = FakeSession([FakeResponse([5, 8])])
-    client = make_client(monkeypatch, fake_session)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
-        pytest.raises(LLMAPIError),
-    ):
-        await client.count_text_tokens("лог списка")
-
-    expected_log = "tokenize returned a malformed response: JSON list, not an object"
-    assert expected_log in caplog.text, "the log does not name the malformed reply"
-
-
-@pytest.mark.asyncio
-async def test_count_text_tokens_logs_a_non_json_reply(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    decode_error = json.JSONDecodeError("Unterminated string", '{"tok', 1)
-    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
-    client = make_client(monkeypatch, fake_session)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
-        pytest.raises(LLMAPIError),
-    ):
-        await client.count_text_tokens("лог не-JSON")
-
-    expected_log = (
-        "tokenize returned a malformed response: not JSON: Unterminated string"
-    )
-    assert expected_log in caplog.text, "the log does not name the non-JSON reply"
-
-
-@pytest.mark.asyncio
 async def test_count_tokens_raises_api_error_for_a_non_object_template_reply(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -487,6 +276,37 @@ async def test_count_tokens_raises_api_error_for_a_non_object_tokenize_reply(
 
     expected_detail = "Malformed tokenize response"
     assert error.value.detail == expected_detail, "the tokenize reply is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_raises_api_error_for_a_non_json_template_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    decode_error = json.JSONDecodeError("Expecting value", "<html>", 0)
+    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
+    client = make_client(monkeypatch, fake_session)
+    with pytest.raises(LLMAPIError) as error:
+        await client.count_tokens([{"role": "user", "content": "шаблон без JSON"}])
+    expected_detail = "Malformed apply-template response"
+    assert error.value.detail == expected_detail, "the non-JSON reply is not reported"
+
+
+@pytest.mark.asyncio
+async def test_count_tokens_logs_a_non_json_template_reply(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    decode_error = json.JSONDecodeError("Unterminated string", '{"pro', 1)
+    fake_session = FakeSession([FakeResponse(None, json_error=decode_error)])
+    client = make_client(monkeypatch, fake_session)
+    with (
+        caplog.at_level(logging.ERROR, logger="bot_obormot.services.llm.tokenizer"),
+        pytest.raises(LLMAPIError),
+    ):
+        await client.count_tokens([{"role": "user", "content": "лог шаблона"}])
+    expected_log = (
+        "apply-template returned a malformed response: not JSON: Unterminated string"
+    )
+    assert expected_log in caplog.text, "the log does not name the non-JSON reply"
 
 
 @pytest.mark.asyncio

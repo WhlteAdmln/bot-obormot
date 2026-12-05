@@ -1,43 +1,58 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Manage the state and updates of an intermediate Telegram response."""
+"""Show the answer of the model as a Telegram draft while it is generated."""
 
 import asyncio
+import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+import secrets
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from enum import Enum
+from typing import TYPE_CHECKING, cast
 
-from aiogram.types import Message
+from aiogram.types import InputRichMessage, Message
 
-from bot_obormot.services.chat.formatting import split_plain_message
+from bot_obormot.services.chat.formatting import prepare_response
 from bot_obormot.services.chat.reply import ReplyTarget
+from bot_obormot.services.chat.streaming.sending import answer_plain
 from bot_obormot.services.chat.streaming.settings import (
-    MAX_MESSAGE_LENGTH,
-    STREAM_TOKEN_THRESHOLD,
+    DRAFT_KEEPALIVE_INTERVAL,
     STREAM_UPDATE_INTERVAL,
 )
 from bot_obormot.services.chat.streaming.texts import REQUEST_CANCELLED_TEXT
 
 if TYPE_CHECKING:
-    from bot_obormot.services.chat.streaming.sending import AnswerOptions
+    from aiogram import Bot
 
 logger = logging.getLogger("bot_obormot.handlers.chat")
 
-TokenCounter = Callable[[str], Awaitable[int]]
-SafeEdit = Callable[..., Awaitable[None]]
-Splitter = Callable[..., list[str]]
+_MAX_DRAFT_ID = 2**31 - 1
+
+
+class ResponderState(Enum):
+    """Stage of the draft of one answer.
+
+    ``IDLE`` shows nothing yet, ``DRAFTING`` shows a draft, ``FAILED`` stopped
+    the drafts after a Telegram error and ``FINISHED`` sends no more drafts.
+    """
+
+    IDLE = "idle"
+    DRAFTING = "drafting"
+    FAILED = "failed"
+    FINISHED = "finished"
 
 
 @dataclass(frozen=True)
 class StreamingResponderOptions:
-    """Configuration for streaming display thresholds and formatting."""
+    """Timing of the drafts.
 
-    splitter: Splitter = split_plain_message
-    token_threshold: int = STREAM_TOKEN_THRESHOLD
+    A draft is sent no more often than every ``update_interval`` seconds and
+    at least every ``keepalive_interval`` seconds, so it does not expire.
+    """
+
     update_interval: float = STREAM_UPDATE_INTERVAL
-    max_message_length: int = MAX_MESSAGE_LENGTH
+    keepalive_interval: float = DRAFT_KEEPALIVE_INTERVAL
 
 
 _DEFAULT_STREAMING_RESPONDER_OPTIONS: StreamingResponderOptions = (
@@ -45,182 +60,127 @@ _DEFAULT_STREAMING_RESPONDER_OPTIONS: StreamingResponderOptions = (
 )
 
 
-# pylint: disable-next=too-many-instance-attributes  # reply state
-class StreamingResponder:
-    """Manage the intermediate message during LLM generation.
+async def _pause(event: asyncio.Event, seconds: float) -> None:
+    """Wait until *event* is set, at most *seconds*."""
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(event.wait(), max(seconds, 0))
 
-    State is explicitly stored in attributes instead of closure-local
-    variables and five ``nonlocal`` declarations.
+
+# pylint: disable-next=too-many-instance-attributes  # draft state and timing
+class StreamingResponder:
+    """Show the answer of the model as a draft in the chat while it is generated.
+
+    The draft shows Telegram's placeholder until the first text arrives, then
+    the neutralized text up to the rich message limits. It disappears when
+    the bot sends the final answer, which is not the job of this class.
     """
 
     def __init__(
         self,
         message: Message,
         user_id: int,
-        count_text_tokens: TokenCounter,
-        safe_edit: SafeEdit,
         *,
         reply_to: ReplyTarget | None = None,
         options: StreamingResponderOptions = _DEFAULT_STREAMING_RESPONDER_OPTIONS,
     ) -> None:
-        """Store the dependencies and the initial streaming state."""
+        """Store the dependencies and start without a draft."""
         self.message = message
         self.user_id = user_id
-        self.count_text_tokens = count_text_tokens
-        self.safe_edit = safe_edit
         self.reply_to = reply_to
-        self.splitter = options.splitter
-        self.token_threshold = options.token_threshold
-        self.update_interval = options.update_interval
-        self.max_message_length = options.max_message_length
+        self.options = options
+        self.state = ResponderState.IDLE
+        self._draft_id = secrets.randbelow(_MAX_DRAFT_ID) + 1
+        self._text = ""
+        self._wake = asyncio.Event()
+        self._stop = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
 
-        self.status: Message | None = None
-        self.streaming_failed = False
-        self.last_update = 0.0
-        self.next_token_check_chars = 300
-        self.last_displayed_text: str | None = None
+    async def start(self) -> None:
+        """Show the placeholder draft and keep the draft alive until the finish."""
+        if self.state is ResponderState.IDLE:
+            await self._draft()
+        if self.state is ResponderState.DRAFTING and self._task is None:
+            self._task = asyncio.create_task(self._run())
 
     async def on_update(self, current_text: str) -> None:
-        """Update the intermediate response when the original thresholds are met."""
-        if self.streaming_failed:
-            return
+        """Remember the text generated so far for the next draft."""
+        if self.state in {ResponderState.IDLE, ResponderState.DRAFTING}:
+            self._text = current_text
+            self._wake.set()
 
-        now = asyncio.get_running_loop().time()
-
-        # Before the message is created, check the threshold independently
-        # of the Telegram update interval.
-        if self.status is None:
-            await self._start_over_threshold(current_text)
-
-        # After creation, update the message no more often than the original interval.
-        elif now - self.last_update >= self.update_interval:
-            await self._update_streaming_display(current_text)
-
-    async def _start_over_threshold(self, current_text: str) -> None:
-        """Create the intermediate response once the text exceeds the threshold."""
-        if len(current_text) < self.next_token_check_chars:
-            return
-
-        # Schedule the next check after additional characters.
-        self.next_token_check_chars = len(current_text) + 128
-
-        try:
-            token_count = await self.count_text_tokens(current_text)
-        except Exception:
-            logger.warning(
-                "Could not count streaming tokens for user_id=%s",
-                self.user_id,
-                exc_info=True,
-            )
-            return
-
-        if token_count > self.token_threshold:
-            await self._start_streaming_display(current_text)
-
-    async def _start_streaming_display(self, current_text: str) -> None:
-        """Create the initial streaming message."""
-        try:
-            await self._send_first_chunk(current_text)
-
-        except Exception:
-            self.streaming_failed = True
-            logger.warning(
-                "Could not start streaming display for user_id=%s",
-                self.user_id,
-                exc_info=True,
-            )
-
-    async def _send_first_chunk(self, current_text: str) -> None:
-        """Answer with the first chunk of the text generated so far."""
-        # The text is shown as is while it is generated: incomplete
-        # markup cannot be parsed reliably, the format is detected at
-        # the end.
-        chunks = self.splitter(
-            current_text,
-            max_length=self.max_message_length,
-        )
-
-        if not chunks:
-            return
-
-        reply_parameters = (
-            self.reply_to.parameters() if self.reply_to is not None else None
-        )
-        kwargs: AnswerOptions = {}
-        if reply_parameters is not None:
-            kwargs["reply_parameters"] = reply_parameters
-
-        self.status = await self.message.answer(chunks[0], **kwargs)
-
-        self.last_displayed_text = chunks[0]
-        self.last_update = asyncio.get_running_loop().time()
-
-    async def _update_streaming_display(self, current_text: str) -> None:
-        """Update the existing streaming message."""
-        try:
-            await self._edit_first_chunk(current_text)
-
-        except Exception:
-            self.streaming_failed = True
-            logger.warning(
-                "Streaming message update failed for user_id=%s",
-                self.user_id,
-                exc_info=True,
-            )
-
-    async def _edit_first_chunk(self, current_text: str) -> None:
-        """Edit the status message when the first chunk has changed."""
-        # The text is shown as is while it is generated: incomplete
-        # markup cannot be parsed reliably, the format is detected at
-        # the end.
-        chunks = self.splitter(
-            current_text,
-            max_length=self.max_message_length,
-        )
-
-        if not chunks:
-            return
-
-        first_chunk = chunks[0]
-
-        if first_chunk != self.last_displayed_text:
-            await self.safe_edit(self.status, first_chunk, parse_mode=None)
-            self.last_displayed_text = first_chunk
-
-        self.last_update = asyncio.get_running_loop().time()
-
-    def release(self) -> None:
-        """Hand the intermediate message over to the saved answer.
-
-        Errors and cancellation after this point leave the message as it is.
-        """
-        self.status = None
+    async def finish(self) -> None:
+        """Stop the drafts and wait for a draft that is being sent."""
+        self._stop.set()
+        self._wake.set()
+        if self._task is not None:
+            await self._task
+        self._enter(ResponderState.FINISHED)
 
     async def cancel(self) -> None:
-        """Mark the intermediate message as cancelled."""
-        if self.status is None:
-            return
-
+        """Stop the drafts and replace a shown draft with the cancellation text."""
         try:
-            await asyncio.shield(
-                self.safe_edit(
-                    self.status,
-                    REQUEST_CANCELLED_TEXT,
-                )
-            )
-
+            await asyncio.shield(self._cancel())
         except asyncio.CancelledError:
-            logger.debug(
-                "Status update was cancelled",
-                exc_info=True,
-            )
+            logger.debug("Cancellation of the draft was cancelled", exc_info=True)
             raise
 
+    async def _cancel(self) -> None:
+        """Stop the drafts and send the cancellation text if a draft was shown."""
+        shown = self.state is ResponderState.DRAFTING
+        await self.finish()
+        if not shown:
+            return
+        try:
+            await answer_plain(self.message, [REQUEST_CANCELLED_TEXT], self.reply_to)
         except Exception:
-            logger.debug(
-                "Could not update status after cancellation",
+            logger.debug("Could not send the cancellation text", exc_info=True)
+
+    async def _run(self) -> None:
+        """Send the latest text when it changes or the draft is about to expire."""
+        options = self.options
+        while self.state is ResponderState.DRAFTING:
+            await _pause(self._stop, options.update_interval)
+            await _pause(
+                self._wake, options.keepalive_interval - options.update_interval
+            )
+            self._wake.clear()
+            if self._stop.is_set():
+                return
+            await self._draft()
+
+    async def _draft(self) -> None:
+        """Send the current draft; a Telegram error ends the drafts of the answer."""
+        try:
+            await self._send()
+        except Exception:
+            self._enter(ResponderState.FAILED)
+            logger.warning(
+                "Could not send the answer draft for user_id=%s",
+                self.user_id,
                 exc_info=True,
             )
+            return
+        self._enter(ResponderState.DRAFTING)
+
+    def _enter(self, state: ResponderState) -> None:
+        """Move to *state*."""
+        self.state = state
+
+    async def _send(self) -> None:
+        """Send the placeholder or the first rich part of the text as the draft."""
+        bot = cast("Bot", self.message.bot)
+        chat_id = self.message.chat.id
+        parts = prepare_response(self._text)
+        if not parts:
+            await bot.send_message_draft(
+                chat_id=chat_id, draft_id=self._draft_id, text=""
+            )
+            return
+        await bot.send_rich_message_draft(
+            chat_id=chat_id,
+            draft_id=self._draft_id,
+            rich_message=InputRichMessage(markdown=parts[0].markdown),
+        )
 
 
-__all__ = ["StreamingResponder", "StreamingResponderOptions"]
+__all__ = ["ResponderState", "StreamingResponder", "StreamingResponderOptions"]

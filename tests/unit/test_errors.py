@@ -220,12 +220,12 @@ async def test_chat_error_handler_reports_text_for_every_code(
 ) -> None:
     captured: list[str] = []
 
-    async def fake_report(_message: object, _status: object, text: str) -> None:
+    async def fake_report(_message: object, text: str) -> None:
         captured.append(text)
 
     monkeypatch.setattr(chat_error_handler, "report_error", fake_report)
 
-    await chat_error_handler.handle_chat_error(object(), None, 1, error)
+    await chat_error_handler.handle_chat_error(object(), 1, error)
 
     expected_texts = [expected]
     assert captured == expected_texts, f"{error.code} was reported with another text"

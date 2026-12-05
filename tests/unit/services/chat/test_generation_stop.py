@@ -16,6 +16,11 @@ async def _wait_forever(stop: GenerationStop, started: asyncio.Event) -> None:
         await asyncio.Future()
 
 
+async def _raise_in_guard(stop: GenerationStop, reason: str) -> None:
+    async with stop.guard():
+        raise TimeoutError(reason)
+
+
 async def _pressed_while_running(presses: int) -> GenerationStop:
     stop = GenerationStop()
     started = asyncio.Event()
@@ -74,8 +79,7 @@ async def test_reraises_a_timeout_of_the_guarded_body() -> None:
     stop = GenerationStop()
     reason = "сервер молчит 31 секунду"
     with pytest.raises(TimeoutError) as excinfo:
-        async with stop.guard():
-            raise TimeoutError(reason)
+        await _raise_in_guard(stop, reason)
     assert str(excinfo.value) == reason, "the timeout of the body was swallowed"
 
 

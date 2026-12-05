@@ -13,6 +13,7 @@ from bot_obormot.common.text import log_safe
 from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH
 from bot_obormot.errors import (
     DocumentAPIError,
+    DocumentResponseError,
     DocumentTimeoutError,
     DocumentUnavailableError,
 )
@@ -32,9 +33,16 @@ from bot_obormot.settings import Settings, get_settings
 logger = logging.getLogger(__name__)
 
 
-# Reserve room for the document label, filename, and an optional Telegram caption.
-DOCUMENT_TEXT_OVERHEAD_RESERVE = 1024
-MAX_DOCUMENT_TEXT_LENGTH = MAX_INPUT_TEXT_LENGTH - DOCUMENT_TEXT_OVERHEAD_RESERVE
+# Reserve room for the longest Telegram Premium caption, the file name and the label.
+MAX_CAPTION_LENGTH = 4096
+MAX_DOCUMENT_NAME_LENGTH = 100
+DOCUMENT_LABEL_RESERVE = 64
+MAX_DOCUMENT_TEXT_LENGTH = (
+    MAX_INPUT_TEXT_LENGTH
+    - MAX_CAPTION_LENGTH
+    - MAX_DOCUMENT_NAME_LENGTH
+    - DOCUMENT_LABEL_RESERVE
+)
 
 
 async def _post_document(
@@ -49,18 +57,14 @@ async def _post_document(
         raise DocumentAPIError(response.status, response.detail)
 
     if response.body is None:
-        raise DocumentAPIError(
-            502,
-            "Document backend response is too large",
-        )
+        msg = "Document backend response is too large"
+        raise DocumentResponseError(msg)
 
     try:
         return response.json()
     except ValueError as error:
-        raise DocumentAPIError(
-            502,
-            "Document backend returned invalid JSON",
-        ) from error
+        msg = "Document backend returned invalid JSON"
+        raise DocumentResponseError(msg) from error
 
 
 async def process_document(

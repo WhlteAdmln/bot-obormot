@@ -202,7 +202,7 @@ async def test_bot_document_client_sends_the_document_key(
 async def test_bot_document_client_sends_the_character_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    expected_max_characters = "11264"
+    expected_max_characters = "8028"
     _result, session = await _process_with_fake_session(monkeypatch)
     fields = form_fields(cast("aiohttp.FormData", session.posts[0]["data"]))
     assert fields["max_characters"][1] == expected_max_characters, (

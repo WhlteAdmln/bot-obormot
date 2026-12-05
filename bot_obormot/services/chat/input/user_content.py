@@ -8,9 +8,9 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, cast
 
-from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH, validate_input_text
-from bot_obormot.errors import DocumentTooLongError
+from bot_obormot.common.validation import validate_input_text
 from bot_obormot.services.chat.input import texts
+from bot_obormot.services.documents.client import MAX_DOCUMENT_NAME_LENGTH
 from bot_obormot.services.llm.constants import PART_TYPE_TEXT
 from bot_obormot.services.media import get_user_content
 from bot_obormot.services.media.media_types import ANIMATION_MEDIA_TYPES
@@ -45,7 +45,7 @@ def _document_content(
     # has_document is only set when the message carries a document.
     document = cast("Document", info.document)
     raw_name = document.file_name or "document"
-    safe_name = re.sub(r"[\r\n\[\]]+", " ", raw_name)[:100]
+    safe_name = re.sub(r"[\r\n\[\]]+", " ", raw_name)[:MAX_DOCUMENT_NAME_LENGTH]
 
     content = texts.DOCUMENT_CONTENT_TEMPLATE.format(
         filename=safe_name,
@@ -54,10 +54,6 @@ def _document_content(
 
     if message.caption:
         content = f"{message.caption}\n\n{content}"
-
-    if len(content) > MAX_INPUT_TEXT_LENGTH:
-        msg = f"Document message exceeds {MAX_INPUT_TEXT_LENGTH} characters"
-        raise DocumentTooLongError(msg)
 
     return content
 

@@ -23,7 +23,7 @@ When a key is set, the bot sends it as `Authorization: Bearer <key>`; when it is
 | --- | --- | --- |
 | `GET /health` | `bot-obormot doctor` | No key and no body. Any status below 400 means the backend is reachable; the body is not read and redirects are not followed. |
 | `POST /transcribe` | Voice messages and audio files | `multipart/form-data` with the field `file`: the audio as `application/octet-stream` with the file name of the upload. |
-| `POST /process-document` | Documents | `multipart/form-data` with the field `file`, as above, and the text field `max_characters`, currently `11264`. |
+| `POST /process-document` | Documents | `multipart/form-data` with the field `file`, as above, and the text field `max_characters`, currently `8028`. |
 
 `max_characters` is the most text the bot can use from one document. The backend cuts longer text to this length and reports it with `truncated`.
 

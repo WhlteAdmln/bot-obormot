@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, cast
 
 from bot_obormot.common.text import log_safe
 from bot_obormot.errors import (
-    DocumentAPIError,
+    DocumentEmptyError,
     DocumentNotConfiguredError,
     DocumentTooLongError,
 )
@@ -84,10 +84,8 @@ async def prepare_document(
     document_format = result["format"]
 
     if not document_text.strip():
-        raise DocumentAPIError(
-            422,
-            "Document contains no extractable text",
-        )
+        msg = "Document contains no extractable text"
+        raise DocumentEmptyError(msg)
 
     logger.info(
         "DOCUMENT: processing completed, format=%s, characters=%s",

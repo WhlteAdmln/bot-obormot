@@ -5,7 +5,7 @@
 
 from typing import NotRequired, TypedDict, cast
 
-from bot_obormot.errors import DocumentAPIError
+from bot_obormot.errors import DocumentResponseError
 
 _TRUNCATED_FIELD = "truncated"
 
@@ -22,22 +22,16 @@ class DocumentResponse(TypedDict):
 def validate_document_response(result: object) -> DocumentResponse:
     """Validate the document backend response structure without transforming data."""
     if not isinstance(result, dict):
-        raise DocumentAPIError(
-            502,
-            "Invalid response from document backend",
-        )
+        msg = "Invalid response from document backend"
+        raise DocumentResponseError(msg)
 
     if not isinstance(result.get("text"), str):
-        raise DocumentAPIError(
-            502,
-            "Document backend returned invalid text",
-        )
+        msg = "Document backend returned invalid text"
+        raise DocumentResponseError(msg)
 
     if not isinstance(result.get("format"), str):
-        raise DocumentAPIError(
-            502,
-            "Document backend returned invalid format",
-        )
+        msg = "Document backend returned invalid format"
+        raise DocumentResponseError(msg)
 
     characters = result.get("characters")
     # bool is a subclass of int, so a JSON true would pass a bare int check.
@@ -46,16 +40,12 @@ def validate_document_response(result: object) -> DocumentResponse:
         or isinstance(characters, bool)
         or characters < 0
     ):
-        raise DocumentAPIError(
-            502,
-            "Document backend returned invalid character count",
-        )
+        msg = "Document backend returned invalid character count"
+        raise DocumentResponseError(msg)
 
     # Older backends may omit this field; when present, it must be boolean.
     if _TRUNCATED_FIELD in result and not isinstance(result[_TRUNCATED_FIELD], bool):
-        raise DocumentAPIError(
-            502,
-            "Document backend returned invalid truncated flag",
-        )
+        msg = "Document backend returned invalid truncated flag"
+        raise DocumentResponseError(msg)
 
     return cast("DocumentResponse", result)

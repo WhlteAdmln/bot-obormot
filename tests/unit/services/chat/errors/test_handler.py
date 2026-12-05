@@ -9,6 +9,8 @@ import pytest
 
 from bot_obormot.errors import (
     DocumentAPIError,
+    DocumentEmptyError,
+    DocumentResponseError,
     LLMAPIError,
     MediaError,
     TranscriptionAPIError,
@@ -103,6 +105,34 @@ async def test_chat_error_handler_preserves_api_error_log_fields(
 
     api_error_line = "Document backend API error for user_id=707: HTTP 502, bad gateway"
     assert api_error_line in caplog.text, "the API error fields are not logged"
+
+
+@pytest.mark.asyncio
+async def test_chat_error_handler_logs_an_empty_document_as_info(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _capture_reports(monkeypatch)
+    error = DocumentEmptyError("Document contains no extractable text")
+    with caplog.at_level(logging.INFO, logger=chat_error_handler.logger.name):
+        await chat_error_handler.handle_chat_error(object(), 4242, error)
+    expected = [(logging.INFO, "Document without extractable text from user_id=4242")]
+    actual = [(record.levelno, record.getMessage()) for record in caplog.records]
+    assert actual == expected, "the empty document was not logged as info only"
+
+
+@pytest.mark.asyncio
+async def test_chat_error_handler_logs_an_invalid_document_response(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    _capture_reports(monkeypatch)
+    error = DocumentResponseError("Document backend returned invalid JSON")
+    with caplog.at_level(logging.ERROR, logger=chat_error_handler.logger.name):
+        await chat_error_handler.handle_chat_error(object(), 515, error)
+    line = (
+        "Document backend returned an invalid response for user_id=515: "
+        "Document backend returned invalid JSON"
+    )
+    assert line in caplog.text, "the invalid response is not logged with its reason"
 
 
 @pytest.mark.asyncio

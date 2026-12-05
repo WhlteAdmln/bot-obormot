@@ -12,8 +12,10 @@ from bot_obormot.errors.base import (
 )
 from bot_obormot.errors.documents import (
     DocumentAPIError,
+    DocumentEmptyError,
     DocumentError,
     DocumentNotConfiguredError,
+    DocumentResponseError,
     DocumentTimeoutError,
     DocumentTooLongError,
     DocumentUnavailableError,
@@ -41,8 +43,10 @@ __all__ = [
     "AppError",
     "DatabaseError",
     "DocumentAPIError",
+    "DocumentEmptyError",
     "DocumentError",
     "DocumentNotConfiguredError",
+    "DocumentResponseError",
     "DocumentTimeoutError",
     "DocumentTooLongError",
     "DocumentUnavailableError",

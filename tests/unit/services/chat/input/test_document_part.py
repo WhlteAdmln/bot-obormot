@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from bot_obormot.errors import (
-    DocumentAPIError,
+    DocumentEmptyError,
     DocumentNotConfiguredError,
     DocumentTooLongError,
 )
@@ -34,7 +34,7 @@ async def test_prepare_document_downloads_the_document_file() -> None:
     async def process(_data: object, _filename: object) -> dict[str, object]:
         return {"text": "\t", "format": "pdf", "characters": 0}
 
-    with pytest.raises(DocumentAPIError):
+    with pytest.raises(DocumentEmptyError):
         await documents_module.prepare_document(
             make_message(),
             info,
@@ -59,7 +59,7 @@ async def test_prepare_document_passes_the_filename_to_the_processor() -> None:
         received.append(actual_filename)
         return {"text": "", "format": "docx", "characters": 0}
 
-    with pytest.raises(DocumentAPIError):
+    with pytest.raises(DocumentEmptyError):
         await documents_module.prepare_document(
             make_message(),
             info,
@@ -82,7 +82,7 @@ async def test_prepare_document_rejects_empty_extracted_text() -> None:
     async def process(_data: object, _filename: object) -> dict[str, object]:
         return {"text": "  ", "format": "pdf", "characters": 0}
 
-    with pytest.raises(DocumentAPIError) as excinfo:
+    with pytest.raises(DocumentEmptyError) as excinfo:
         await documents_module.prepare_document(
             make_message(),
             info,
@@ -110,7 +110,7 @@ async def test_prepare_document_logs_an_escaped_filename(
 
     with (
         caplog.at_level(logging.INFO, logger=documents_module.logger.name),
-        pytest.raises(DocumentAPIError),
+        pytest.raises(DocumentEmptyError),
     ):
         await documents_module.prepare_document(
             make_message(),
@@ -139,7 +139,7 @@ async def test_prepare_document_does_not_log_a_forged_line(
 
     with (
         caplog.at_level(logging.INFO, logger=documents_module.logger.name),
-        pytest.raises(DocumentAPIError),
+        pytest.raises(DocumentEmptyError),
     ):
         await documents_module.prepare_document(
             make_message(),

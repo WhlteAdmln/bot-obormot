@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#425](https://github.com/WhlteAdmln/bot-obormot/issues/425) The photos of an album stay separate images in later turns of the history, and only the animation frames that older versions stored as several images become one contact sheet.
 - [#405](https://github.com/WhlteAdmln/bot-obormot/issues/405) An album gets one answer: its items reach the LLM in one request with the caption, in album order, the history stores one user turn, and the throttle counts the album as one event.
 - [#351](https://github.com/WhlteAdmln/bot-obormot/issues/351) Long HTML answers are split at blank lines, line breaks or spaces, every part and its plain fallback stay within the Telegram limit, tags inside `<pre>` and `<code>` count as text, and parts without visible text are not sent.
 - [#350](https://github.com/WhlteAdmln/bot-obormot/issues/350) `doctor` reports an invalid URL as a failure instead of crashing, warns instead of failing when the LLM server has no `/models`, and checks that the database directory is writable.

@@ -64,6 +64,7 @@ HISTORY_WITH_MEDIA = """
         m.id,
         m.role,
         m.content,
+        m.image_kind,
         rm.file_path,
         rm.mime_type
     FROM selected_messages AS sm

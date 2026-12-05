@@ -34,6 +34,13 @@ def _jpeg_frames(count: int) -> list[bytes]:
     return frames
 
 
+async def _mark_animation_frames(database: Database) -> None:
+    await database.connection.execute(
+        "UPDATE messages SET image_kind = 'frames' WHERE role = 'user'"
+    )
+    await database.connection.commit()
+
+
 async def _contact_sheet_content(
     database: Database, prompt: str
 ) -> list[dict[str, Any]]:
@@ -43,6 +50,7 @@ async def _contact_sheet_content(
         "Это анимированный стикер",
         media=_jpeg_frames(6),
     )
+    await _mark_animation_frames(database)
     history = await database.get_history(USER_ID, max_images=1)
     content: list[dict[str, Any]] = history[0]["content"]
     return content
@@ -213,6 +221,21 @@ async def test_history_lays_six_frames_out_in_a_three_by_two_sheet(
 
 
 @pytest.mark.asyncio
+async def test_history_keeps_each_album_image_as_a_separate_part(
+    test_db: Database,
+) -> None:
+    await test_db.add_exchange(
+        USER_ID, "Сравни эти фото", "На третьем фото маяк", media=_jpeg_frames(4)
+    )
+
+    history = await test_db.get_history(USER_ID, max_images=1)
+
+    expected_count = 5
+    actual = len(history[0]["content"])
+    assert actual == expected_count, "the album images were combined into one sheet"
+
+
+@pytest.mark.asyncio
 async def test_reset_history_deletes_the_managed_image(test_db: Database) -> None:
     managed_image = test_db.images_dir / f"{uuid.uuid4().hex}.jpg"
     await _store_media_rows(test_db, [managed_image])
@@ -278,6 +301,7 @@ async def test_history_keeps_image_parts_when_contact_sheet_creation_fails(
         "Answer",
         media=[b"frame-one", b"frame-two"],
     )
+    await _mark_animation_frames(test_db)
 
     def read_invalid_image(_stored: str, _mime_type: str) -> str:
         return "invalid-data-url"

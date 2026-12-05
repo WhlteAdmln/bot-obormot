@@ -4,16 +4,16 @@
 """Tests for streaming settings."""
 
 from bot_obormot.services.chat.streaming.settings import (
+    DRAFT_KEEPALIVE_INTERVAL,
     MAX_MESSAGE_LENGTH,
-    STREAM_TOKEN_THRESHOLD,
     STREAM_UPDATE_INTERVAL,
 )
 
 
-def test_keeps_the_stream_token_threshold() -> None:
-    expected_stream_token_threshold = 150
-    assert expected_stream_token_threshold == STREAM_TOKEN_THRESHOLD, (
-        "the stream token threshold changed"
+def test_renews_the_draft_before_it_expires() -> None:
+    draft_lifetime = 30
+    assert draft_lifetime > DRAFT_KEEPALIVE_INTERVAL, (
+        "the draft expires before it is renewed"
     )
 
 

@@ -15,7 +15,9 @@ from aiogram.methods import (
     GetFile,
     SendChatAction,
     SendMessage,
+    SendMessageDraft,
     SendRichMessage,
+    SendRichMessageDraft,
     TelegramMethod,
 )
 from aiogram.types import File as TelegramFile
@@ -32,7 +34,6 @@ from tests.support.chat_flows import (
     configure_document_flow,
     configure_llm_flow,
     configure_voice_flow,
-    edited_texts,
     make_document_message,
     make_document_telegram_session,
     make_private_message,
@@ -40,6 +41,7 @@ from tests.support.chat_flows import (
     make_voice_telegram_session,
     open_flow,
     replies,
+    rich_drafts,
     rich_parts,
 )
 from tests.support.fake_backend import FakeBackend
@@ -96,12 +98,9 @@ def _streaming_responses(
     answer = make_message(
         message_id=message_id, chat_id=user_id, user_id=message_id, text=None
     )
-    kinds: tuple[type[TelegramMethod[Any]], ...] = (
-        SendMessage,
-        SendRichMessage,
-        EditMessageText,
-    )
-    return {SendChatAction: True, **dict.fromkeys(kinds, answer)}
+    sent = dict.fromkeys((SendMessage, SendRichMessage), answer)
+    drafts = dict.fromkeys((SendMessageDraft, SendRichMessageDraft), True)
+    return {SendChatAction: True, **drafts, **sent}
 
 
 def _streaming_session(user_id: int, message_id: int) -> FakeTelegramSession:
@@ -133,10 +132,10 @@ async def _run_text_flow(
     user_id: int,
     chunks: tuple[str, ...],
     user_text: str,
+    chunk_delay: float = 0.0,
 ) -> FlowRun:
-    async with FakeLLM(
-        options=FakeLLMOptions(chat=FakeChatOptions(chunks=chunks)),
-    ) as llm_server:
+    chat = FakeChatOptions(chunks=chunks, chunk_delay=chunk_delay)
+    async with FakeLLM(options=FakeLLMOptions(chat=chat)) as llm_server:
         settings = configure_llm_flow(llm_server.base_url)
         telegram_session = _streaming_session(user_id, 900)
         await _feed_text(settings, test_db, telegram_session, user_id, user_text)
@@ -352,25 +351,25 @@ _ANSWERED_FLOWS = pytest.mark.parametrize(
 
 
 @pytest.mark.asyncio
-async def test_text_message_sends_a_text_message(test_db: Database) -> None:
+async def test_text_message_sends_a_rich_answer(test_db: Database) -> None:
     user_id = 712345602
     chunks = _streamed_chunks("partial")
     session, _llm = await _run_text_flow(test_db, user_id, chunks, "Что такое WAL?")
-    sent_text = _sent_messages(session)[0].text
-    assert sent_text is not None, "the first answer message has no text"
+    answer = replies(session)[0]
+    assert isinstance(answer, SendRichMessage), "the answer is not a rich message"
 
 
 @pytest.mark.asyncio
-async def test_text_message_sends_the_first_chunk_before_the_end(
+async def test_text_message_drafts_the_first_chunk_before_the_end(
     test_db: Database,
 ) -> None:
     user_id = 712345603
     streamed_word = "streamed"
     chunks = _streamed_chunks(streamed_word)
     user_text = "Как работает VACUUM?"
-    session, _llm = await _run_text_flow(test_db, user_id, chunks, user_text)
-    sent_text = _sent_messages(session)[0].text or ""
-    assert streamed_word in sent_text, "the first chunk was not sent while streaming"
+    session, _llm = await _run_text_flow(test_db, user_id, chunks, user_text, 1.0)
+    draft = rich_drafts(session)[0]
+    assert streamed_word in draft, "the first chunk was not drafted while streaming"
 
 
 @pytest.mark.asyncio
@@ -469,26 +468,25 @@ async def test_answered_message_sends_one_telegram_message(
     user_id = 712345614
     session, _llm = await run_flow(test_db, user_id, _streamed_chunks("single"))
     expected_count = 1
-    assert len(_sent_messages(session)) == expected_count, (
-        "the answer was not sent once"
-    )
+    assert len(replies(session)) == expected_count, "the answer was not sent once"
 
 
 @_ANSWERED_FLOWS
 @pytest.mark.asyncio
-async def test_answered_message_edits_the_answer_while_streaming(
+async def test_answered_message_shows_a_draft_while_streaming(
     test_db: Database,
     run_flow: MediaFlow,
 ) -> None:
     user_id = 712345615
-    session, _llm = await run_flow(test_db, user_id, _streamed_chunks("editing"))
-    expected_empty: list[str] = []
-    assert edited_texts(session) != expected_empty, "the answer was never edited"
+    session, _llm = await run_flow(test_db, user_id, _streamed_chunks("drafting"))
+    drafts = _requests_of(session, SendMessageDraft)
+    expected_empty: list[SendMessageDraft] = []
+    assert drafts != expected_empty, "no draft was shown"
 
 
 @_ANSWERED_FLOWS
 @pytest.mark.asyncio
-async def test_answered_message_ends_with_the_complete_answer(
+async def test_answered_message_sends_the_complete_answer(
     test_db: Database,
     run_flow: MediaFlow,
 ) -> None:
@@ -496,8 +494,8 @@ async def test_answered_message_ends_with_the_complete_answer(
     chunks = _streamed_chunks("whole")
     response = "".join(chunks)
     session, _llm = await run_flow(test_db, user_id, chunks)
-    last_edit = edited_texts(session)[-1]
-    assert last_edit == response, "the last edit is not the complete answer"
+    last_part = rich_parts(session)[-1]
+    assert last_part == response, "the last part is not the complete answer"
 
 
 @_ANSWERED_FLOWS

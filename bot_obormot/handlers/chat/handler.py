@@ -28,16 +28,14 @@ from bot_obormot.services.chat.pipeline import (
     process_chat,
 )
 from bot_obormot.services.chat.reply import ReplyTarget
-from bot_obormot.services.chat.reporting import safe_edit
 from bot_obormot.services.chat.streaming import (
     MAX_MESSAGE_LENGTH,
-    STREAM_TOKEN_THRESHOLD,
     STREAM_UPDATE_INTERVAL,
+    ResponderState,
     StreamingResponder,
     deliver_final_response,
 )
 from bot_obormot.services.chat.streaming.delivery import DeliveryOptions
-from bot_obormot.services.chat.streaming.sending import edit_rich_message
 from bot_obormot.services.telegram.chat_action import keep_typing
 from bot_obormot.settings import get_settings
 
@@ -113,9 +111,16 @@ async def _answer_turn(
     turn: _ChatTurn,
     responder: StreamingResponder,
     runtime: ChatRuntime,
+    typing_task: asyncio.Task[None],
 ) -> None:
-    """Prepare the input, get the LLM reply, and deliver the final response."""
+    """Prepare the input, get the LLM reply, and deliver the final response.
+
+    The typing status runs until the draft shows the model at work.
+    """
     prepared = await _prepare(turn, runtime)
+    await responder.start()
+    if responder.state is ResponderState.DRAFTING:
+        await _stop_typing(typing_task)
 
     # Get the response from the LLM.
     # The full response is saved to the database inside process_chat.
@@ -127,18 +132,13 @@ async def _answer_turn(
         on_update=responder.on_update,
         dependencies=turn.dependencies,
     )
-    status = responder.status
-    responder.release()
+    await responder.finish()
     await deliver_final_response(
         message=turn.message,
         response=response,
-        status=status,
-        safe_edit=safe_edit,
         options=DeliveryOptions(
             preparer=prepare_response,
-            edit_rich=edit_rich_message,
             max_message_length=MAX_MESSAGE_LENGTH,
-            user_id=turn.user_id,
             reply_to=turn.reply_to,
         ),
     )
@@ -282,8 +282,6 @@ async def handle_message(
         responder = StreamingResponder(
             message=message,
             user_id=user_id,
-            count_text_tokens=llm_client.count_text_tokens,
-            safe_edit=safe_edit,
             reply_to=reply_to,
         )
         typing_task = asyncio.create_task(keep_typing(message))
@@ -302,7 +300,7 @@ async def handle_message(
         )
 
         try:
-            await _answer_turn(turn, responder, chat_runtime)
+            await _answer_turn(turn, responder, chat_runtime, typing_task)
 
         except asyncio.CancelledError:
             logger.info(
@@ -313,9 +311,9 @@ async def handle_message(
             raise
 
         except Exception as error:  # noqa: BLE001 - logged by handle_chat_error
+            await responder.finish()
             await handle_chat_error(
                 message=message,
-                status=responder.status,
                 user_id=user_id,
                 error=error,
             )
@@ -336,11 +334,9 @@ def create_router(runtime: ChatRuntime) -> Router:
 __all__ = [
     "MAX_MESSAGE_LENGTH",
     "MAX_PENDING_PER_USER",
-    "STREAM_TOKEN_THRESHOLD",
     "STREAM_UPDATE_INTERVAL",
     "ChatRuntime",
     "create_router",
-    "edit_rich_message",
     "handle_chat_error",
     "handle_message",
     "inspect_message",
@@ -351,5 +347,4 @@ __all__ = [
     "prepare_message",
     "prepare_response",
     "process_chat",
-    "safe_edit",
 ]

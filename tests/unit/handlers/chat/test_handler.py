@@ -10,7 +10,7 @@ without requiring a running Telegram/LLM service.
 
 import asyncio
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
@@ -23,12 +23,8 @@ from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollecto
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
 from bot_obormot.settings import Settings
-from tests.support.chat_handler import (
-    RecordingAggregator,
-    RecordingTokenCounter,
-    RecordingUserLocks,
-)
-from tests.support.chat_streaming import single_answer
+from tests.support.chat_handler import RecordingAggregator, RecordingUserLocks
+from tests.support.chat_streaming import FakeDraftBot, bad_request, single_answer
 from tests.support.settings import make_settings
 
 
@@ -42,9 +38,9 @@ def _create_chat_handler_state() -> SimpleNamespace:
         typing_stopped=asyncio.Event(),
         lock_entered=user_locks.entered,
         user_locks=user_locks,
-        safe_edits=[],
         error_calls=[],
         pipeline=SimpleNamespace(),
+        typing_stopped_in_processing=None,
         aggregator=aggregator,
         arrival_order=ArrivalOrder(5.0),
         chat_runtime=handler_module.ChatRuntime(
@@ -54,7 +50,7 @@ def _create_chat_handler_state() -> SimpleNamespace:
             downloader=TelegramDownloader(),
             media_slots=MediaSlots(),
         ),
-        llm_client=RecordingTokenCounter(calls),
+        llm_client=object(),
         database=object(),
         settings=make_settings(),
         prepare_args=[],
@@ -150,22 +146,10 @@ def _patch_reporting_stubs(
     monkeypatch: pytest.MonkeyPatch,
     state: SimpleNamespace,
 ) -> None:
-    async def safe_edit(
-        message: object,
-        text: str,
-        parse_mode: str | None = None,
-    ) -> None:
-        state.safe_edits.append((message, text, parse_mode))
-
-    async def edit_rich(message: object, markdown: str) -> None:
-        state.safe_edits.append((message, markdown, "rich"))
-
     async def handle_error(**kwargs: object) -> None:
         state.error_calls.append(kwargs)
 
     monkeypatch.setattr(handler_module, "handle_chat_error", handle_error)
-    monkeypatch.setattr(handler_module, "safe_edit", safe_edit)
-    monkeypatch.setattr(handler_module, "edit_rich_message", edit_rich)
 
 
 @pytest.fixture(name="state")
@@ -188,6 +172,7 @@ class Message:
         user_id: int = 7,
         message_id: int | None = None,
         media_group_id: str | None = None,
+        bot: FakeDraftBot | None = None,
     ) -> None:
         """Initializes the test double."""
         self.text = text
@@ -196,6 +181,7 @@ class Message:
         self.message_id = message_id
         self.chat = SimpleNamespace(id=user_id)
         self.answers = []
+        self.bot = bot or FakeDraftBot()
 
     async def answer(self, text: str, **kwargs: object) -> SimpleNamespace:
         """Answer."""
@@ -237,12 +223,12 @@ async def _answer_short(state: SimpleNamespace, message: Message, answer: str) -
 async def _answer_streamed(
     state: SimpleNamespace, message: Message, final: str
 ) -> None:
-    """Handle a message whose pipeline streams two long updates, then answers."""
+    """Handle a message whose pipeline streams two updates, then answers."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> str:
-        await kwargs["on_update"]("A" * 300)
-        await asyncio.sleep(0.81)
-        await kwargs["on_update"]("B" * 300)
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> str:
+        state.typing_stopped_in_processing = state.typing_stopped.is_set()
+        kwargs["on_update"]("A" * 300)
+        kwargs["on_update"]("B" * 300)
         return final
 
     state.pipeline.process = process
@@ -252,8 +238,8 @@ async def _answer_streamed(
 async def _cancel_after_update(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose pipeline streams once and is then cancelled."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> None:
-        await kwargs["on_update"]("X" * 300)
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
+        kwargs["on_update"]("X" * 300)
         raise asyncio.CancelledError
 
     state.pipeline.process = process
@@ -275,8 +261,8 @@ async def _fail_processing(state: SimpleNamespace, message: Message) -> None:
 async def _lose_llm_connection(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose LLM connection breaks after one streamed update."""
 
-    async def process(kwargs: dict[str, Callable[[str], Awaitable[None]]]) -> None:
-        await kwargs["on_update"]("S" * 300)
+    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
+        kwargs["on_update"]("S" * 300)
         msg = "llama-server stopped"
         raise ConnectionError(msg)
 
@@ -284,21 +270,12 @@ async def _lose_llm_connection(state: SimpleNamespace, message: Message) -> None
     await _handle(state, message)
 
 
-async def _break_stream_edits(
-    state: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
-    message: Message,
-    final: str,
-) -> None:
-    """Handle a streamed answer while every status edit fails."""
-
-    async def broken_edit(_status: object, _text: str, **_kwargs: object) -> None:
-        msg = "telegram edit failed"
-        raise RuntimeError(msg)
-
-    monkeypatch.setattr(handler_module, "safe_edit", broken_edit)
-    monkeypatch.setattr(handler_module, "edit_rich_message", broken_edit)
+async def _break_drafts(state: SimpleNamespace, user_id: int, final: str) -> Message:
+    """Handle a streamed answer while Telegram rejects the draft."""
+    bot = FakeDraftBot(failures=[bad_request("Bad Request: drafts are off")])
+    message = Message(user_id=user_id, bot=bot)
     await _answer_streamed(state, message, final)
+    return message
 
 
 async def _fail_delivery(
@@ -425,31 +402,62 @@ async def test_handler_releases_user_lock_last_after_short_answer(
 
 
 @pytest.mark.asyncio
-async def test_handler_edits_status_for_stream_update_and_final_answer(
-    state: SimpleNamespace,
-) -> None:
-    expected_count = 2
-    await _answer_streamed(state, Message(user_id=81), "Итоговый ответ")
-    assert len(state.safe_edits) == expected_count, "status edits were not throttled"
+async def test_handler_shows_the_placeholder_draft(state: SimpleNamespace) -> None:
+    message = Message(user_id=81)
+    await _answer_streamed(state, message, "Итоговый ответ")
+    expected = ("send_message_draft", "")
+    name, kwargs = message.bot.drafts[0]
+    actual = (name, kwargs["text"])
+    assert actual == expected, "the placeholder draft was not shown"
 
 
 @pytest.mark.asyncio
-async def test_handler_finalizes_streamed_status_with_final_answer(
+async def test_handler_sends_the_streamed_answer_as_a_new_message(
     state: SimpleNamespace,
 ) -> None:
     final = "Итоговый ответ"
-    await _answer_streamed(state, Message(user_id=82), final)
-    assert state.safe_edits[-1][1] == final, "the status does not show the final answer"
+    expected_answers: list[tuple[str, dict[str, object]]] = [
+        (final, {"rich_message": InputRichMessage(markdown=final)})
+    ]
+    message = Message(user_id=82)
+    await _answer_streamed(state, message, final)
+    assert message.answers == expected_answers, "the answer was not sent once"
 
 
 @pytest.mark.asyncio
-async def test_handler_sends_first_stream_update_as_status_message(
+async def test_handler_stops_typing_once_the_draft_is_shown(
     state: SimpleNamespace,
 ) -> None:
-    expected_answers: list[tuple[str, dict[str, object]]] = [("A" * 300, {})]
-    message = Message(user_id=83)
-    await _answer_streamed(state, message, "Окончательно")
-    assert message.answers == expected_answers, "the status message was not sent once"
+    await _answer_streamed(state, Message(user_id=83), "Черновик виден")
+    assert state.typing_stopped_in_processing, "typing ran beside the draft"
+
+
+@pytest.mark.asyncio
+async def test_handler_keeps_typing_when_the_draft_fails(
+    state: SimpleNamespace,
+) -> None:
+    await _break_drafts(state, 85, "Без черновика")
+    assert not state.typing_stopped_in_processing, "typing stopped without a draft"
+
+
+@pytest.mark.asyncio
+async def test_handler_preserves_final_answer_after_draft_failure(
+    state: SimpleNamespace,
+) -> None:
+    final = "Финальный ответ не должен потеряться"
+    expected_answers: list[tuple[str, dict[str, object]]] = [
+        (final, {"rich_message": InputRichMessage(markdown=final)})
+    ]
+    message = await _break_drafts(state, 121, final)
+    assert message.answers == expected_answers, "the final answer was lost"
+
+
+@pytest.mark.asyncio
+async def test_handler_stops_typing_after_draft_failure(
+    state: SimpleNamespace,
+) -> None:
+    await _break_drafts(state, 122, "Ответ после сбоя")
+    assert state.typing_stopped.is_set(), "the typing indicator kept running"
 
 
 @pytest.mark.asyncio
@@ -461,10 +469,13 @@ async def test_handler_stops_typing_after_streamed_answer(
 
 
 @pytest.mark.asyncio
-async def test_handler_cancellation_updates_status(state: SimpleNamespace) -> None:
-    expected_status = "⏹ Запрос отменён."
-    await _cancel_after_update(state, Message(user_id=91))
-    assert state.safe_edits[-1][1] == expected_status, "the status was not updated"
+async def test_handler_cancellation_replaces_the_draft_with_a_text(
+    state: SimpleNamespace,
+) -> None:
+    expected = "⏹ Запрос отменён."
+    message = Message(user_id=91)
+    await _cancel_after_update(state, message)
+    assert message.answers[-1][0] == expected, "the cancellation text was not sent"
 
 
 @pytest.mark.asyncio
@@ -634,31 +645,6 @@ async def test_handler_stops_typing_after_processing_error(
 
 
 @pytest.mark.asyncio
-async def test_handler_preserves_final_answer_after_stream_edit_failure(
-    state: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    final = "Финальный ответ не должен потеряться"
-    expected_answers: list[tuple[str, dict[str, object]]] = [
-        ("A" * 300, {}),
-        (final, {"rich_message": InputRichMessage(markdown=final)}),
-    ]
-    message = Message(user_id=121)
-    await _break_stream_edits(state, monkeypatch, message, final)
-    assert message.answers == expected_answers, "the final answer was lost"
-
-
-@pytest.mark.asyncio
-async def test_handler_stops_typing_after_stream_edit_failure(
-    state: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    message = Message(user_id=122)
-    await _break_stream_edits(state, monkeypatch, message, "Ответ после сбоя")
-    assert state.typing_stopped.is_set(), "the typing indicator kept running"
-
-
-@pytest.mark.asyncio
 async def test_handler_routes_llm_connection_loss_once(state: SimpleNamespace) -> None:
     expected_count = 1
     await _lose_llm_connection(state, Message(user_id=131))
@@ -673,16 +659,6 @@ async def test_handler_passes_message_on_llm_connection_loss(
     await _lose_llm_connection(state, message)
     received = state.error_calls[0]["message"]
     assert received is message, "the error handler got another message"
-
-
-@pytest.mark.asyncio
-async def test_handler_passes_existing_status_on_llm_connection_loss(
-    state: SimpleNamespace,
-) -> None:
-    expected_status_text = "S" * 300
-    await _lose_llm_connection(state, Message(user_id=133))
-    status_text = state.error_calls[0]["status"].text
-    assert status_text == expected_status_text, "the existing status was not passed"
 
 
 @pytest.mark.asyncio
@@ -786,17 +762,7 @@ async def test_handler_replies_to_the_last_aggregated_message(
 
 
 @pytest.mark.asyncio
-async def test_handler_reports_delivery_error_without_the_delivered_status(
-    state: SimpleNamespace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    error = ConnectionError("второй кусок не ушёл")
-    await _fail_delivery(state, monkeypatch, Message(user_id=141), error)
-    assert state.error_calls[0]["status"] is None, "the delivered status was passed"
-
-
-@pytest.mark.asyncio
-async def test_handler_keeps_delivered_status_when_delivery_is_cancelled(
+async def test_handler_sends_no_cancellation_text_when_delivery_is_cancelled(
     state: SimpleNamespace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -805,8 +771,8 @@ async def test_handler_keeps_delivered_status_when_delivery_is_cancelled(
     error = asyncio.CancelledError()
     with pytest.raises(asyncio.CancelledError):
         await _fail_delivery(state, monkeypatch, message, error)
-    texts = [text for _status, text, _parse_mode in state.safe_edits]
-    assert cancelled not in texts, "the delivered status was marked as cancelled"
+    texts = [text for text, _kwargs in message.answers]
+    assert cancelled not in texts, "the delivery was marked as cancelled"
 
 
 async def _answer_album(state: SimpleNamespace, message_ids: list[int]) -> Message:

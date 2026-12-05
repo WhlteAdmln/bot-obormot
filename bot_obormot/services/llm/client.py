@@ -26,9 +26,6 @@ from bot_obormot.services.llm.messages import (
 from bot_obormot.services.llm.session import get_session
 from bot_obormot.services.llm.streaming import stream_unlimited
 from bot_obormot.services.llm.tokenizer import (
-    count_text_tokens as tokenize_text,
-)
-from bot_obormot.services.llm.tokenizer import (
     count_tokens as tokenize_messages,
 )
 from bot_obormot.services.llm.tokenizer import (
@@ -170,10 +167,6 @@ class LLMClient:
     ) -> int:
         """Count tokens using llama.cpp or a conservative estimate."""
         return await tokenize_messages(self, messages)
-
-    async def count_text_tokens(self, text: str) -> int:
-        """Count tokens in plain text."""
-        return await tokenize_text(self, text)
 
     async def fit_messages_to_context(
         self,

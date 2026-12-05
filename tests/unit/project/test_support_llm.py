@@ -159,18 +159,6 @@ async def test_fake_llm_counts_message_tokens() -> None:
 
 
 @pytest.mark.asyncio
-async def test_fake_llm_counts_text_tokens() -> None:
-    text = "hello world"
-    expected_count = 2
-    async with (
-        FakeLLM() as server,
-        open_llm_client(_configure_client(server)) as client,
-    ):
-        count = await client.count_text_tokens(text)
-    assert count == expected_count, "the fake tokenizer counted text wrongly"
-
-
-@pytest.mark.asyncio
 async def test_fake_llm_streams_the_default_answer() -> None:
     messages = [{"role": "user", "content": "say hello"}]
     expected_tokens = ["Hello", ", world!"]
@@ -251,22 +239,6 @@ async def test_real_client_estimates_tokens_without_tokenizer() -> None:
     ):
         mode = await client.get_token_counting_mode()
     assert mode == expected_mode, "a missing tokenizer did not switch to estimates"
-
-
-@pytest.mark.asyncio
-async def test_real_client_estimates_text_tokens_without_tokenizer() -> None:
-    options = FakeLLMOptions(
-        tokenizer=FakeTokenizerOptions(available=False),
-        include_context_metadata=False,
-    )
-    text = "abcdef"
-    expected_count = 2
-    async with (
-        FakeLLM(options=options) as server,
-        open_llm_client(_configure_client(server, context_size=4096)) as client,
-    ):
-        count = await client.count_text_tokens(text)
-    assert count == expected_count, "the text token estimate is wrong"
 
 
 @pytest.mark.parametrize("status", [401, 429, 500])
@@ -501,46 +473,29 @@ async def test_real_client_estimates_message_tokens_when_tokenizer_is_missing() 
 
 
 @pytest.mark.parametrize(
-    ("options", "operation"),
+    "options",
     [
-        (
-            FakeLLMOptions(tokenizer=FakeTokenizerOptions(apply_template_status=500)),
-            "messages",
-        ),
-        (
-            FakeLLMOptions(tokenizer=FakeTokenizerOptions(tokenize_status=500)),
-            "messages",
-        ),
-        (FakeLLMOptions(tokenizer=FakeTokenizerOptions(tokenize_status=500)), "text"),
+        FakeLLMOptions(tokenizer=FakeTokenizerOptions(apply_template_status=500)),
+        FakeLLMOptions(tokenizer=FakeTokenizerOptions(tokenize_status=500)),
     ],
 )
 @pytest.mark.asyncio
-async def test_real_client_maps_tokenizer_http_errors(
-    options: FakeLLMOptions,
-    operation: str,
-) -> None:
+async def test_real_client_maps_tokenizer_http_errors(options: FakeLLMOptions) -> None:
     async with FakeLLM(options=options) as server:
         settings = _with_token_counting(
             _configure_client(server),
             "llamacpp",
         )
         async with open_llm_client(settings) as client:
-            expected_operation = "messages"
-            request = (
-                client.count_tokens([{"role": "user", "content": "hello world"}])
-                if operation == expected_operation
-                else client.count_text_tokens("hello world")
-            )
             with pytest.raises(LLMAPIError) as error:
-                await request
+                await client.count_tokens([{"role": "user", "content": "hello world"}])
 
     expected_status = 500
     assert error.value.status == expected_status, "the tokenizer error was not mapped"
 
 
-@pytest.mark.parametrize("operation", ["messages", "text"])
 @pytest.mark.asyncio
-async def test_real_client_maps_tokenizer_timeout(operation: str) -> None:
+async def test_real_client_maps_tokenizer_timeout() -> None:
     options = FakeLLMOptions(tokenizer=FakeTokenizerOptions(tokenize_delay=0.05))
     async with FakeLLM(options=options) as server:
         settings = _with_token_counting(
@@ -551,14 +506,8 @@ async def test_real_client_maps_tokenizer_timeout(operation: str) -> None:
             "llamacpp",
         )
         async with open_llm_client(settings) as client:
-            expected_operation = "messages"
-            request = (
-                client.count_tokens([{"role": "user", "content": "hello world"}])
-                if operation == expected_operation
-                else client.count_text_tokens("hello world")
-            )
             with pytest.raises(LLMTimeoutError) as error:
-                await request
+                await client.count_tokens([{"role": "user", "content": "hello world"}])
     assert error.type is LLMTimeoutError, "a slow tokenizer did not time out"
 
 
@@ -632,15 +581,6 @@ async def test_real_client_reports_unavailable_server_when_counting_messages() -
     async with open_llm_client(settings) as client:
         with pytest.raises(LLMUnavailableError) as error:
             await client.count_tokens([{"role": "user", "content": "are you there"}])
-    assert error.type is LLMUnavailableError, "an unavailable tokenizer was hidden"
-
-
-@pytest.mark.asyncio
-async def test_real_client_reports_unavailable_server_when_counting_text() -> None:
-    settings = _with_token_counting(await _closed_server_settings(), "llamacpp")
-    async with open_llm_client(settings) as client:
-        with pytest.raises(LLMUnavailableError) as error:
-            await client.count_text_tokens("anyone home")
     assert error.type is LLMUnavailableError, "an unavailable tokenizer was hidden"
 
 

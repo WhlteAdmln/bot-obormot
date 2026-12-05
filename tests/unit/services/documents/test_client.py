@@ -209,26 +209,8 @@ async def test_rejects_a_missing_url() -> None:
         (415, b"unsupported file type", "HTTP 415: unsupported file type"),
         (500, b"E" * 1500, "HTTP 500: " + "E" * 1000 + " [truncated]"),
         (500, b"E" * 3000, "HTTP 500: " + "E" * 1000 + " [truncated]"),
-        (
-            200,
-            b"<html>gateway</html>",
-            "HTTP 502: Document backend returned invalid JSON",
-        ),
-        (200, json_body([1, 2]), "HTTP 502: Invalid response from document backend"),
-        (
-            200,
-            json_body({"text": None, "format": "pdf", "characters": 1}),
-            "HTTP 502: Document backend returned invalid text",
-        ),
     ],
-    ids=[
-        "unsupported-type",
-        "long-error-body",
-        "error-body-over-limit",
-        "not-json",
-        "json-list",
-        "null-text",
-    ],
+    ids=["unsupported-type", "long-error-body", "error-body-over-limit"],
 )
 async def test_reports_a_bad_service_response(
     monkeypatch: pytest.MonkeyPatch, status: int, body: bytes, expected: str
@@ -240,7 +222,29 @@ async def test_reports_a_bad_service_response(
 
 
 @pytest.mark.asyncio
-async def test_rejects_an_oversized_response_as_bad_gateway(
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (b"<html>gateway</html>", "Document backend returned invalid JSON"),
+        (json_body([1, 2]), "Invalid response from document backend"),
+        (
+            json_body({"text": None, "format": "pdf", "characters": 1}),
+            "Document backend returned invalid text",
+        ),
+    ],
+    ids=["not-json", "json-list", "null-text"],
+)
+async def test_reports_an_invalid_successful_response_without_a_status(
+    monkeypatch: pytest.MonkeyPatch, body: bytes, expected: str
+) -> None:
+    _install(monkeypatch, FakeHTTPResponse(200, body))
+    settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
+    failure = ("document_response_error", expected)
+    assert await _failure(settings) == failure, "the invalid response is not reported"
+
+
+@pytest.mark.asyncio
+async def test_rejects_an_oversized_response_as_invalid(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(backend_http, "MAX_SERVICE_RESPONSE_BYTES", 10)
@@ -249,10 +253,7 @@ async def test_rejects_an_oversized_response_as_bad_gateway(
     )
     _install(monkeypatch, FakeHTTPResponse(body=body))
     settings = make_settings(DOCUMENT_BASE_URL="http://documents.test")
-    expected = (
-        "document_api_error",
-        "Document backend HTTP 502: Document backend response is too large",
-    )
+    expected = ("document_response_error", "Document backend response is too large")
     assert await _failure(settings) == expected, "an oversized body must be refused"
 
 

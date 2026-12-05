@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#354](https://github.com/WhlteAdmln/bot-obormot/issues/354) A document of up to 8,028 characters is accepted with any caption and the too-long text names this limit, a document without text gets its own answer, and an unreadable backend response is no longer logged with an invented HTTP status.
 - [#353](https://github.com/WhlteAdmln/bot-obormot/issues/353) An image over the resolution limit gets the resolution text instead of the generic processing error, an AVIF image is processed, and a HEIC image gets a text that names the unsupported format.
 - [#425](https://github.com/WhlteAdmln/bot-obormot/issues/425) The photos of an album stay separate images in later turns of the history, and only the animation frames that older versions stored as several images become one contact sheet.
 - [#405](https://github.com/WhlteAdmln/bot-obormot/issues/405) An album gets one answer: its items reach the LLM in one request with the caption, in album order, the history stores one user turn, and the throttle counts the album as one event.

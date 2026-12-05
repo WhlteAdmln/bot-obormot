@@ -11,8 +11,10 @@ from bot_obormot.errors import (
     AppError,
     DatabaseError,
     DocumentAPIError,
+    DocumentEmptyError,
     DocumentError,
     DocumentNotConfiguredError,
+    DocumentResponseError,
     DocumentTimeoutError,
     DocumentTooLongError,
     DocumentUnavailableError,
@@ -85,6 +87,12 @@ _EXPECTED_TEXTS: dict[type[AppError], _Expected] = {
     ),
     DocumentAPIError: _Expected(
         DocumentAPIError(500, "too many pages"), texts.DOCUMENT_API
+    ),
+    DocumentResponseError: _Expected(
+        DocumentResponseError("body of 3 MB"), texts.DOCUMENT_API
+    ),
+    DocumentEmptyError: _Expected(
+        DocumentEmptyError("scan of 4 pages"), texts.DOCUMENT_EMPTY
     ),
     DocumentTooLongError: _Expected(
         DocumentTooLongError("model mixup"),

@@ -7,19 +7,20 @@ from collections.abc import Callable
 
 from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH
 from bot_obormot.errors import AppError, LLMEmptyResponseError
+from bot_obormot.services.documents.client import MAX_DOCUMENT_TEXT_LENGTH
 from bot_obormot.services.llm.constants import FINISH_REASON_LENGTH
 
 
-def _formatted_input_limit() -> str:
-    """Return the configured character limit with a readable thousands separator."""
-    return f"{MAX_INPUT_TEXT_LENGTH:,}".replace(",", " ")
+def _formatted_limit(limit: int) -> str:
+    """Return a character limit with a readable thousands separator."""
+    return f"{limit:,}".replace(",", " ")
 
 
 def input_too_long(_error: Exception) -> str:
     """Returns the message for an input that exceeds the length limit."""
     return (
         "📄 Сообщение слишком длинное. Максимальный объём — "
-        f"{_formatted_input_limit()} символов."
+        f"{_formatted_limit(MAX_INPUT_TEXT_LENGTH)} символов."
     )
 
 
@@ -34,7 +35,7 @@ def document_too_long(_error: Exception) -> str:
     return (
         "📄 В документе слишком много текста. "
         "Максимальный объём для обработки сейчас — "
-        f"{_formatted_input_limit()} символов."
+        f"{_formatted_limit(MAX_DOCUMENT_TEXT_LENGTH)} символов."
     )
 
 
@@ -42,6 +43,9 @@ DOCUMENT_TIMEOUT = (
     "⏳ Обработка документа заняла слишком много времени. Попробуй ещё раз позже."
 )
 DOCUMENT_NOT_CONFIGURED = "📄 Этот бот не принимает документы."
+DOCUMENT_EMPTY = (
+    "📄 В документе не найден текст. Если это скан, отправь страницы как изображения."
+)
 DOCUMENT_UNAVAILABLE = "🔌 Не удалось связаться с сервисом обработки документов."
 DOCUMENT_API = (
     "⚠️ Не удалось обработать документ. Проверь его формат или попробуй другой файл."
@@ -117,7 +121,9 @@ USER_TEXTS: dict[str, str | Callable[[Exception], str]] = {
     "document_unavailable": DOCUMENT_UNAVAILABLE,
     "document_timeout": DOCUMENT_TIMEOUT,
     "document_api_error": DOCUMENT_API,
+    "document_response_error": DOCUMENT_API,
     "document_too_long": document_too_long,
+    "document_empty": DOCUMENT_EMPTY,
     "llm_error": UNEXPECTED_ERROR,
     "llm_unavailable": LLM_UNAVAILABLE,
     "llm_timeout": LLM_TIMEOUT,

@@ -5,16 +5,16 @@
 
 import pytest
 
-from bot_obormot.errors import DocumentAPIError
+from bot_obormot.errors import DocumentResponseError
 from bot_obormot.services.documents.response import validate_document_response
 
 
-def _failure(payload: object) -> tuple[int, str]:
+def _failure(payload: object) -> str:
     try:
         validate_document_response(payload)
-    except DocumentAPIError as error:
-        return error.status, error.detail
-    return 0, ""
+    except DocumentResponseError as error:
+        return str(error)
+    return ""
 
 
 @pytest.mark.parametrize(
@@ -92,8 +92,7 @@ def test_returns_a_valid_payload_without_copying(payload: dict[str, object]) -> 
         "integer-flag",
     ],
 )
-def test_rejects_a_malformed_payload_as_bad_gateway(
+def test_rejects_a_malformed_payload_as_an_invalid_response(
     payload: object, detail: str
 ) -> None:
-    expected = (502, detail)
-    assert _failure(payload) == expected, "a malformed payload must be rejected"
+    assert _failure(payload) == detail, "a malformed payload was not rejected"

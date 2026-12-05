@@ -10,9 +10,10 @@ from types import SimpleNamespace
 import pytest
 
 from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH
-from bot_obormot.errors import DocumentTooLongError, InputTooLongError
+from bot_obormot.errors import InputTooLongError
 from bot_obormot.services.chat.input import user_content as content_module
 from bot_obormot.services.chat.input.models import ConvertedMessage
+from bot_obormot.services.documents.client import MAX_DOCUMENT_TEXT_LENGTH
 from tests.support.message_input import make_info, make_message
 
 
@@ -128,26 +129,21 @@ def test_build_user_content_validates_plain_text(validated: list[str]) -> None:
     assert validated == expected, "the plain text was not validated"
 
 
-def test_build_user_content_rejects_oversized_document(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    document = SimpleNamespace(file_name="report.pdf")
-    info = make_info(document=document, has_document=True)
-    monkeypatch.setattr(content_module, "MAX_INPUT_TEXT_LENGTH", 10)
-
-    with pytest.raises(
-        DocumentTooLongError, match="Document message exceeds 10 characters"
-    ) as excinfo:
-        content_module.build_user_content(
-            make_message(text=None),
-            info,
-            text_override=None,
-            transcribed_text=None,
-            image_urls=None,
-            document_text="Слишком длинный текст",
-        )
-
-    assert excinfo.type is DocumentTooLongError, "the oversized document passed"
+def test_build_user_content_accepts_the_longest_document_with_the_longest_caption() -> (
+    None
+):
+    caption_length = 4096
+    document_text = "ж" * MAX_DOCUMENT_TEXT_LENGTH
+    document = SimpleNamespace(file_name="квартальный отчёт " * 8 + ".pdf")
+    content = content_module.build_user_content(
+        make_message(text=None, caption="Сводка: " * (caption_length // 8)),
+        make_info(document=document, has_document=True),
+        text_override=None,
+        transcribed_text=None,
+        image_urls=None,
+        document_text=document_text,
+    )
+    assert str(content).endswith(document_text), "the longest document was rejected"
 
 
 def _photo(caption: str | None, url: str) -> ConvertedMessage:

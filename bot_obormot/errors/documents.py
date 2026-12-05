@@ -44,7 +44,19 @@ class DocumentAPIError(DocumentError):
         super().__init__(f"Document backend HTTP {status}: {detail}")
 
 
+class DocumentResponseError(DocumentError):
+    """The document backend answered with a body the bot cannot read."""
+
+    code: ClassVar[str] = "document_response_error"
+
+
 class DocumentTooLongError(DocumentError):
     """The extracted text exceeds the maximum allowed length."""
 
     code: ClassVar[str] = "document_too_long"
+
+
+class DocumentEmptyError(DocumentError):
+    """The document has no text that the backend could extract."""
+
+    code: ClassVar[str] = "document_empty"

@@ -5,6 +5,7 @@
 
 import pytest
 from aiogram import Bot
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import SendMessage
 from aiogram.types import Message
 
@@ -52,6 +53,29 @@ async def test_fake_telegram_session_records_the_sent_request() -> None:
     ]
     expected = [(SendMessage, chat_id, text)]
     assert recorded == expected, "the session recorded other requests"
+
+
+@pytest.mark.asyncio
+async def test_fake_telegram_session_raises_the_configured_flood_control() -> None:
+    response = make_message(message_id=4, chat_id=63, text="Позже")
+    session = FakeTelegramSession({SendMessage: response}, floods={SendMessage: [13]})
+    expected = 13
+    with pytest.raises(TelegramRetryAfter) as caught:
+        await _send(session, 63, "Сейчас")
+
+    assert caught.value.retry_after == expected, "the flood control seconds differ"
+
+
+@pytest.mark.asyncio
+async def test_fake_telegram_session_answers_after_the_configured_floods() -> None:
+    response = make_message(message_id=6, chat_id=29, text="Дошло")
+    session = FakeTelegramSession({SendMessage: response}, floods={SendMessage: [2]})
+    with pytest.raises(TelegramRetryAfter):
+        await _send(session, 29, "Первая попытка")
+
+    result = await _send(session, 29, "Вторая попытка")
+
+    assert result == response, "the session did not answer after the flood"
 
 
 @pytest.mark.asyncio

@@ -101,6 +101,7 @@ Responses are delivered by `bot_obormot/services/chat/streaming/` and prepared b
 - **Error reports.** `bot_obormot/services/chat/reporting.py` sends an error to the user as a new message and logs a failure to send it.
 - **Errors after saving.** Once the exchange is saved, an error or a cancellation during delivery leaves the parts already shown unchanged, and the error is sent as a separate message.
 - **Fallback.** If Telegram rejects a rich message (`TelegramBadRequest`), its original text is sent once more without `parse_mode`, split at the message limit (3,900 UTF-16 code units), with the same `reply_parameters`; a warning is logged, and a failed retry is logged too. Network errors or server errors, whose delivery status is unknown, are not retried and never cause a second message.
+- **Flood control.** Every Telegram request passes `FloodControlMiddleware` (`bot_obormot/services/telegram/flood_control.py`), which `bot_obormot/app/bootstrap.py` registers on the session of the bot. When Telegram answers with flood control (HTTP 429, `TelegramRetryAfter`), the request is sent again after the `retry_after` seconds, at most twice and while the total wait stays within 30 seconds; otherwise the error is raised. Telegram did not execute a rejected request, so a repeat cannot duplicate a message. Drafts and chat actions are not repeated, since the next one replaces a skipped one. Every wait is logged as a warning with the method and the seconds.
 
 ### Error handling
 

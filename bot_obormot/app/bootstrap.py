@@ -9,6 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher
+from aiogram.client.session.aiohttp import AiohttpSession
 
 from bot_obormot.app.lifecycle import run_application
 from bot_obormot.app.logging_setup import configure_logging
@@ -22,6 +23,7 @@ from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
 from bot_obormot.services.media.animation.tgs import log_tgs_support
 from bot_obormot.services.media.safety import configure_pillow_limits
+from bot_obormot.services.telegram.flood_control import FloodControlMiddleware
 from bot_obormot.settings import (
     Settings,
     deprecated_setting_warnings,
@@ -57,11 +59,13 @@ def log_deprecated_settings(environ: Mapping[str, str]) -> None:
 
 
 def create_bot(settings: Settings) -> Bot:
-    """Create a Telegram Bot after validating its required token."""
+    """Create a Telegram Bot that waits out flood control after validating its token."""
     if not is_valid_bot_token(settings.BOT_TOKEN):
         msg = "BOT_TOKEN has an invalid format. Check .env"
         raise RuntimeError(msg)
-    return Bot(token=settings.BOT_TOKEN)
+    session = AiohttpSession()
+    session.middleware(FloodControlMiddleware())
+    return Bot(token=settings.BOT_TOKEN, session=session)
 
 
 def create_dispatcher(

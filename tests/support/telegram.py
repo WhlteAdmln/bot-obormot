@@ -9,12 +9,13 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
 from aiogram.client.session.base import BaseSession
+from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import DeleteMessage
 from aiogram.types import Chat, Message, MessageEntity, Update, User
 from typing_extensions import override
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Mapping
+    from collections.abc import AsyncGenerator, Mapping, Sequence
 
     from aiogram.client.bot import Bot
     from aiogram.methods import TelegramMethod
@@ -32,11 +33,17 @@ class FakeTelegramSession(BaseSession):
         *,
         stream_data: bytes = b"",
         failures: Mapping[type[TelegramMethod[Any]], Exception] | None = None,
+        floods: Mapping[type[TelegramMethod[Any]], Sequence[int]] | None = None,
     ) -> None:
-        """Create a fake session with method-specific responses and failures."""
+        """Create a fake session with method-specific responses and failures.
+
+        Every flood is the seconds of one flood control answer that comes before
+        the configured result of the method.
+        """
         super().__init__()
         self.responses = dict(responses or {})
         self.failures = dict(failures or {})
+        self.floods = {kind: list(waits) for kind, waits in (floods or {}).items()}
         self.stream_data = stream_data
         self.requests: list[TelegramMethod[TelegramType]] = []
         self.streamed_urls: list[str] = []
@@ -58,6 +65,10 @@ class FakeTelegramSession(BaseSession):
         _ = timeout
         self.requests.append(method)
         method_type = type(method)
+        if self.floods.get(method_type):
+            raise TelegramRetryAfter(
+                method, "Too Many Requests", self.floods[method_type].pop(0)
+            )
         if method_type in self.failures:
             raise self.failures[method_type]
         if method_type not in self.responses:

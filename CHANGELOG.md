@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- [#407](https://github.com/WhlteAdmln/bot-obormot/issues/407) A stop button on the answer draft ends the generation, and the text written so far is sent with a note and saved in the history.
+
 ### Changed
 
 - [#381](https://github.com/WhlteAdmln/bot-obormot/issues/381) While the model writes, the answer is shown as a formatted Telegram draft from the first text on, and the final answer arrives as a new rich message instead of an edit of a streamed message.

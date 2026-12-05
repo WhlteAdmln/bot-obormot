@@ -4,3 +4,4 @@
 """User-facing text for streaming responses."""
 
 REQUEST_CANCELLED_TEXT = "⏹ Запрос отменён."
+ANSWER_STOPPED_TEXT = "⏹ Ответ остановлен."

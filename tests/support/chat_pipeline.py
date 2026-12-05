@@ -3,7 +3,9 @@
 
 """Fakes for the chat pipeline dependencies."""
 
-from collections.abc import AsyncIterator, Sequence
+import asyncio
+from collections.abc import AsyncIterator, Iterator, Sequence
+from contextlib import contextmanager
 
 from bot_obormot.services.llm.fitting import ContextFit
 
@@ -53,12 +55,17 @@ class FakePipelineDatabase:
 
 
 class FakePipelineLLM:
-    """Stream configured chunks and record the fitted messages."""
+    """Stream configured chunks and record the fitted messages.
 
-    def __init__(self, chunks: Sequence[str]) -> None:
-        """Store the chunks to stream."""
+    An endless stream waits for more text after its chunks until it is closed.
+    """
+
+    def __init__(self, chunks: Sequence[str], *, endless: bool = False) -> None:
+        """Store the chunks to stream and whether the stream ends after them."""
         self.chunks = tuple(chunks)
+        self.endless = endless
         self.streamed: list[object] = []
+        self.closed = False
 
     @staticmethod
     async def fit_messages_to_context(**kwargs: object) -> ContextFit:
@@ -72,5 +79,15 @@ class FakePipelineLLM:
     async def stream(self, messages: object) -> AsyncIterator[str]:
         """Record the messages and yield the configured chunks."""
         self.streamed.append(messages)
-        for chunk in self.chunks:
-            yield chunk
+        with self._closing():
+            for chunk in self.chunks:
+                yield chunk
+            if self.endless:
+                await asyncio.Future()
+
+    @contextmanager
+    def _closing(self) -> Iterator[None]:
+        try:
+            yield
+        finally:
+            self.closed = True

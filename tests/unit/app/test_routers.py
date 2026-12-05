@@ -8,6 +8,7 @@ import asyncio
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import Chat, MessageGenerationStopped, Update
 
 from bot_obormot.app.routers import configure_dispatcher
 from tests.support.chat_handler import RecordingAggregator
@@ -31,6 +32,35 @@ def fixture_dispatcher(aggregator: RecordingAggregator) -> Dispatcher:
         SETTINGS,
         message_aggregator=aggregator,
     )
+
+
+def test_configured_dispatcher_receives_stopped_generations(
+    dispatcher: Dispatcher,
+) -> None:
+    update_type = "stopped_message_generation"
+    assert update_type in dispatcher.resolve_used_update_types(), (
+        "the bot does not ask Telegram for stopped generations"
+    )
+
+
+@pytest.mark.asyncio
+async def test_configured_dispatcher_checks_access_of_a_stopped_generation(
+    dispatcher: Dispatcher,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    access_database: AccessDatabase,
+) -> None:
+    _, bot, _ = dispatcher_runtime
+    await dispatcher.feed_update(
+        bot,
+        Update(
+            update_id=61,
+            stopped_message_generation=MessageGenerationStopped(
+                chat=Chat(id=USER_ID, type="private"), draft_id=3917
+            ),
+        ),
+    )
+    expected = 1
+    assert access_database.scenario.lookups == expected, "access was not checked"
 
 
 @pytest.mark.asyncio

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, TypeAlias
 
@@ -25,9 +25,11 @@ from bot_obormot.services.chat.input import (
 )
 from bot_obormot.services.chat.pipeline import (
     ChatPipelineDependencies,
+    Generation,
     process_chat,
 )
 from bot_obormot.services.chat.reply import ReplyTarget
+from bot_obormot.services.chat.stopping import RunningAnswers
 from bot_obormot.services.chat.streaming import (
     MAX_MESSAGE_LENGTH,
     STREAM_UPDATE_INTERVAL,
@@ -36,13 +38,15 @@ from bot_obormot.services.chat.streaming import (
     deliver_final_response,
 )
 from bot_obormot.services.chat.streaming.delivery import DeliveryOptions
+from bot_obormot.services.chat.streaming.sending import answer_plain
+from bot_obormot.services.chat.streaming.texts import ANSWER_STOPPED_TEXT
 from bot_obormot.services.telegram.chat_action import keep_typing
 from bot_obormot.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
 
-    from aiogram.types import Message
+    from aiogram.types import Message, MessageGenerationStopped
 
     from bot_obormot.services.arrival import ArrivalTurn
     from bot_obormot.services.chat.aggregation import (
@@ -73,6 +77,7 @@ class ChatRuntime:
     user_locks: UserLocks
     downloader: TelegramDownloader
     media_slots: MediaSlots
+    running_answers: RunningAnswers = field(default_factory=RunningAnswers)
 
 
 @dataclass(frozen=True)
@@ -115,7 +120,9 @@ async def _answer_turn(
 ) -> None:
     """Prepare the input, get the LLM reply, and deliver the final response.
 
-    The typing status runs until the draft shows the model at work.
+    The typing status runs until the draft shows the model at work. The stop
+    button of the draft ends the answer with the text generated so far and a
+    note; an answer stopped before any text sends nothing.
     """
     prepared = await _prepare(turn, runtime)
     await responder.start()
@@ -124,15 +131,20 @@ async def _answer_turn(
 
     # Get the response from the LLM.
     # The full response is saved to the database inside process_chat.
-    response = await process_chat(
-        user_id=turn.user_id,
-        user_content=prepared.user_content,
-        saved_user_text=prepared.saved_user_text,
-        media=prepared.image_bytes,
-        on_update=responder.on_update,
-        dependencies=turn.dependencies,
-    )
+    with runtime.running_answers.running(
+        turn.message.chat.id, responder.draft_id
+    ) as stop:
+        response = await process_chat(
+            user_id=turn.user_id,
+            user_content=prepared.user_content,
+            saved_user_text=prepared.saved_user_text,
+            media=prepared.image_bytes,
+            generation=Generation(stop=stop, on_update=responder.on_update),
+            dependencies=turn.dependencies,
+        )
     await responder.finish()
+    if not response:
+        return
     await deliver_final_response(
         message=turn.message,
         response=response,
@@ -142,6 +154,8 @@ async def _answer_turn(
             reply_to=turn.reply_to,
         ),
     )
+    if stop.stopped:
+        await answer_plain(turn.message, [ANSWER_STOPPED_TEXT], None)
 
 
 def _is_plain_text(info: MessageInfo) -> bool:
@@ -322,11 +336,21 @@ async def handle_message(
             await _stop_typing(typing_task)
 
 
+async def handle_stop(
+    stopped: MessageGenerationStopped, *, chat_runtime: ChatRuntime
+) -> None:
+    """End the answer whose draft the user stopped, without waiting in the queue."""
+    chat_runtime.running_answers.stop(stopped.chat.id, stopped.draft_id)
+
+
 def create_router(runtime: ChatRuntime) -> Router:
-    """Build a router whose chat message handler serves one bot's runtime."""
+    """Build a router whose chat handlers serve one bot's runtime."""
     router = Router()
     router.message.register(
         partial(handle_message, chat_runtime=runtime), flags={ORDER_FLAG: True}
+    )
+    router.stopped_message_generation.register(
+        partial(handle_stop, chat_runtime=runtime)
     )
     return router
 
@@ -339,6 +363,7 @@ __all__ = [
     "create_router",
     "handle_chat_error",
     "handle_message",
+    "handle_stop",
     "inspect_message",
     "keep_typing",
     "log_incoming_message",

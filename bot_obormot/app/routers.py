@@ -64,14 +64,16 @@ def configure_dispatcher(
 
     # Record the arrival order before the filters run, free the turns of
     # handlers that do not keep it, then throttle, check access
-    # and clean up temporary messages.
+    # and clean up temporary messages. A stopped answer only checks access.
+    access = AccessMiddleware()
     dispatcher.message.outer_middleware(
         ArrivalOrderMiddleware(ArrivalOrder(MESSAGE_AGGREGATION_WINDOW))
     )
     dispatcher.message.middleware(TurnReleaseMiddleware())
     dispatcher.message.middleware(ThrottleMiddleware())
-    dispatcher.message.middleware(AccessMiddleware())
+    dispatcher.message.middleware(access)
     dispatcher.message.middleware(TemporaryMessagesCleanupMiddleware())
+    dispatcher.stopped_message_generation.middleware(access)
 
     # Router order matters: the general chat router must be last.
     dispatcher.include_router(start.create_router())

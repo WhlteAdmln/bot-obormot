@@ -14,6 +14,7 @@ from bot_obormot.errors import LLMEmptyResponseError
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from bot_obormot.services.chat.stopping import GenerationStop
     from bot_obormot.services.database import Database
     from bot_obormot.services.llm.client import LLMClient
 
@@ -28,6 +29,18 @@ class ChatPipelineDependencies:
     database: Database
 
 
+@dataclass(frozen=True, slots=True)
+class Generation:
+    """How the caller follows and ends one answer while the model writes it.
+
+    ``on_update`` receives the accumulated text after every streamed part, and
+    a press of ``stop`` ends the stream with the text generated so far.
+    """
+
+    stop: GenerationStop
+    on_update: Callable[[str], None] | None = None
+
+
 # Longer histories create additional requests during context fitting.
 MAX_CONTEXT_EXCHANGES = 100
 
@@ -37,8 +50,8 @@ async def process_chat(
     user_content: str,
     saved_user_text: str,
     media: list[bytes] | None = None,
-    on_update: Callable[[str], None] | None = None,
     *,
+    generation: Generation,
     dependencies: ChatPipelineDependencies,
 ) -> str:
     """Builds the context, streams the LLM reply and saves the exchange.
@@ -46,8 +59,8 @@ async def process_chat(
     Fit the context to the token limit, retrieve the LLM response, and save
     the complete exchange to the database.
 
-    ``on_update`` is an optional callback that receives the accumulated text
-    during generation.
+    ``generation`` follows the streamed text and may stop it; an answer
+    stopped before any text is empty and not saved.
     """
     system_prompt = await dependencies.database.get_system_prompt(user_id)
 
@@ -73,15 +86,18 @@ async def process_chat(
 
     response_text = ""
 
-    async for token in dependencies.llm_client.stream(messages):
-        response_text += token
+    async with generation.stop.guard():
+        async for token in dependencies.llm_client.stream(messages):
+            response_text += token
 
-        if on_update is not None:
-            on_update(response_text)
+            if generation.on_update is not None:
+                generation.on_update(response_text)
 
     response = response_text.strip()
 
     if not response:
+        if generation.stop.stopped:
+            return response
         raise LLMEmptyResponseError
 
     await dependencies.database.add_exchange(

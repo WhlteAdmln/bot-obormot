@@ -9,6 +9,7 @@ from bot_obormot.errors import (
     LLMEmptyResponseError,
 )
 from bot_obormot.services.chat import pipeline as chat_pipeline
+from bot_obormot.services.chat.stopping import GenerationStop
 from tests.support.chat_pipeline import FakePipelineDatabase, FakePipelineLLM
 
 
@@ -21,6 +22,10 @@ async def _run(
         user_id=options.pop("user_id", 77),
         user_content="вход",
         saved_user_text=options.pop("saved_user_text", "вход"),
+        generation=chat_pipeline.Generation(
+            stop=options.pop("stop", GenerationStop()),
+            on_update=options.pop("on_update", None),
+        ),
         dependencies=chat_pipeline.ChatPipelineDependencies(
             llm_client=llm,
             database=database,
@@ -128,3 +133,75 @@ async def test_returns_the_response_when_history_pruning_fails() -> None:
     expected = "ответ"
     result = await _run(database, FakePipelineLLM([expected]))
     assert result == expected, "a pruning failure must not lose the response"
+
+
+async def _run_stopped(
+    database: FakePipelineDatabase, llm: FakePipelineLLM, pressed_at: str
+) -> str:
+    stop = GenerationStop()
+
+    def on_update(text: str) -> None:
+        if text == pressed_at:
+            stop.press()
+
+    return await _run(database, llm, stop=stop, on_update=on_update)
+
+
+@pytest.mark.asyncio
+async def test_returns_the_text_generated_before_a_stop() -> None:
+    chunks = ["Сначала", " вот это"]
+    llm = FakePipelineLLM(chunks, endless=True)
+    result = await _run_stopped(FakePipelineDatabase(), llm, "Сначала вот это")
+    expected = "Сначала вот это"
+    assert result == expected, "a stopped answer lost its generated text"
+
+
+@pytest.mark.asyncio
+async def test_saves_the_text_generated_before_a_stop() -> None:
+    user_id = 6604
+    database = FakePipelineDatabase()
+    stop = GenerationStop()
+
+    def on_update(_text: str) -> None:
+        stop.press()
+
+    await _run(
+        database,
+        FakePipelineLLM(["Обрывок"], endless=True),
+        user_id=user_id,
+        saved_user_text="длинный вопрос",
+        stop=stop,
+        on_update=on_update,
+    )
+    expected = [("save", (user_id, "длинный вопрос", "Обрывок"), {"media": None})]
+    assert database.calls_named("save") == expected, "the stopped text was not saved"
+
+
+@pytest.mark.asyncio
+async def test_closes_the_llm_stream_on_a_stop() -> None:
+    llm = FakePipelineLLM(["Три", " слова"], endless=True)
+    await _run_stopped(FakePipelineDatabase(), llm, "Три")
+    expected = True
+    assert llm.closed is expected, "the LLM stream stayed open after a stop"
+
+
+@pytest.mark.asyncio
+async def test_returns_an_empty_answer_when_stopped_before_any_text() -> None:
+    stop = GenerationStop()
+    stop.press()
+    llm = FakePipelineLLM([], endless=True)
+    result = await _run(FakePipelineDatabase(), llm, stop=stop)
+    expected = ""
+    assert result == expected, "an answer stopped without text is not empty"
+
+
+@pytest.mark.asyncio
+async def test_does_not_save_an_answer_stopped_before_any_text() -> None:
+    stop = GenerationStop()
+    stop.press()
+    database = FakePipelineDatabase()
+    await _run(database, FakePipelineLLM([], endless=True), stop=stop)
+    expected_empty: list[tuple[object, ...]] = []
+    assert database.calls_named("save") == expected_empty, (
+        "an answer stopped without text was saved"
+    )

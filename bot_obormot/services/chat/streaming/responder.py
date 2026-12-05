@@ -102,6 +102,11 @@ class StreamingResponder:
         if self.state is ResponderState.DRAFTING and self._task is None:
             self._task = asyncio.create_task(self._run())
 
+    @property
+    def draft_id(self) -> int:
+        """Return the identifier of the drafts of this answer."""
+        return self._draft_id
+
     def on_update(self, current_text: str) -> None:
         """Remember the text generated so far for the next draft."""
         if self.state in {ResponderState.IDLE, ResponderState.DRAFTING}:
@@ -167,19 +172,28 @@ class StreamingResponder:
         self.state = state
 
     async def _send(self) -> None:
-        """Send the placeholder or the first rich part of the text as the draft."""
+        """Send the placeholder or the first rich part of the text as the draft.
+
+        The draft shows the stop button and stays in the chat after a stop.
+        """
         bot = cast("Bot", self.message.bot)
         chat_id = self.message.chat.id
         parts = prepare_response(self._text)
         if not parts:
             await bot.send_message_draft(
-                chat_id=chat_id, draft_id=self._draft_id, text=""
+                chat_id=chat_id,
+                draft_id=self._draft_id,
+                text="",
+                can_stop=True,
+                keep_on_stop=True,
             )
             return
         await bot.send_rich_message_draft(
             chat_id=chat_id,
             draft_id=self._draft_id,
             rich_message=InputRichMessage(markdown=parts[0].markdown),
+            can_stop=True,
+            keep_on_stop=True,
         )
 
 

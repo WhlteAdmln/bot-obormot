@@ -3,6 +3,7 @@
 
 """Prepare an LLM response for delivery to Telegram."""
 
+import html
 from dataclasses import dataclass
 
 from bot_obormot.services.chat.formatting.detect import detect_format
@@ -13,7 +14,7 @@ from bot_obormot.services.chat.formatting.text_splitter import (
     split_markdown_message,
     split_plain_message,
 )
-from bot_obormot.services.chat.formatting.tg_html import sanitize_html
+from bot_obormot.services.chat.formatting.tg_html import TAG_PATTERN, sanitize_html
 
 _HTML_FORMAT = "html"
 _MARKDOWN_FORMAT = "markdown"
@@ -24,7 +25,7 @@ HTML = "HTML"
 
 @dataclass(frozen=True, slots=True)
 class FormattedChunk:
-    """One Telegram message: formatted text and its unchanged source text."""
+    """One Telegram message: formatted text and its text without formatting."""
 
     text: str
     parse_mode: str | None
@@ -43,20 +44,28 @@ def _formatted(part: str, text: str, parse_mode: str) -> FormattedChunk:
     return FormattedChunk(text=text, parse_mode=parse_mode, plain_text=part)
 
 
+def _html(part: str) -> FormattedChunk:
+    text = sanitize_html(part)
+    return FormattedChunk(
+        text=text, parse_mode=HTML, plain_text=html.unescape(TAG_PATTERN.sub("", text))
+    )
+
+
 def prepare_response(
     text: str, max_length: int = MAX_MESSAGE_LENGTH
 ) -> list[FormattedChunk]:
     """Detect the format, split the response and convert every part.
 
-    The split is made on the original text, so ``plain_text`` of each chunk
-    is the unchanged LLM output and can be used for the safe fallback.
+    The split is made on the original text, so ``plain_text`` of a Markdown
+    or plain chunk is the unchanged LLM output, and of an HTML chunk its visible
+    text; either can be used for the safe fallback.
     """
     response_format = detect_format(text)
     text = text.strip()
 
     if response_format == _HTML_FORMAT:
-        parts = split_formatted_message(text, max_length=max_length)
-        return [_formatted(p, sanitize_html(p), HTML) for p in parts if p.strip()]
+        chunks = [_html(p) for p in split_formatted_message(text, max_length)]
+        return [chunk for chunk in chunks if chunk.plain_text.strip()]
 
     if response_format == _MARKDOWN_FORMAT:
         parts = split_markdown_message(text, max_length)

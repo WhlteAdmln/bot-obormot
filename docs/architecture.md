@@ -96,7 +96,7 @@ Responses are delivered by `bot_obormot/services/chat/streaming/` and prepared b
 - **Splitting.** The original text is split to the Telegram limit before conversion, at block boundaries; a fenced code block that has to be split is closed and reopened in every part.
 - **Status edits.** `bot_obormot/services/chat/reporting.py` edits the status message and ignores Telegram's `message is not modified`; it also shows an error to the user and logs a failure to send it.
 - **Errors after saving.** Once the exchange is saved, an error or a cancellation during delivery leaves the parts already shown unchanged, and the error is sent as a separate message.
-- **Fallback.** If Telegram answers `can't parse entities` (or `can't find end of the entity`), the message is sent or edited once more without `parse_mode`, using the original LLM text and the same `reply_parameters`; a failed retry is logged. Other errors are not retried, and network errors or server errors, whose delivery status is unknown, never cause a second message.
+- **Fallback.** If Telegram answers `can't parse entities` (or `can't find end of the entity`), the message is sent or edited once more without `parse_mode`, using the original LLM text (for HTML, the visible text of the part without tags) and the same `reply_parameters`; a failed retry is logged. Other errors are not retried, and network errors or server errors, whose delivery status is unknown, never cause a second message.
 
 ### Error handling
 

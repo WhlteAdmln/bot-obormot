@@ -4,9 +4,11 @@
 """Tests for media pipeline."""
 
 import asyncio
+import io
 import threading
 
 import pytest
+from PIL import Image
 
 from bot_obormot.errors import MediaError
 from bot_obormot.services import media
@@ -162,6 +164,27 @@ async def test_process_media_rejects_animation_without_frames_with_user_text(
             slots=MediaSlots(),
         )
     assert str(caught.value) == expected, "the empty animation got no user text"
+
+
+@pytest.mark.asyncio
+async def test_process_media_prepares_an_avif_image() -> None:
+    output = io.BytesIO()
+    Image.new("RGB", (9, 7), "olive").save(output, format="AVIF")
+
+    async def fake_download(_message: object, _file_id: object) -> bytes:
+        return output.getvalue()
+
+    result = await media_pipeline.process_media(
+        make_message(),
+        "image",
+        "avif-file-id",
+        options=media_pipeline.MediaPipelineOptions(
+            downloader=fake_download,
+            slots=MediaSlots(),
+        ),
+    )
+    prefix = "data:image/jpeg;base64,"
+    assert result[0].startswith(prefix), "an AVIF image must become a JPEG data URL"
 
 
 @pytest.mark.asyncio

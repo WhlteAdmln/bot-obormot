@@ -89,15 +89,19 @@ def test_prepare_image_rejects_an_image_over_a_lowered_limit(
     )
 
 
-def test_prepare_image_respects_pillow_decompression_bomb_limit(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    "limit",
+    [5, 2],
+    ids=["bomb-warning", "bomb-error"],
+)
+def test_prepare_image_reports_the_resolution_when_pillow_flags_a_bomb(
+    monkeypatch: pytest.MonkeyPatch, limit: int
 ) -> None:
-    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 5)
-    image_data = _encode(Image.new("RGB", (3, 2)))
-    with pytest.raises(Image.DecompressionBombWarning) as caught:
-        media_images.prepare_image(image_data)
-    bomb_note = "decompression bomb"
-    assert bomb_note in str(caught.value), "Pillow must flag a bomb"
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", limit)
+    image_data = _encode(Image.new("RGB", (3, 2), "teal"))
+    assert _refusal(image_data) == IMAGE_RESOLUTION_TOO_LARGE, (
+        "a Pillow bomb refusal must not reach the user as a generic error"
+    )
 
 
 @pytest.mark.parametrize(

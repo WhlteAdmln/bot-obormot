@@ -29,6 +29,9 @@ _IMAGE_RESOLUTION_SUFFIX = "(максимум 40 миллионов пиксел
 IMAGE_RESOLUTION_TOO_LARGE = f"{_IMAGE_RESOLUTION_PREFIX} {_IMAGE_RESOLUTION_SUFFIX}"
 MEDIA_TYPE_MISMATCH = "Тип файла не совпадает с его содержимым."
 UNSUPPORTED_OR_DAMAGED_MEDIA_FILE = "Неподдерживаемый или повреждённый файл."
+HEIC_NOT_SUPPORTED = (
+    "Формат HEIC не поддерживается. Отправь изображение в JPEG или PNG."
+)
 TGS_INVALID_CONTENT = "Некорректное содержимое стикера."
 TGS_INVALID_FILE = "Некорректный файл стикера."
 TGS_INVALID_SIZE = "Недопустимый размер анимации стикера."

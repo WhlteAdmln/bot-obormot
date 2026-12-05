@@ -17,6 +17,15 @@ _TRANSPARENCY_KEY = "transparency"
 
 def prepare_image(image_data: bytes) -> str:
     """Convert an image to Base64-encoded JPEG."""
+    try:
+        return _encode(image_data)
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
+        msg = IMAGE_RESOLUTION_TOO_LARGE
+        raise MediaError(msg) from error
+
+
+def _encode(image_data: bytes) -> str:
+    """Encode an image within the resolution limit as a JPEG data URL."""
     with Image.open(io.BytesIO(image_data)) as source:
         width, height = source.size
 

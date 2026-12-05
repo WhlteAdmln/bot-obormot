@@ -10,16 +10,16 @@ without requiring a running Telegram/LLM service.
 
 import asyncio
 import contextlib
-from collections.abc import Callable
 from types import SimpleNamespace
 
 import pytest
-from aiogram.types import InputRichMessage
+from aiogram.types import Chat, InputRichMessage, MessageGenerationStopped
 
 from bot_obormot.handlers.chat import handler as handler_module
 from bot_obormot.services.arrival import ArrivalOrder
 from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
+from bot_obormot.services.chat.pipeline import Generation
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
 from bot_obormot.settings import Settings
@@ -225,10 +225,10 @@ async def _answer_streamed(
 ) -> None:
     """Handle a message whose pipeline streams two updates, then answers."""
 
-    async def process(kwargs: dict[str, Callable[[str], None]]) -> str:
+    async def process(kwargs: dict[str, Generation]) -> str:
         state.typing_stopped_in_processing = state.typing_stopped.is_set()
-        kwargs["on_update"]("A" * 300)
-        kwargs["on_update"]("B" * 300)
+        kwargs["generation"].on_update("A" * 300)
+        kwargs["generation"].on_update("B" * 300)
         return final
 
     state.pipeline.process = process
@@ -238,13 +238,34 @@ async def _answer_streamed(
 async def _cancel_after_update(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose pipeline streams once and is then cancelled."""
 
-    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
-        kwargs["on_update"]("X" * 300)
+    async def process(kwargs: dict[str, Generation]) -> None:
+        kwargs["generation"].on_update("X" * 300)
         raise asyncio.CancelledError
 
     state.pipeline.process = process
     with pytest.raises(asyncio.CancelledError):
         await _handle(state, message)
+
+
+async def _answer_stopped(
+    state: SimpleNamespace, message: Message, generated: str
+) -> None:
+    """Handle a message whose draft the user stops while the model writes."""
+
+    async def process(kwargs: dict[str, Generation]) -> str:
+        async with kwargs["generation"].stop.guard():
+            await handler_module.handle_stop(
+                MessageGenerationStopped(
+                    chat=Chat(id=message.chat.id, type="private"),
+                    draft_id=message.bot.drafts[0][1]["draft_id"],
+                ),
+                chat_runtime=state.chat_runtime,
+            )
+            await asyncio.Future()
+        return generated
+
+    state.pipeline.process = process
+    await asyncio.wait_for(_handle(state, message), timeout=2)
 
 
 async def _fail_processing(state: SimpleNamespace, message: Message) -> None:
@@ -261,8 +282,8 @@ async def _fail_processing(state: SimpleNamespace, message: Message) -> None:
 async def _lose_llm_connection(state: SimpleNamespace, message: Message) -> None:
     """Handle a message whose LLM connection breaks after one streamed update."""
 
-    async def process(kwargs: dict[str, Callable[[str], None]]) -> None:
-        kwargs["on_update"]("S" * 300)
+    async def process(kwargs: dict[str, Generation]) -> None:
+        kwargs["generation"].on_update("S" * 300)
         msg = "llama-server stopped"
         raise ConnectionError(msg)
 
@@ -422,6 +443,36 @@ async def test_handler_sends_the_streamed_answer_as_a_new_message(
     message = Message(user_id=82)
     await _answer_streamed(state, message, final)
     assert message.answers == expected_answers, "the answer was not sent once"
+
+
+@pytest.mark.asyncio
+async def test_handler_delivers_the_text_generated_before_the_stop(
+    state: SimpleNamespace,
+) -> None:
+    generated = "Половина ответа про **WAL**"
+    message = Message(user_id=83)
+    await _answer_stopped(state, message, generated)
+    assert message.answers[0][0] == generated, "the stopped text was not delivered"
+
+
+@pytest.mark.asyncio
+async def test_handler_sends_the_stopped_note_after_the_stopped_answer(
+    state: SimpleNamespace,
+) -> None:
+    note = ("⏹ Ответ остановлен.", {})
+    message = Message(user_id=84)
+    await _answer_stopped(state, message, "Начало ответа")
+    assert message.answers[-1] == note, "the stopped answer has no note"
+
+
+@pytest.mark.asyncio
+async def test_handler_sends_nothing_for_an_answer_stopped_before_its_text(
+    state: SimpleNamespace,
+) -> None:
+    message = Message(user_id=85)
+    await _answer_stopped(state, message, "")
+    expected_empty: list[tuple[str, dict[str, object]]] = []
+    assert message.answers == expected_empty, "an answer without text was sent"
 
 
 @pytest.mark.asyncio

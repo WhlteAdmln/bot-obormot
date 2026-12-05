@@ -109,6 +109,22 @@ async def test_gives_each_answer_its_own_draft_id() -> None:
     assert second.drafts[0][1]["draft_id"] != first_id, "two answers share a draft id"
 
 
+@pytest.mark.parametrize("index", [0, 1], ids=["placeholder", "text"])
+@pytest.mark.asyncio
+async def test_shows_the_stop_button_on_every_draft(index: int) -> None:
+    bot = await _stream("Остановимся на шаге 4")
+    expected = True
+    assert bot.drafts[index][1]["can_stop"] is expected, "the draft has no stop button"
+
+
+@pytest.mark.parametrize("index", [0, 1], ids=["placeholder", "text"])
+@pytest.mark.asyncio
+async def test_keeps_every_draft_after_a_stop(index: int) -> None:
+    bot = await _stream("Черновик №12 остаётся")
+    expected = True
+    assert bot.drafts[index][1]["keep_on_stop"] is expected, "a stop hides the draft"
+
+
 @pytest.mark.asyncio
 async def test_streams_the_text_as_a_rich_draft() -> None:
     text = "**Жирный** шаг 3"

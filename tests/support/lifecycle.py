@@ -27,6 +27,11 @@ class FakeRouterDispatcher:
         self.startup_callbacks: list[object] = []
         self.startup = SimpleNamespace(register=self.startup_callbacks.append)
 
+    @property
+    def stopped_message_generation(self) -> SimpleNamespace:
+        """Accept the middleware of stopped generations without recording it."""
+        return SimpleNamespace(middleware=lambda _middleware: None)
+
     def include_router(self, router: object) -> None:
         """Record an included router."""
         self.routers.append(router)

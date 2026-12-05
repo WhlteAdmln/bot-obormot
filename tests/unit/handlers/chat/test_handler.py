@@ -19,6 +19,7 @@ from aiogram.types import InputRichMessage
 from bot_obormot.handlers.chat import handler as handler_module
 from bot_obormot.services.arrival import ArrivalOrder
 from bot_obormot.services.chat.aggregation import AggregatedText
+from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
 from bot_obormot.settings import Settings
@@ -48,6 +49,7 @@ def _create_chat_handler_state() -> SimpleNamespace:
         arrival_order=ArrivalOrder(5.0),
         chat_runtime=handler_module.ChatRuntime(
             message_aggregator=aggregator,
+            media_groups=MediaGroupCollector(window=0.05),
             user_locks=user_locks,
             downloader=TelegramDownloader(),
             media_slots=MediaSlots(),
@@ -56,6 +58,7 @@ def _create_chat_handler_state() -> SimpleNamespace:
         database=object(),
         settings=make_settings(),
         prepare_args=[],
+        album_items=[],
         process_kwargs=[],
     )
 
@@ -97,7 +100,18 @@ def _patch_input_stubs(
             image_bytes=None,
         )
 
+    async def prepare_album(
+        messages: tuple[Message, ...], **_kwargs: object
+    ) -> SimpleNamespace:
+        state.album_items.append([message.message_id for message in messages])
+        return SimpleNamespace(
+            user_content="prepared album content",
+            saved_user_text="saved album text",
+            image_bytes=None,
+        )
+
     monkeypatch.setattr(handler_module, "log_incoming_message", log_incoming)
+    monkeypatch.setattr(handler_module, "prepare_album", prepare_album)
     monkeypatch.setattr(handler_module, "inspect_message", inspect)
     monkeypatch.setattr(handler_module, "prepare_message", prepare)
 
@@ -173,9 +187,11 @@ class Message:
         text: str = "Как дела, бот?",
         user_id: int = 7,
         message_id: int | None = None,
+        media_group_id: str | None = None,
     ) -> None:
         """Initializes the test double."""
         self.text = text
+        self.media_group_id = media_group_id
         self.from_user = SimpleNamespace(id=user_id)
         self.message_id = message_id
         self.chat = SimpleNamespace(id=user_id)
@@ -791,3 +807,70 @@ async def test_handler_keeps_delivered_status_when_delivery_is_cancelled(
         await _fail_delivery(state, monkeypatch, message, error)
     texts = [text for _status, text, _parse_mode in state.safe_edits]
     assert cancelled not in texts, "the delivered status was marked as cancelled"
+
+
+async def _answer_album(state: SimpleNamespace, message_ids: list[int]) -> Message:
+    """Handle the items of one album together and return the first that arrived."""
+
+    async def process(_kwargs: object) -> str:
+        return "ответ на альбом"
+
+    state.pipeline.process = process
+    items = [
+        Message(message_id=index, media_group_id="альбом-9") for index in message_ids
+    ]
+    await asyncio.wait_for(
+        asyncio.gather(*(_handle(state, item) for item in items)), timeout=2
+    )
+    return items[0]
+
+
+@pytest.mark.asyncio
+async def test_handler_answers_an_album_with_one_request(
+    state: SimpleNamespace,
+) -> None:
+    await _answer_album(state, [31, 32, 33, 34, 35])
+    expected = 1
+    assert len(state.process_kwargs) == expected, "the album got several requests"
+
+
+@pytest.mark.asyncio
+async def test_handler_prepares_the_album_items_in_album_order(
+    state: SimpleNamespace,
+) -> None:
+    await _answer_album(state, [21, 20, 22])
+    expected = [[20, 21, 22]]
+    assert state.album_items == expected, "the album items were prepared out of order"
+
+
+@pytest.mark.asyncio
+async def test_handler_replies_to_the_first_album_item(
+    state: SimpleNamespace,
+) -> None:
+    owner = await _answer_album(state, [41, 40])
+    _text, kwargs = single_answer(owner)
+    reply_to = kwargs["reply_parameters"].message_id
+    expected_message_id = 40
+    assert reply_to == expected_message_id, "the album answer replies to another item"
+
+
+@pytest.mark.asyncio
+async def test_handler_answers_a_single_photo_without_collecting_it(
+    state: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def inspect(_message: object) -> SimpleNamespace:
+        return SimpleNamespace(
+            has_content=True,
+            has_text=False,
+            has_media=True,
+            has_audio=False,
+            has_document=False,
+        )
+
+    monkeypatch.setattr(handler_module, "inspect_message", inspect)
+    await _answer_short(state, Message(text="", message_id=88), "ответ про фото")
+    collected, prepared = "aggregate", ("prepare", None)
+    steps = [call for call in state.calls if call in {collected, prepared}]
+    expected = [prepared]
+    assert steps == expected, "a single photo was collected or got a text"

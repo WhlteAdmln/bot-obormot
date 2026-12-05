@@ -8,13 +8,17 @@ from collections import OrderedDict
 from collections.abc import Callable
 
 from aiogram import BaseMiddleware
-from aiogram.types import TelegramObject
+from aiogram.types import Message, TelegramObject
 
 from bot_obormot.middlewares.aliases import MiddlewareData, NextHandler
 
 
 class ThrottleMiddleware(BaseMiddleware):
-    """Drop messages when a user sends them too frequently."""
+    """Drop messages when a user sends them too frequently.
+
+    The items of an album count as one event, so an album that passes the
+    limit reaches the handler whole.
+    """
 
     def __init__(
         self,
@@ -40,7 +44,7 @@ class ThrottleMiddleware(BaseMiddleware):
         self._clock = clock or time.monotonic
         # OrderedDict bounds memory and evicts inactive users when new
         # identifiers appear.
-        self._events: OrderedDict[int, list[float]] = OrderedDict()
+        self._events: OrderedDict[int, list[tuple[float, str | None]]] = OrderedDict()
 
     async def __call__(
         self,
@@ -55,20 +59,26 @@ class ThrottleMiddleware(BaseMiddleware):
             return None
 
         now = self._clock()
-        recent = self._events.pop(user.id, [])
-        recent = [timestamp for timestamp in recent if now - timestamp < self.window]
+        group = event.media_group_id if isinstance(event, Message) else None
+        recent = [
+            entry
+            for entry in self._events.pop(user.id, [])
+            if now - entry[0] < self.window
+        ]
+        counted = group is not None and any(entry[1] == group for entry in recent)
 
-        if len(recent) >= self.max_events:
+        if not counted and len(recent) >= self.max_events:
             self._remember(user.id, recent)
             return None
 
-        recent.append(now)
+        if not counted:
+            recent.append((now, group))
         self._remember(user.id, recent)
 
         return await handler(event, data)
 
-    def _remember(self, user_id: int, timestamps: list[float]) -> None:
-        self._events[user_id] = timestamps
+    def _remember(self, user_id: int, entries: list[tuple[float, str | None]]) -> None:
+        self._events[user_id] = entries
 
         while len(self._events) > self.max_tracked_users:
             self._events.popitem(last=False)

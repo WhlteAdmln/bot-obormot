@@ -9,7 +9,7 @@ import asyncio
 import logging
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias
 
 from aiogram import Router
 
@@ -18,7 +18,11 @@ from bot_obormot.services.arrival import ORDER_FLAG
 from bot_obormot.services.chat.errors.handler import handle_chat_error
 from bot_obormot.services.chat.formatting import prepare_response
 from bot_obormot.services.chat.incoming_log import log_incoming_message
-from bot_obormot.services.chat.input import inspect_message, prepare_message
+from bot_obormot.services.chat.input import (
+    inspect_message,
+    prepare_album,
+    prepare_message,
+)
 from bot_obormot.services.chat.pipeline import (
     ChatPipelineDependencies,
     process_chat,
@@ -38,11 +42,16 @@ from bot_obormot.services.telegram.chat_action import keep_typing
 from bot_obormot.settings import get_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Awaitable
+
     from aiogram.types import Message
 
     from bot_obormot.services.arrival import ArrivalTurn
-    from bot_obormot.services.chat.aggregation import MessageAggregator
-    from bot_obormot.services.chat.input import MessageInfo
+    from bot_obormot.services.chat.aggregation import (
+        MediaGroupCollector,
+        MessageAggregator,
+    )
+    from bot_obormot.services.chat.input import MessageInfo, PreparedMessage
     from bot_obormot.services.chat.locks import UserLocks
     from bot_obormot.services.database import Database
     from bot_obormot.services.llm.client import LLMClient
@@ -52,6 +61,8 @@ if TYPE_CHECKING:
 
 MAX_PENDING_PER_USER = 3
 
+_Collected: TypeAlias = "str | tuple[Message, ...] | None"
+
 logger = logging.getLogger("bot_obormot.handlers.chat")
 
 
@@ -60,6 +71,7 @@ class ChatRuntime:
     """Objects that live as long as one running bot and serve the chat handler."""
 
     message_aggregator: MessageAggregator
+    media_groups: MediaGroupCollector
     user_locks: UserLocks
     downloader: TelegramDownloader
     media_slots: MediaSlots
@@ -71,11 +83,30 @@ class _ChatTurn:
 
     message: Message
     info: MessageInfo
-    aggregated_text: str | None
+    collected: _Collected
     settings: Settings
     user_id: int
     reply_to: ReplyTarget
     dependencies: ChatPipelineDependencies
+
+
+async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
+    """Prepare the text, audio, images, and documents of the message or album."""
+    if isinstance(turn.collected, tuple):
+        return await prepare_album(
+            turn.collected,
+            settings=turn.settings,
+            downloader=runtime.downloader,
+            media_slots=runtime.media_slots,
+        )
+    return await prepare_message(
+        turn.message,
+        turn.info,
+        text_override=turn.collected,
+        settings=turn.settings,
+        downloader=runtime.downloader,
+        media_slots=runtime.media_slots,
+    )
 
 
 async def _answer_turn(
@@ -84,15 +115,7 @@ async def _answer_turn(
     runtime: ChatRuntime,
 ) -> None:
     """Prepare the input, get the LLM reply, and deliver the final response."""
-    # Prepare text, audio, images, and documents.
-    prepared = await prepare_message(
-        turn.message,
-        turn.info,
-        text_override=turn.aggregated_text,
-        settings=turn.settings,
-        downloader=runtime.downloader,
-        media_slots=runtime.media_slots,
-    )
+    prepared = await _prepare(turn, runtime)
 
     # Get the response from the LLM.
     # The full response is saved to the database inside process_chat.
@@ -145,15 +168,16 @@ async def _stop_typing(typing_task: asyncio.Task[None]) -> None:
     )
 
 
-def _reply_target(
-    message: Message, aggregated_text: str | None, user_id: int
-) -> ReplyTarget:
-    """Link the response to the last message of the request.
+def _reply_target(message: Message, collected: _Collected, user_id: int) -> ReplyTarget:
+    """Link the response to the message the request is about.
 
-    This is the message itself, or the last one of several combined messages.
+    This is the message itself, the last one of several combined messages, or
+    the first item of an album.
     """
     reply_to = ReplyTarget.from_message(
-        getattr(aggregated_text, "last_message", None) or message
+        collected[0]
+        if isinstance(collected, tuple)
+        else getattr(collected, "last_message", None) or message
     )
     logger.debug(
         "Reply target for user_id=%s: chat_id=%s, message_id=%s",
@@ -178,6 +202,46 @@ async def _register_in_turn(
         arrival.release()
 
 
+async def _join_album_in_turn(
+    message: Message, collector: MediaGroupCollector, arrival: ArrivalTurn
+) -> asyncio.Future[tuple[Message, ...]] | None:
+    """Join the album once the earlier messages of the user are registered."""
+    await arrival.wait()
+    try:
+        return collector.join(message)
+    finally:
+        arrival.release()
+
+
+def _nothing_to_collect() -> asyncio.Future[_Collected]:
+    """Return a finished collection for a message that is answered on its own."""
+    future: asyncio.Future[_Collected] = asyncio.get_running_loop().create_future()
+    future.set_result(None)
+    return future
+
+
+async def _register(
+    message: Message,
+    info: MessageInfo,
+    user_id: int,
+    runtime: ChatRuntime,
+    arrival: ArrivalTurn,
+) -> Awaitable[_Collected] | None:
+    """Register the message in its request and return what the request collects.
+
+    Return None for a later album item or a continuation part, which the
+    handler of the first message answers.
+    """
+    if message.media_group_id is not None:
+        return await _join_album_in_turn(message, runtime.media_groups, arrival)
+    if _is_plain_text(info):
+        return await _register_in_turn(
+            message, user_id, runtime.message_aggregator, arrival
+        )
+    arrival.release()
+    return _nothing_to_collect()
+
+
 async def handle_message(
     message: Message,
     settings: Settings | None = None,
@@ -200,28 +264,20 @@ async def handle_message(
 
     user_id = message.from_user.id
 
-    pending_text: asyncio.Future[str] | None = None
+    pending = await _register(message, info, user_id, chat_runtime, arrival)
 
-    if _is_plain_text(info):
-        pending_text = await _register_in_turn(
-            message, user_id, chat_runtime.message_aggregator, arrival
-        )
-
-        # This is a continuation of the previous part.
-        # It will be handled by the handler for the first message.
-        if pending_text is None:
-            return
-    arrival.release()
+    if pending is None:
+        return
 
     if chat_runtime.user_locks.pending(user_id) >= MAX_PENDING_PER_USER:
         await message.answer(PENDING_REQUESTS_MESSAGE)
         return
 
-    # The request takes its place in the user's queue before the text is
-    # aggregated, so later commands of the user run after it.
+    # The request takes its place in the user's queue before the text or the
+    # album is collected, so later commands of the user run after it.
     async with chat_runtime.user_locks.hold(user_id):
-        aggregated_text = None if pending_text is None else await pending_text
-        reply_to = _reply_target(message, aggregated_text, user_id)
+        collected = await pending
+        reply_to = _reply_target(message, collected, user_id)
 
         responder = StreamingResponder(
             message=message,
@@ -235,7 +291,7 @@ async def handle_message(
         turn = _ChatTurn(
             message=message,
             info=info,
-            aggregated_text=aggregated_text,
+            collected=collected,
             settings=settings,
             user_id=user_id,
             reply_to=reply_to,
@@ -291,6 +347,7 @@ __all__ = [
     "keep_typing",
     "log_incoming_message",
     "logger",
+    "prepare_album",
     "prepare_message",
     "prepare_response",
     "process_chat",

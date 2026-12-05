@@ -19,6 +19,7 @@ from bot_obormot.middlewares.turn_release import TurnReleaseMiddleware
 from bot_obormot.services.arrival import ArrivalOrder
 from bot_obormot.services.chat.aggregation import (
     MESSAGE_AGGREGATION_WINDOW,
+    MediaGroupCollector,
     MessageAggregator,
 )
 from bot_obormot.services.chat.locks import UserLocks
@@ -55,6 +56,7 @@ def configure_dispatcher(
     # in the bot's event loop.
     chat_runtime = ChatRuntime(
         message_aggregator=message_aggregator,
+        media_groups=MediaGroupCollector(),
         user_locks=user_locks,
         downloader=TelegramDownloader(),
         media_slots=MediaSlots(),

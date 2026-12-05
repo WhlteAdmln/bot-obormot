@@ -14,6 +14,7 @@ import pytest
 from bot_obormot.services.chat.input import (
     MessageInfo,
     PreparedMessage,
+    prepare_album,
     prepare_message,
 )
 from bot_obormot.services.chat.input import prepare as pipeline_module
@@ -263,3 +264,61 @@ async def test_prepare_message_passes_document_format_to_saved_text(
 
     passed = calls["history"]["document_format"]
     assert passed == document_format, "the saved text got another document format"
+
+
+@pytest.fixture(name="install_media")
+def fixture_install_media(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Convert every photo into one image named after its file ID."""
+
+    async def media(
+        _message: object, info: MessageInfo, **_kwargs: object
+    ) -> tuple[list[str], list[bytes]]:
+        return [f"data:image/jpeg;base64,{info.file_id}"], [str(info.file_id).encode()]
+
+    monkeypatch.setattr(pipeline_module, "prepare_media", media)
+
+
+def _album_photo(file_id: str, caption: str | None) -> SimpleNamespace:
+    return make_message(
+        text=None, caption=caption, photo=[SimpleNamespace(file_id=file_id)]
+    )
+
+
+async def _prepare_album(photos: list[SimpleNamespace]) -> PreparedMessage:
+    return await prepare_album(
+        photos, settings=make_settings(), downloader=_download, media_slots=MediaSlots()
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("install_media")
+async def test_prepare_album_sends_every_item_in_one_request() -> None:
+    photos = [_album_photo("bW9yZQ", "Сравни эти фото"), _album_photo("c2Vh", None)]
+    prepared = await _prepare_album(photos)
+    expected = [
+        {"type": "text", "text": "Сравни эти фото"},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,bW9yZQ"}},
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,c2Vh"}},
+    ]
+    assert prepared.user_content == expected, "the album is not one request"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("install_media")
+async def test_prepare_album_saves_one_line_per_item() -> None:
+    photos = [_album_photo("Zm9n", None), _album_photo("cmFpbg", "Что за погода?")]
+    prepared = await _prepare_album(photos)
+    expected = (
+        "[Пользователь отправил фотографию]\n"
+        "[Пользователь отправил фотографию] Что за погода?"
+    )
+    assert prepared.saved_user_text == expected, "the album history text is wrong"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("install_media")
+async def test_prepare_album_keeps_the_images_of_every_item() -> None:
+    photos = [_album_photo("aGlsbA", None), _album_photo("dmFsZQ", None)]
+    prepared = await _prepare_album(photos)
+    expected = [b"aGlsbA", b"dmFsZQ"]
+    assert prepared.image_bytes == expected, "the album lost an image"

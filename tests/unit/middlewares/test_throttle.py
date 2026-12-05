@@ -4,9 +4,11 @@
 """Tests for per-user message throttling."""
 
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from aiogram.types import Chat, Message
 
 from bot_obormot.middlewares.throttle import ThrottleMiddleware
 from tests.support.middleware_handler import RecordingHandler
@@ -21,10 +23,19 @@ def _clock(ticks: Iterable[float]) -> object:
     return lambda: next(remaining)
 
 
+def _album_item(message_id: int, group: str | None) -> Message:
+    return Message(
+        message_id=message_id,
+        date=datetime(2026, 12, 5, tzinfo=UTC),
+        chat=Chat(id=42, type="private"),
+        media_group_id=group,
+    )
+
+
 async def _send_all(
     middleware: ThrottleMiddleware,
     handler: RecordingHandler,
-    events: Iterable[tuple[int, str]],
+    events: Iterable[tuple[int, object]],
 ) -> list[object]:
     return [
         await middleware(handler, event, _sender(user_id)) for user_id, event in events
@@ -171,3 +182,45 @@ async def test_keeps_unusual_ids_apart(first_id: int, second_id: int) -> None:
     results = await _send_all(middleware, RecordingHandler(), events)
     expected = ["handled", "handled"]
     assert results == expected, "two different IDs share one counter"
+
+
+@pytest.mark.asyncio
+async def test_passes_every_item_of_an_album_as_one_event() -> None:
+    middleware = ThrottleMiddleware(
+        max_events=1, window_seconds=10, clock=_clock((1.0, 1.1, 1.2))
+    )
+    events = [(42, _album_item(index, "13994470117")) for index in (301, 302, 303)]
+    results = await _send_all(middleware, RecordingHandler(), events)
+    expected = ["handled", "handled", "handled"]
+    assert results == expected, "an album item was dropped as a separate event"
+
+
+@pytest.mark.asyncio
+async def test_counts_each_album_against_the_limit() -> None:
+    middleware = ThrottleMiddleware(
+        max_events=2, window_seconds=10, clock=_clock((1.0, 1.1, 2.0, 3.0))
+    )
+    events = [
+        (42, _album_item(11, "альбом-А")),
+        (42, _album_item(12, "альбом-А")),
+        (42, _album_item(13, "альбом-Б")),
+        (42, _album_item(14, None)),
+    ]
+    results = await _send_all(middleware, RecordingHandler(), events)
+    expected = ["handled", "handled", "handled", None]
+    assert results == expected, "an album was not counted as one event"
+
+
+@pytest.mark.asyncio
+async def test_forgets_an_album_once_its_event_left_the_window() -> None:
+    middleware = ThrottleMiddleware(
+        max_events=1, window_seconds=10, clock=_clock((1.0, 11.5, 12.0))
+    )
+    events = [
+        (42, _album_item(21, "старый")),
+        (42, _album_item(22, None)),
+        (42, _album_item(23, "старый")),
+    ]
+    results = await _send_all(middleware, RecordingHandler(), events)
+    expected = ["handled", "handled", None]
+    assert results == expected, "an expired album still passed without counting"

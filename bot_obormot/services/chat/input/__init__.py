@@ -11,7 +11,11 @@ from bot_obormot.services.chat.input.inspection import (
     inspect_message as _inspect_message,
 )
 from bot_obormot.services.chat.input.models import MessageInfo, PreparedMessage
-from bot_obormot.services.chat.input.prepare import logger, prepare_message
+from bot_obormot.services.chat.input.prepare import (
+    logger,
+    prepare_album,
+    prepare_message,
+)
 
 if TYPE_CHECKING:
     from aiogram.types import Message
@@ -27,5 +31,6 @@ __all__ = [
     "PreparedMessage",
     "inspect_message",
     "logger",
+    "prepare_album",
     "prepare_message",
 ]

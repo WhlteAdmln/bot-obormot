@@ -9,8 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from bot_obormot.errors import DocumentTooLongError
+from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH
+from bot_obormot.errors import DocumentTooLongError, InputTooLongError
 from bot_obormot.services.chat.input import user_content as content_module
+from bot_obormot.services.chat.input.models import ConvertedMessage
 from tests.support.message_input import make_info, make_message
 
 
@@ -146,3 +148,130 @@ def test_build_user_content_rejects_oversized_document(
         )
 
     assert excinfo.type is DocumentTooLongError, "the oversized document passed"
+
+
+def _photo(caption: str | None, url: str) -> ConvertedMessage:
+    return ConvertedMessage(
+        message=make_message(text=None, caption=caption),
+        info=make_info(file_id=url[-6:], media_type="image", has_media=True),
+        image_urls=[url],
+    )
+
+
+def _image(url: str) -> dict[str, object]:
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def _album_error(items: list[ConvertedMessage]) -> str:
+    try:
+        content_module.build_album_content(items)
+    except InputTooLongError as error:
+        return type(error).__name__
+    return ""
+
+
+def test_build_album_content_keeps_the_caption_and_the_images_in_album_order() -> None:
+    first, second = "data:image/jpeg;base64,QUFB", "data:image/png;base64,QkJC"
+    items = [_photo("Сравни эти фото", first), _photo(None, second)]
+    content = content_module.build_album_content(items)
+    expected = [
+        {"type": "text", "text": "Сравни эти фото"},
+        _image(first),
+        _image(second),
+    ]
+    assert content == expected, "the album request lost its caption or order"
+
+
+def test_build_album_content_asks_about_the_images_of_an_album_without_caption() -> (
+    None
+):
+    items = [_photo(None, "data:image/jpeg;base64,Q0ND"), _photo(None, "data:,RA==")]
+    first_part = content_module.build_album_content(items)[0]
+    expected = {
+        "type": "text",
+        "text": "Посмотри на изображения альбома и опиши, что на них изображено.",
+    }
+    assert first_part == expected, "an album without caption got no question"
+
+
+def test_build_album_content_shows_a_video_as_a_contact_sheet() -> None:
+    sheet = "data:image/jpeg;base64,c2hlZXQ="
+    video = ConvertedMessage(
+        message=make_message(text=None, caption="Что в ролике?"),
+        info=make_info(file_id="video-77", media_type="mp4", has_media=True),
+        image_urls=[sheet],
+    )
+    content = content_module.build_album_content([video])
+    expected = [
+        {"type": "text", "text": "Что в ролике?"},
+        {
+            "type": "text",
+            "text": (
+                "Кадры собраны в одно нумерованное изображение-монтаж. "
+                "Просматривай их по порядку: слева направо, сверху вниз, "
+                "и рассматривай как последовательность одной анимации."
+            ),
+        },
+        _image(sheet),
+    ]
+    assert content == expected, "the video of an album is not a contact sheet"
+
+
+def test_build_album_content_gives_each_document_its_caption_and_text() -> None:
+    items = [
+        ConvertedMessage(
+            message=make_message(text=None, caption=caption),
+            info=make_info(document=SimpleNamespace(file_name=name), has_document=True),
+            document_text=body,
+        )
+        for caption, name, body in (
+            ("Сверь цифры", "q3.csv", "выручка;12"),
+            (None, "q4.csv", "выручка;19"),
+        )
+    ]
+    content = content_module.build_album_content(items)
+    expected = [
+        {
+            "type": "text",
+            "text": "Сверь цифры\n\n[Содержимое документа: q3.csv]\n\nвыручка;12",
+        },
+        {"type": "text", "text": "[Содержимое документа: q4.csv]\n\nвыручка;19"},
+    ]
+    assert content == expected, "the documents of an album lost their text"
+
+
+def test_build_album_content_gives_each_audio_its_transcript() -> None:
+    items = [
+        ConvertedMessage(
+            message=make_message(text=None, caption=caption),
+            info=make_info(audio_file_id=name, audio_filename=name, has_audio=True),
+            transcribed_text=transcript,
+        )
+        for caption, name, transcript in (
+            (None, "часть-1.mp3", "Добрый вечер"),
+            ("Конспект", "часть-2.mp3", "и до свидания"),
+        )
+    ]
+    content = content_module.build_album_content(items)
+    expected = [
+        {"type": "text", "text": "Добрый вечер"},
+        {"type": "text", "text": "Конспект\n\n[Распознанная речь]: и до свидания"},
+    ]
+    assert content == expected, "the audio of an album lost its transcript"
+
+
+def test_build_album_content_rejects_an_album_over_the_text_limit() -> None:
+    items = [
+        ConvertedMessage(
+            message=make_message(text=None),
+            info=make_info(
+                document=SimpleNamespace(file_name=f"том-{index}.txt"),
+                has_document=True,
+            ),
+            document_text="ж" * (MAX_INPUT_TEXT_LENGTH // 2),
+        )
+        for index in (1, 2)
+    ]
+    error = _album_error(items)
+    expected = "InputTooLongError"
+    assert error == expected, "an album over the text limit was accepted"

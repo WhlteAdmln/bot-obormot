@@ -15,6 +15,7 @@ from aiogram.methods import (
     GetFile,
     SendChatAction,
     SendMessage,
+    SendRichMessage,
     TelegramMethod,
 )
 from aiogram.types import File as TelegramFile
@@ -24,19 +25,22 @@ from PIL import Image
 import bot_obormot.app.routers as app_routers
 from bot_obormot.common.llm_messages import MessageContent
 from bot_obormot.middlewares import throttle as throttle_middleware
-from bot_obormot.services.chat.streaming.settings import MAX_MESSAGE_LENGTH
+from bot_obormot.services.chat.formatting.prepare import MAX_RICH_MESSAGE_LENGTH
 from bot_obormot.services.database import Database
 from bot_obormot.settings import Settings
 from tests.support.chat_flows import (
     configure_document_flow,
     configure_llm_flow,
     configure_voice_flow,
+    edited_texts,
     make_document_message,
     make_document_telegram_session,
     make_private_message,
     make_voice_message,
     make_voice_telegram_session,
     open_flow,
+    replies,
+    rich_parts,
 )
 from tests.support.fake_backend import FakeBackend
 from tests.support.fake_llm import FakeChatOptions, FakeLLM, FakeLLMOptions
@@ -57,11 +61,6 @@ def _requests_of(session: FakeTelegramSession, kind: type[_Method]) -> list[_Met
 
 def _sent_messages(session: FakeTelegramSession) -> list[SendMessage]:
     return _requests_of(session, SendMessage)
-
-
-def _edited_texts(session: FakeTelegramSession) -> list[str]:
-    edits = _requests_of(session, EditMessageText)
-    return [request.text for request in edits if request.text is not None]
 
 
 def _image_parts(llm_server: FakeLLM) -> list[dict[str, Any]]:
@@ -97,7 +96,12 @@ def _streaming_responses(
     answer = make_message(
         message_id=message_id, chat_id=user_id, user_id=message_id, text=None
     )
-    return {SendChatAction: True, SendMessage: answer, EditMessageText: answer}
+    kinds: tuple[type[TelegramMethod[Any]], ...] = (
+        SendMessage,
+        SendRichMessage,
+        EditMessageText,
+    )
+    return {SendChatAction: True, **dict.fromkeys(kinds, answer)}
 
 
 def _streaming_session(user_id: int, message_id: int) -> FakeTelegramSession:
@@ -479,7 +483,7 @@ async def test_answered_message_edits_the_answer_while_streaming(
     user_id = 712345615
     session, _llm = await run_flow(test_db, user_id, _streamed_chunks("editing"))
     expected_empty: list[str] = []
-    assert _edited_texts(session) != expected_empty, "the answer was never edited"
+    assert edited_texts(session) != expected_empty, "the answer was never edited"
 
 
 @_ANSWERED_FLOWS
@@ -492,7 +496,7 @@ async def test_answered_message_ends_with_the_complete_answer(
     chunks = _streamed_chunks("whole")
     response = "".join(chunks)
     session, _llm = await run_flow(test_db, user_id, chunks)
-    last_edit = _edited_texts(session)[-1]
+    last_edit = edited_texts(session)[-1]
     assert last_edit == response, "the last edit is not the complete answer"
 
 
@@ -765,7 +769,7 @@ async def test_throttled_user_gets_answers_only_below_the_limit(
     questions = [f"Question {index}" for index in range(1, 12)]
     session, _llm = await _run_throttled_flow(test_db, monkeypatch, user_id, questions)
     expected_count = 10
-    assert len(_sent_messages(session)) == expected_count, "the throttle let too many"
+    assert len(replies(session)) == expected_count, "the throttle let too many"
 
 
 @pytest.mark.asyncio
@@ -818,25 +822,25 @@ async def test_throttled_user_stores_only_the_allowed_exchanges(
 
 
 @pytest.mark.asyncio
-async def test_long_answer_is_split_into_multiple_telegram_messages(
+async def test_long_answer_is_split_into_multiple_rich_messages(
     test_db: Database,
 ) -> None:
     user_id = 712345651
-    response = " ".join(["long-answer"] * 1200)
+    response = " ".join(["long-answer"] * 3000)
     user_text = "Опиши всё подробно."
     session, _llm = await _run_text_flow(test_db, user_id, (response,), user_text)
-    expected_count = 4
-    assert len(_sent_messages(session)) == expected_count, "wrong number of parts"
+    expected_count = 2
+    assert len(rich_parts(session)) == expected_count, "wrong number of parts"
 
 
 @pytest.mark.asyncio
 async def test_long_answer_sends_text_in_every_part(test_db: Database) -> None:
     user_id = 712345652
-    response = " ".join(["very-long-part"] * 1000)
+    response = " ".join(["very-long-part"] * 2500)
     user_text = "Дай развёрнутый ответ."
     session, _llm = await _run_text_flow(test_db, user_id, (response,), user_text)
-    empty_parts = [request for request in _sent_messages(session) if not request.text]
-    expected_empty: list[SendMessage] = []
+    empty_parts = [part for part in rich_parts(session) if not part]
+    expected_empty: list[str] = []
     assert empty_parts == expected_empty, "a part of the long answer has no text"
 
 
@@ -845,13 +849,11 @@ async def test_long_answer_parts_fit_into_telegram_messages(
     test_db: Database,
 ) -> None:
     user_id = 712345653
-    response = " ".join(["oversized-answer"] * 900)
+    response = " ".join(["oversized-answer"] * 2500)
     user_text = "Не экономь слова."
     session, _llm = await _run_text_flow(test_db, user_id, (response,), user_text)
     oversized = [
-        request.text
-        for request in _sent_messages(session)
-        if len(request.text) > MAX_MESSAGE_LENGTH
+        part for part in rich_parts(session) if len(part) > MAX_RICH_MESSAGE_LENGTH
     ]
     expected_empty: list[str] = []
     assert oversized == expected_empty, "a part exceeds the Telegram message limit"
@@ -860,10 +862,10 @@ async def test_long_answer_parts_fit_into_telegram_messages(
 @pytest.mark.asyncio
 async def test_long_answer_parts_join_into_the_answer(test_db: Database) -> None:
     user_id = 712345654
-    response = " ".join(["long-answer"] * 1200)
+    response = " ".join(["long-answer"] * 3200)
     user_text = "Напиши очень длинный ответ."
     session, _llm = await _run_text_flow(test_db, user_id, (response,), user_text)
-    delivered = " ".join(request.text for request in _sent_messages(session))
+    delivered = " ".join(rich_parts(session))
     assert delivered == response, "the parts do not add up to the answer"
 
 
@@ -964,7 +966,7 @@ async def test_history_limit_sends_one_telegram_message(test_db: Database) -> No
         test_db, user_id, previous_exchanges, "Reply once.", "Once."
     )
     expected_count = 1
-    assert len(_sent_messages(session)) == expected_count, "not exactly one reply"
+    assert len(replies(session)) == expected_count, "not exactly one reply"
 
 
 @pytest.mark.asyncio
@@ -975,10 +977,7 @@ async def test_history_limit_delivers_the_complete_answer(test_db: Database) -> 
     session, _llm = await _run_history_limit_flow(
         test_db, user_id, previous_exchanges, "Deliver it.", response
     )
-    edited_texts = _edited_texts(session)
-    delivered_text = (
-        edited_texts[-1] if edited_texts else _sent_messages(session)[0].text
-    )
+    delivered_text = rich_parts(session)[0]
     assert delivered_text == response, "the delivered answer is wrong"
 
 

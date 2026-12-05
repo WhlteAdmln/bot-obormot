@@ -9,26 +9,33 @@ from dataclasses import dataclass
 
 from aiogram.types import Message
 
-from bot_obormot.services.chat.formatting import FormattedChunk, prepare_response
+from bot_obormot.services.chat.formatting import RichPart, prepare_response
 from bot_obormot.services.chat.reply import ReplyTarget
 from bot_obormot.services.chat.streaming.sending import (
     UNKNOWN_DELIVERY_ERRORS,
-    edit_chunk,
-    send_chunk,
+    RichEdit,
+    answer_plain,
+    edit_part,
+    edit_rich_message,
+    send_part,
 )
 from bot_obormot.services.chat.streaming.settings import MAX_MESSAGE_LENGTH
 
 logger = logging.getLogger("bot_obormot.handlers.chat")
 
-Preparer = Callable[..., list[FormattedChunk]]
+Preparer = Callable[[str], list[RichPart]]
 SafeEdit = Callable[..., Awaitable[None]]
 
 
 @dataclass(frozen=True)
 class DeliveryOptions:
-    """Configuration for final response formatting and delivery."""
+    """Configuration of the final delivery as rich messages.
+
+    ``max_message_length`` splits the plain-text fallback of a rejected part.
+    """
 
     preparer: Preparer = prepare_response
+    edit_rich: RichEdit = edit_rich_message
     max_message_length: int = MAX_MESSAGE_LENGTH
     user_id: int | None = None
     reply_to: ReplyTarget | None = None
@@ -39,14 +46,16 @@ _DEFAULT_DELIVERY_OPTIONS: DeliveryOptions = DeliveryOptions()
 
 async def _send_all(
     message: Message,
-    chunks: list[FormattedChunk],
+    parts: list[RichPart],
+    options: DeliveryOptions,
     reply_to: ReplyTarget | None,
 ) -> None:
-    """Send chunks; only the first one is linked to the user's message."""
-    for number, chunk in enumerate(chunks):
-        await send_chunk(
+    """Send parts; only the first one is linked to the user's message."""
+    for number, part in enumerate(parts):
+        await send_part(
             message,
-            chunk,
+            part,
+            max_length=options.max_message_length,
             reply_to=reply_to if number == 0 else None,
         )
 
@@ -59,25 +68,30 @@ async def deliver_final_response(
     *,
     options: DeliveryOptions = _DEFAULT_DELIVERY_OPTIONS,
 ) -> None:
-    """Format and deliver the final response.
+    """Deliver the final response as rich messages.
 
-    The format is detected automatically. A formatting error is retried once
-    without ``parse_mode``; network errors are never retried.
+    A part that Telegram rejects is sent once more as plain text; network
+    errors are never retried.
     """
-    chunks = options.preparer(response, options.max_message_length)
+    parts = options.preparer(response)
 
-    if not chunks:
+    if not parts:
         return
 
     # Send the complete response when streaming was not started.
     if status is None:
-        await _send_all(message, chunks, options.reply_to)
+        await _send_all(message, parts, options, options.reply_to)
         return
 
-    # Replace the last streaming message with the final text. The streaming
+    # Replace the last streaming message with the first part. The streaming
     # message was created as a reply, so the link is kept by the edit.
     try:
-        await edit_chunk(status, chunks[0], safe_edit)
+        rest = await edit_part(
+            status,
+            parts[0],
+            (options.edit_rich, safe_edit),
+            options.max_message_length,
+        )
 
     except UNKNOWN_DELIVERY_ERRORS:
         # The edit may have been applied; sending again could duplicate it.
@@ -92,10 +106,11 @@ async def deliver_final_response(
         )
 
         # Telegram rejected the edit, so the complete response is sent anew.
-        await _send_all(message, chunks, options.reply_to)
+        await _send_all(message, parts, options, options.reply_to)
         return
 
-    await _send_all(message, chunks[1:], None)
+    await answer_plain(message, rest, None)
+    await _send_all(message, parts[1:], options, None)
 
 
 __all__ = ["DeliveryOptions", "deliver_final_response"]

@@ -8,6 +8,7 @@ from typing import Protocol
 
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.methods import GetMe
+from aiogram.types import InputRichMessage
 
 
 class FakeMessage:
@@ -28,9 +29,6 @@ def split_text(text: str, *, max_length: object) -> list[object]:
     return [
         text[index : index + max_length] for index in range(0, len(text), max_length)
     ]
-
-
-PARSE_ERROR = "Bad Request: can't parse entities: Can't find end of the entity"
 
 
 def bad_request(text: str) -> TelegramBadRequest:
@@ -63,11 +61,41 @@ class FakeReplyMessage:
     async def answer(self, text: str, **kwargs: object) -> SimpleNamespace:
         """Record the answer or raise the next queued failure."""
         self.answers.append((text, kwargs))
+        self._fail()
+        return SimpleNamespace(text=text)
+
+    async def answer_rich(
+        self, rich_message: InputRichMessage, **kwargs: object
+    ) -> SimpleNamespace:
+        """Record a rich answer by its Markdown or raise the next queued failure."""
+        self.answers.append(
+            (rich_message.markdown or "", {"rich_message": rich_message, **kwargs})
+        )
+        self._fail()
+        return SimpleNamespace(text=rich_message.markdown)
+
+    def _fail(self) -> None:
         if self.failures:
             failure = self.failures.pop(0)
             if failure is not None:
                 raise failure
-        return SimpleNamespace(text=text)
+
+
+class FakeStatus:
+    """Record the edits of a status message and raise the queued failures."""
+
+    def __init__(self, failures: list[Exception | None] | None = None) -> None:
+        """Store the queued failures."""
+        self.edits: list[dict[str, object]] = []
+        self.failures = list(failures or [])
+
+    async def edit_text(self, **kwargs: object) -> None:
+        """Record the edit or raise the next queued failure."""
+        self.edits.append(kwargs)
+        if self.failures:
+            failure = self.failures.pop(0)
+            if failure is not None:
+                raise failure
 
 
 async def edit_status(

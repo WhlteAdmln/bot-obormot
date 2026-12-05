@@ -3,26 +3,18 @@
 
 """Telegram message formatting."""
 
-from bot_obormot.services.chat.formatting.detect import detect_format
-from bot_obormot.services.chat.formatting.markdown_v2 import to_markdown_v2
+from bot_obormot.services.chat.formatting.neutralizer import neutralize
 from bot_obormot.services.chat.formatting.prepare import (
-    FormattedChunk,
+    RichPart,
     prepare_response,
 )
-from bot_obormot.services.chat.formatting.splitter import split_formatted_message
-from bot_obormot.services.chat.formatting.text_splitter import (
-    split_markdown_message,
-    split_plain_message,
-)
-from bot_obormot.services.chat.formatting.tg_html import sanitize_html
+from bot_obormot.services.chat.formatting.rich_splitter import split_rich_message
+from bot_obormot.services.chat.formatting.text_splitter import split_plain_message
 
 __all__ = [
-    "FormattedChunk",
-    "detect_format",
+    "RichPart",
+    "neutralize",
     "prepare_response",
-    "sanitize_html",
-    "split_formatted_message",
-    "split_markdown_message",
     "split_plain_message",
-    "to_markdown_v2",
+    "split_rich_message",
 ]

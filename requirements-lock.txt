@@ -28,6 +28,10 @@ idna==3.20
     # via yarl
 magic-filter==1.0.12
     # via aiogram
+markdown-it-py==4.3.0
+    # via bot-obormot (pyproject.toml)
+mdurl==0.1.2
+    # via markdown-it-py
 multidict==7.2.1
     # via
     #   aiohttp
@@ -46,6 +50,7 @@ python-dotenv==1.2.4
     # via bot-obormot (pyproject.toml)
 typing-extensions==4.16.0
     # via
+    #   bot-obormot (pyproject.toml)
     #   aiogram
     #   aiohttp
     #   aiosignal

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#410](https://github.com/WhlteAdmln/bot-obormot/issues/410) At every start the bot turns off adding it to groups, since it answers only in private chats, and aiogram 3.34 is the lowest supported version.
 - [#409](https://github.com/WhlteAdmln/bot-obormot/issues/409) A Telegram request rejected by flood control is sent again after the wait Telegram asks for, at most twice and within 30 seconds, so an answer, a command reply or a service message no longer fails on a short limit.
 - [#408](https://github.com/WhlteAdmln/bot-obormot/issues/408) While a reasoning model thinks, the answer draft shows its reasoning until the answer starts, and `LLM_SHOW_REASONING=false` turns this off.
 - [#407](https://github.com/WhlteAdmln/bot-obormot/issues/407) A stop button on the answer draft ends the generation, and the text written so far is sent with a note and saved in the history.

@@ -8,12 +8,18 @@ import asyncio
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import GetMe, SetMySettings
 from aiogram.types import Chat, MessageGenerationStopped, Update
 
 from bot_obormot.app.routers import configure_dispatcher
 from tests.support.chat_handler import RecordingAggregator
 from tests.support.dispatcher import SETTINGS, USER_ID, AccessDatabase
-from tests.support.telegram import FakeTelegramSession, make_message, make_update
+from tests.support.telegram import (
+    FakeTelegramSession,
+    make_bot_info,
+    make_message,
+    make_update,
+)
 
 
 @pytest.fixture(name="aggregator")
@@ -96,3 +102,23 @@ async def test_configured_dispatcher_registers_text_parts_in_arrival_order(
     )
     expected = [long_part, short_part]
     assert aggregator.texts == expected, "a later part reached the aggregator first"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_configured_dispatcher_forbids_groups_at_startup(
+    dispatcher: Dispatcher,
+) -> None:
+    session = FakeTelegramSession(
+        {GetMe: make_bot_info(can_join_groups=True), SetMySettings: True}
+    )
+    expected = [False]
+    await dispatcher.emit_startup(
+        bot=Bot(token=SETTINGS.BOT_TOKEN, session=session), **dispatcher.workflow_data
+    )
+
+    assert [
+        request.can_join_groups
+        for request in session.requests
+        if isinstance(request, SetMySettings)
+    ] == expected, "the startup did not forbid adding the bot to groups"

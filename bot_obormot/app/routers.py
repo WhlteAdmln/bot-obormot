@@ -6,6 +6,7 @@
 from aiogram import Dispatcher
 
 from bot_obormot.app.dependencies import check_dependencies
+from bot_obormot.app.groups import forbid_groups
 from bot_obormot.handlers import admin, errors, routers, start
 from bot_obormot.handlers.chat import handler as chat
 from bot_obormot.handlers.chat.handler import ChatRuntime
@@ -83,5 +84,6 @@ def configure_dispatcher(
     dispatcher.include_router(errors.create_router())
 
     dispatcher.startup.register(check_dependencies)
+    dispatcher.startup.register(forbid_groups)
 
     return dispatcher

@@ -10,14 +10,16 @@ from collections.abc import Iterable
 from types import SimpleNamespace
 
 import pytest
-from aiogram import Dispatcher
+from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.methods import GetMe
 
 import bot_obormot.app.routers as app_routers
 import bot_obormot.main as main_module
 from bot_obormot.app import bootstrap
 from bot_obormot.app.background import image_cleanup
 from bot_obormot.app.dependencies import check_dependencies
+from bot_obormot.app.groups import forbid_groups
 from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
 from bot_obormot.middlewares.arrival_order import ArrivalOrderMiddleware
@@ -36,6 +38,7 @@ from tests.support.lifecycle import (
     FakeRouterDispatcher,
 )
 from tests.support.settings import make_settings
+from tests.support.telegram import FakeTelegramSession, make_bot_info
 
 
 def _identities(values: Iterable[object]) -> list[int]:
@@ -161,12 +164,12 @@ def test_configure_dispatcher_includes_routers_once_in_original_order(
     assert routers == expected_routers, "routers differ in identity or order"
 
 
-def test_configure_dispatcher_registers_dependency_check_at_startup(
+def test_configure_dispatcher_registers_the_startup_callbacks(
     configured: SimpleNamespace,
 ) -> None:
-    expected_callbacks = [check_dependencies]
+    expected_callbacks = [check_dependencies, forbid_groups]
     callbacks = configured.dispatcher.startup_callbacks
-    assert callbacks == expected_callbacks, "the dependency check is not registered"
+    assert callbacks == expected_callbacks, "a startup callback is not registered"
 
 
 def test_configured_dispatcher_stops_startup_without_llm_client_and_database(
@@ -193,7 +196,14 @@ def test_configured_dispatcher_continues_startup_with_every_dependency(
     dispatcher.startup.register(lambda: started.append("после проверки"))
     expected = ["после проверки"]
 
-    asyncio.run(dispatcher.emit_startup(**dispatcher.workflow_data))
+    session = FakeTelegramSession({GetMe: make_bot_info(can_join_groups=False)})
+
+    asyncio.run(
+        dispatcher.emit_startup(
+            bot=Bot(token=settings.BOT_TOKEN, session=session),
+            **dispatcher.workflow_data,
+        )
+    )
 
     assert started == expected, "startup stopped although every dependency is set"
 

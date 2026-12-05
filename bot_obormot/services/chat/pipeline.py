@@ -49,6 +49,7 @@ def _accumulating(follower: Callable[[str], None]) -> Callable[[str], None]:
     text = ""
 
     def follow(piece: str) -> None:
+        """Add *piece* to the text and pass the whole text on."""
         nonlocal text
         text += piece
         follower(text)

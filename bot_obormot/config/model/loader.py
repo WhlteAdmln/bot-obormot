@@ -92,6 +92,13 @@ class _SettingsLoader:
             self.defaults.MAX_HISTORY_EXCHANGES,
         )
 
+    def _read_show_reasoning(self) -> bool:
+        """Return whether the draft shows the reasoning of the model."""
+        return self.reader.read_bool(
+            "LLM_SHOW_REASONING",
+            default=self.defaults.LLM_SHOW_REASONING,
+        )
+
     def load(self) -> Settings:
         """Build settings and raise one error containing all invalid values."""
         defaults = self.defaults
@@ -152,6 +159,7 @@ class _SettingsLoader:
                 "LLM_MAX_CONCURRENT_GENERATIONS",
                 defaults.LLM_MAX_CONCURRENT_GENERATIONS,
             ),
+            LLM_SHOW_REASONING=self._read_show_reasoning(),
             DEFAULT_HISTORY_EXCHANGES=min(defaults.DEFAULT_HISTORY_EXCHANGES, maximum),
             MAX_HISTORY_EXCHANGES=maximum,
             MAX_STORED_EXCHANGES=self.reader.read_int(

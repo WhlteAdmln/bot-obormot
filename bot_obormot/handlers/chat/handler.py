@@ -139,7 +139,13 @@ async def _answer_turn(
             user_content=prepared.user_content,
             saved_user_text=prepared.saved_user_text,
             media=prepared.image_bytes,
-            generation=Generation(stop=stop, on_update=responder.on_update),
+            generation=Generation(
+                stop=stop,
+                on_update=responder.on_update,
+                on_reasoning=(
+                    responder.on_reasoning if turn.settings.LLM_SHOW_REASONING else None
+                ),
+            ),
             dependencies=turn.dependencies,
         )
     await responder.finish()

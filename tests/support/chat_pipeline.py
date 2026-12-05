@@ -4,7 +4,7 @@
 """Fakes for the chat pipeline dependencies."""
 
 import asyncio
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import contextmanager
 
 from bot_obormot.services.llm.fitting import ContextFit
@@ -57,13 +57,21 @@ class FakePipelineDatabase:
 class FakePipelineLLM:
     """Stream configured chunks and record the fitted messages.
 
-    An endless stream waits for more text after its chunks until it is closed.
+    The reasoning pieces go to the reasoning follower before the chunks. An
+    endless stream waits for more text after its chunks until it is closed.
     """
 
-    def __init__(self, chunks: Sequence[str], *, endless: bool = False) -> None:
-        """Store the chunks to stream and whether the stream ends after them."""
+    def __init__(
+        self,
+        chunks: Sequence[str],
+        *,
+        endless: bool = False,
+        reasoning: Sequence[str] = (),
+    ) -> None:
+        """Store the chunks, the reasoning and whether the stream ends."""
         self.chunks = tuple(chunks)
         self.endless = endless
+        self.reasoning = tuple(reasoning)
         self.streamed: list[object] = []
         self.closed = False
 
@@ -76,10 +84,18 @@ class FakePipelineLLM:
             dropped_history_messages=0,
         )
 
-    async def stream(self, messages: object) -> AsyncIterator[str]:
-        """Record the messages and yield the configured chunks."""
+    async def stream(
+        self,
+        messages: object,
+        *,
+        on_reasoning: Callable[[str], None] | None = None,
+    ) -> AsyncIterator[str]:
+        """Record the messages, report the reasoning and yield the chunks."""
         self.streamed.append(messages)
         with self._closing():
+            for piece in self.reasoning:
+                if on_reasoning is not None:
+                    on_reasoning(piece)
             for chunk in self.chunks:
                 yield chunk
             if self.endless:

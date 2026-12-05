@@ -891,3 +891,16 @@ async def test_handler_answers_a_single_photo_without_collecting_it(
     steps = [call for call in state.calls if call in {collected, prepared}]
     expected = [prepared]
     assert steps == expected, "a single photo was collected or got a text"
+
+
+@pytest.mark.parametrize(
+    ("shown", "expected"), [(True, True), (False, False)], ids=["on", "off"]
+)
+@pytest.mark.asyncio
+async def test_handler_follows_the_reasoning_only_when_it_is_shown(
+    state: SimpleNamespace, *, shown: bool, expected: bool
+) -> None:
+    state.settings = make_settings(LLM_SHOW_REASONING=shown)
+    await _answer_short(state, Message(user_id=318), "Готово, 3 шага")
+    followed = state.process_kwargs[0]["generation"].on_reasoning is not None
+    assert followed is expected, "the reasoning setting was ignored"

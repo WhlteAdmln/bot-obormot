@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#408](https://github.com/WhlteAdmln/bot-obormot/issues/408) While a reasoning model thinks, the answer draft shows its reasoning until the answer starts, and `LLM_SHOW_REASONING=false` turns this off.
 - [#407](https://github.com/WhlteAdmln/bot-obormot/issues/407) A stop button on the answer draft ends the generation, and the text written so far is sent with a note and saved in the history.
 
 ### Changed

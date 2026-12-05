@@ -5,7 +5,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from http import HTTPStatus
 
 import aiohttp
@@ -185,18 +185,24 @@ class LLMClient:
     async def stream(
         self,
         messages: list[ChatMessage],
+        *,
+        on_reasoning: Callable[[str], None] | None = None,
     ) -> AsyncIterator[str]:
-        """Streams the reply tokens while holding a generation slot."""
+        """Streams the reply tokens while holding a generation slot.
+
+        Each piece of reasoning text goes to *on_reasoning*, if it is set.
+        """
         async with self.semaphore:
-            async for token in self._stream_unlimited(messages):
+            async for token in self._stream_unlimited(messages, on_reasoning):
                 yield token
 
     async def _stream_unlimited(
         self,
         messages: list[ChatMessage],
+        on_reasoning: Callable[[str], None] | None,
     ) -> AsyncIterator[str]:
         """Delegate streaming generation to a separate module."""
-        async for chunk in stream_unlimited(self, messages):
+        async for chunk in stream_unlimited(self, messages, on_reasoning=on_reasoning):
             yield chunk
 
     async def health_check(self) -> tuple[bool, str]:

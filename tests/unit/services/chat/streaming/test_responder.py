@@ -7,6 +7,7 @@ import asyncio
 import logging
 
 import pytest
+from aiogram.types import InputRichBlockThinking, InputRichMessage
 
 from bot_obormot.services.chat.formatting.prepare import MAX_RICH_MESSAGE_LENGTH
 from bot_obormot.services.chat.reply import ReplyTarget
@@ -356,3 +357,80 @@ async def test_cancel_reraises_cancellation_of_caller() -> None:
     hold.set()
     await asyncio.gather(task, return_exceptions=True)
     assert task.cancelled(), "cancel swallowed the cancellation of its task"
+
+
+async def _think(reasoning: str, answer: str = "") -> dict[str, object]:
+    bot = FakeDraftBot()
+    responder = _responder(FakeReplyMessage(bot=bot))
+    await responder.start()
+    responder.on_update(answer)
+    responder.on_reasoning(reasoning)
+    await _drafted(bot, 2)
+    await responder.finish()
+    return bot.drafts[1][1]
+
+
+@pytest.mark.asyncio
+async def test_shows_the_reasoning_as_a_thinking_block() -> None:
+    reasoning = "Сначала сравню 2 и 3"
+    draft = await _think(reasoning)
+    expected = InputRichMessage(blocks=[InputRichBlockThinking(text=reasoning)])
+    assert draft["rich_message"] == expected, "the reasoning is not a thinking block"
+
+
+@pytest.mark.asyncio
+async def test_keeps_the_markup_of_the_reasoning_as_text() -> None:
+    reasoning = "<b>не жирно</b> и **не это** [ссылка](https://e.org)"
+    draft = await _think(reasoning)
+    block = draft["rich_message"].blocks[0]
+    assert block.text == reasoning, "the reasoning was turned into markup"
+
+
+@pytest.mark.asyncio
+async def test_shows_the_answer_instead_of_the_reasoning() -> None:
+    answer = "Ответ: 5 яблок"
+    draft = await _think("пересчитываю яблоки", answer)
+    assert draft["rich_message"].markdown == answer, "the reasoning hid the answer"
+
+
+@pytest.mark.asyncio
+async def test_shows_a_long_reasoning_by_its_end() -> None:
+    ending = "значит, ответ 17"
+    draft = await _think("мысль " * 7000 + ending)
+    text = draft["rich_message"].blocks[0].text
+    assert text.endswith(ending), "the end of the reasoning is not shown"
+
+
+@pytest.mark.asyncio
+async def test_shows_a_long_reasoning_up_to_the_rich_message_limit() -> None:
+    draft = await _think("рассуждение " * 4000)
+    text = draft["rich_message"].blocks[0].text
+    assert len(text) <= MAX_RICH_MESSAGE_LENGTH, "the reasoning is over the limit"
+
+
+@pytest.mark.asyncio
+async def test_marks_a_cut_reasoning_with_an_ellipsis() -> None:
+    draft = await _think("шаг " * 9000)
+    text = draft["rich_message"].blocks[0].text
+    assert text.startswith("…"), "a cut reasoning does not show the cut"
+
+
+@pytest.mark.asyncio
+async def test_shows_the_placeholder_for_a_blank_reasoning() -> None:
+    draft = await _think(" \n\t ")
+    expected = ""
+    assert draft["text"] == expected, "a blank reasoning replaced the placeholder"
+
+
+@pytest.mark.asyncio
+async def test_sends_no_reasoning_draft_after_a_failed_one() -> None:
+    bot = FakeDraftBot(failures=[None, bad_request("Bad Request: thinking off")])
+    responder = _responder(FakeReplyMessage(bot=bot), keepalive=0.01)
+    await responder.start()
+    responder.on_reasoning("первая мысль")
+    await _drafted(bot, 2)
+    responder.on_reasoning("вторая мысль")
+    count = await _count_after_pause(bot, 2)
+    await responder.finish()
+    expected_count = 2
+    assert count == expected_count, "reasoning drafts went on after a failure"

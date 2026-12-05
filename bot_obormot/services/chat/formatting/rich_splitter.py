@@ -21,6 +21,7 @@ def _cut(line: str) -> list[str]:
 
 
 def _split_lines(lines: list[str]) -> list[list[str]]:
+    """Cut *lines* into two halves, or a single line at a space."""
     if len(lines) > 1:
         middle = len(lines) // 2
         return [lines[:middle], lines[middle:]]
@@ -28,6 +29,7 @@ def _split_lines(lines: list[str]) -> list[list[str]]:
 
 
 def _closed_fence(segment: str, lines: list[str]) -> bool:
+    """Return whether a *segment* is a fenced block with a closing fence."""
     tokens = _PARSER.parse(segment)
     closing = lines[-1].strip()
     return (

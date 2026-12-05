@@ -180,9 +180,10 @@ async def test_delivery_does_nothing_for_an_answer_without_parts() -> None:
 async def test_network_error_on_edit_does_not_send_a_duplicate() -> None:
     message = FakeReplyMessage()
     status = FakeStatus(failures=[network_error()])
+    options = _options()
     with pytest.raises(TelegramNetworkError):
         await deliver_final_response(
-            message, "привет", status, edit_status, options=_options()
+            message, "привет", status, edit_status, options=options
         )
     expected_empty: list[tuple[str, dict[str, object]]] = []
     assert message.answers == expected_empty, "the answer was sent twice"

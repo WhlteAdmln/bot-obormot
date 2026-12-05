@@ -50,6 +50,7 @@ python-dotenv==1.2.4
     # via bot-obormot (pyproject.toml)
 typing-extensions==4.16.0
     # via
+    #   bot-obormot (pyproject.toml)
     #   aiogram
     #   aiohttp
     #   aiosignal

@@ -44,6 +44,7 @@ class AnswerOptions(TypedDict, total=False):
 
 
 def _reply(reply_to: ReplyTarget | None) -> AnswerOptions:
+    """Return the reply keyword arguments for *reply_to*, if it has a message."""
     reply_parameters = reply_to.parameters() if reply_to is not None else None
     return {} if reply_parameters is None else {"reply_parameters": reply_parameters}
 

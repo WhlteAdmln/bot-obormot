@@ -20,6 +20,7 @@ from markdown_it import MarkdownIt
 from markdown_it.parser_inline import RuleFuncInlineType
 from markdown_it.rules_inline import StateInline, backtick, link
 from markdown_it.token import Token
+from typing_extensions import override
 
 from bot_obormot.services.chat.formatting.blocks import markdown_parser
 from bot_obormot.services.chat.formatting.links import is_safe_url
@@ -61,12 +62,14 @@ class _Span:
 
 
 def _allowed_link(href: str | None) -> bool:
+    """Return whether *href* may stay a link: an allowed scheme, not a file."""
     return href is not None and is_safe_url(href) and not _FILE_LINK.match(href)
 
 
 def _record(
     kind: str, rule: RuleFuncInlineType, state: StateInline, *, silent: bool
 ) -> bool:
+    """Run an inline *rule* and record where the construct it found starts and ends."""
     start, count = state.pos, len(state.tokens)
     matched = rule(state, silent)
     if matched and not silent:
@@ -78,13 +81,16 @@ def _record(
 
 
 def _recorded(kind: str, rule: RuleFuncInlineType) -> RuleFuncInlineType:
+    """Return an inline *rule* that records its constructs as *kind*."""
     return lambda state, silent: _record(kind, rule, state, silent=silent)
 
 
 class _LinkParser(MarkdownIt):
     """A parser that keeps a link of any scheme, so that the scheme is checked."""
 
-    def validateLink(self, url: str) -> bool:  # noqa: N802  # markdown-it names it
+    @override
+    def validateLink(self, url: str) -> bool:
+        """Accept every link; the neutralizer checks its scheme afterwards."""
         del url
         return True
 
@@ -133,11 +139,15 @@ class _Source:
 
     def _column(self, index: int, part: str) -> int:
         line, cursor = self.lines[index], self.cursors.get(index, 0)
-        for candidate in (line, line.rstrip()):
-            column = len(candidate) - len(part)
-            if column >= cursor and candidate.endswith(part):
-                return column
-        return line.find(part, cursor)
+        candidates = line, line.rstrip()
+        return next(
+            (
+                len(candidate) - len(part)
+                for candidate in candidates
+                if candidate.endswith(part) and len(candidate) - len(part) >= cursor
+            ),
+            line.find(part, cursor),
+        )
 
     def escape_brackets(self, token: Token) -> None:
         """Escape every bracket of a *token* whose links cannot be placed."""
@@ -150,6 +160,7 @@ class _Source:
 
 
 def _closed(source: _Source, token: Token) -> bool:
+    """Return whether a fence *token* ends with its closing fence."""
     first, last = token.map or (0, 0)
     closing = _CONTAINER.sub("", source.lines[last - 1]).rstrip()
     marker = token.markup
@@ -159,6 +170,7 @@ def _closed(source: _Source, token: Token) -> bool:
 
 
 def _place(source: _Source, token: Token, spans: set[_Span], *, code: bool) -> None:
+    """Keep the code spans of a *token* and escape its links that are not allowed."""
     offsets = source.offsets(token)
     if offsets is None:
         source.escape_brackets(token)
@@ -186,15 +198,16 @@ def _active_angle(text: str, match: re.Match[str]) -> bool:
 
 
 def _spans(text: str) -> set[_Span]:
+    """Return the constructs of *text* read as inline Markdown."""
     env: dict[str, dict[str, set[_Span]]] = {}
     _PARSER.parseInline(text, env)
     return env.get("spans", {}).get(text, set())
 
 
-def _pass(text: str) -> str:
+def _place_all(source: _Source, text: str) -> None:
+    """Keep the code of *text* and escape the links that are not allowed."""
     env: dict[str, dict[str, set[_Span]]] = {}
     tokens = _PARSER.parse(text, env)
-    source = _Source(text)
     for token in tokens:
         if token.type == _FENCE and _closed(source, token):
             source.keep(token)
@@ -204,9 +217,17 @@ def _pass(text: str) -> str:
             _place(source, token, found, code=True)
         elif token.type == _HTML_BLOCK:
             _place(source, token, _spans(token.content), code=False)
-    for match in _ANGLE.finditer(text):
-        if not source.code[match.end(1)] and _active_angle(text, match):
-            source.escapes.add(match.end(1))
+
+
+def _pass(text: str) -> str:
+    """Escape everything outside code that may not stay active, once."""
+    source = _Source(text)
+    _place_all(source, text)
+    source.escapes.update(
+        match.end(1)
+        for match in _ANGLE.finditer(text)
+        if not source.code[match.end(1)] and _active_angle(text, match)
+    )
     source.escapes.update(
         match.end(1) for match in _MEDIA.finditer(text) if not source.code[match.end(1)]
     )

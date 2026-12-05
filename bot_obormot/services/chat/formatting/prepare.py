@@ -22,6 +22,7 @@ class RichPart:
 
 
 def _fits(part: str) -> bool:
+    """Return whether the neutralized *part* stays within the rich message limits."""
     markdown = neutralize(part)
     return (
         len(markdown) <= MAX_RICH_MESSAGE_LENGTH

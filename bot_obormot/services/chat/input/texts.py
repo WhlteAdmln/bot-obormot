@@ -8,6 +8,7 @@ ANIMATION_HISTORY_TEMPLATE = "[Пользователь отправил ани�
 PHOTO_HISTORY_TEXT = "[Пользователь отправил фотографию]"
 STICKER_HISTORY_TEXT = "[Пользователь отправил стикер]"
 IMAGE_HISTORY_TEXT = "[Пользователь отправил изображение]"
+ALBUM_MEDIA_PROMPT = "Посмотри на изображения альбома и опиши, что на них изображено."
 DOCUMENT_HISTORY_TEMPLATE = (
     "[Пользователь отправил документ: {filename} ({document_format})]"
 )

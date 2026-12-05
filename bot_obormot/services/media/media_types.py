@@ -6,3 +6,4 @@
 MEDIA_TYPE_IMAGE = "image"
 MEDIA_TYPE_GIF = "gif"
 MEDIA_TYPE_TGS = "tgs"
+ANIMATION_MEDIA_TYPES = frozenset({"tgs", "webm", "gif", "mp4"})

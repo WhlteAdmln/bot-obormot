@@ -17,6 +17,7 @@ from bot_obormot.handlers.history.basic import cmd_history_clear
 from bot_obormot.handlers.history.limits import cmd_history_limit
 from bot_obormot.handlers.prompt import cmd_prompt
 from bot_obormot.services.chat.aggregation import MessageAggregator
+from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
 from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
@@ -26,6 +27,7 @@ def _create_chat_router() -> Router:
     """Build the chat router with a fresh runtime of one bot."""
     runtime = chat_handler.ChatRuntime(
         message_aggregator=MessageAggregator(),
+        media_groups=MediaGroupCollector(),
         user_locks=UserLocks(),
         downloader=TelegramDownloader(),
         media_slots=MediaSlots(),

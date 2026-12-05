@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from aiogram.types import Document
+    from aiogram.types import Document, Message
 
 
 @dataclass
@@ -40,3 +40,16 @@ class PreparedMessage:
     user_content: str
     saved_user_text: str
     image_bytes: list[bytes] | None = None
+
+
+@dataclass(frozen=True)
+class ConvertedMessage:
+    """Downloaded and converted content of one message, not yet framed for the LLM."""
+
+    message: Message
+    info: MessageInfo
+    transcribed_text: str | None = None
+    image_urls: list[str] | None = None
+    image_bytes: list[bytes] | None = None
+    document_text: str | None = None
+    document_format: str | None = None

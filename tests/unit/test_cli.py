@@ -12,6 +12,7 @@ import pytest
 from bot_obormot import cli
 from bot_obormot.common import process
 from bot_obormot.doctor import DiagnosticCheck
+from bot_obormot.env_readers import EnvFileError
 from bot_obormot.settings import ConfigError
 from tests.support.program_runs import FakeProgramRun
 
@@ -95,13 +96,41 @@ def fixture_offline_values(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
     received: list[bool] = []
 
     def fake_collect(
-        _environ: object, *, offline: bool = False
+        _environ: object, *, offline: bool = False, env_file: Path | None = None
     ) -> list[DiagnosticCheck]:
+        _ = env_file
         received.append(offline)
         return checks
 
     monkeypatch.setattr(cli, "collect_doctor_checks", fake_collect)
     return received
+
+
+@pytest.fixture(name="doctor_env_files")
+def fixture_doctor_env_files(monkeypatch: pytest.MonkeyPatch) -> list[Path | None]:
+    """Answer doctor with one OK check and record the env file of every run."""
+    received: list[Path | None] = []
+
+    def fake_collect(
+        _environ: object, *, offline: bool = False, env_file: Path | None = None
+    ) -> list[DiagnosticCheck]:
+        _ = offline
+        received.append(env_file)
+        return [DiagnosticCheck("Python", "OK", "fine")]
+
+    monkeypatch.setattr(cli, "collect_doctor_checks", fake_collect)
+    return received
+
+
+@pytest.fixture(name="missing_env_file_bot")
+def fixture_missing_env_file_bot(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the bot runner with one that cannot find its env file."""
+
+    async def failing_run_bot(env_file: Path | None = None) -> None:
+        message = f"Environment file not found: {env_file}"
+        raise EnvFileError(message)
+
+    monkeypatch.setattr(cli, "run_bot", failing_run_bot)
 
 
 @pytest.fixture(name="quiet_checks")
@@ -199,6 +228,24 @@ def test_run_names_the_broken_setting(capsys: pytest.CaptureFixture[str]) -> Non
         cli.main(arguments)
     setting_name = "SUPERVISOR_ID"
     assert setting_name in capsys.readouterr().err, "the broken setting is not named"
+
+
+@pytest.mark.usefixtures("home", "missing_env_file_bot")
+def test_run_exits_with_a_usage_error_code_on_a_missing_env_file() -> None:
+    arguments = ["run", "--env-file", "/etc/bot/prdo.env"]
+    expected_code = 2
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(arguments)
+    assert exit_info.value.code == expected_code, "a missing env file must exit with 2"
+
+
+@pytest.mark.usefixtures("home", "missing_env_file_bot")
+def test_run_names_the_missing_env_file(capsys: pytest.CaptureFixture[str]) -> None:
+    arguments = ["run", "--env-file", "/srv/obormot/live.env"]
+    with pytest.raises(SystemExit):
+        cli.main(arguments)
+    expected_line = "Environment file not found: /srv/obormot/live.env"
+    assert expected_line in capsys.readouterr().err, "the missing file is not named"
 
 
 def test_python_dash_m_exits_with_zero(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -372,6 +419,40 @@ def test_config_check_warns_about_a_deprecated_setting(
     assert capsys.readouterr().out == expected_out, "the deprecation is missing"
 
 
+def test_config_check_exits_with_a_usage_error_code_on_a_missing_env_file(
+    tmp_path: Path,
+    home: Path,
+) -> None:
+    _ = home
+    arguments = ["config", "check", "--env-file", str(tmp_path / "nowhere.env")]
+    expected_code = 2
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(arguments)
+    assert exit_info.value.code == expected_code, "a missing env file must exit with 2"
+
+
+def test_config_check_names_the_missing_env_file(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, home: Path
+) -> None:
+    _ = home
+    missing = tmp_path / "staging-typo.env"
+    with pytest.raises(SystemExit):
+        cli.main(["config", "check", "--env-file", str(missing)])
+    assert str(missing) in capsys.readouterr().err, "the missing file is not named"
+
+
+def test_config_check_exits_with_a_usage_error_code_on_an_unreadable_env_file(
+    home: Path,
+) -> None:
+    home.mkdir()
+    (home / ".env").write_text("BOT_TOKEN=x\n", encoding="utf-8")
+    (home / ".env").chmod(0o000)
+    expected_code = 2
+    with pytest.raises(SystemExit) as exit_info:
+        cli.main(["config", "check"])
+    assert exit_info.value.code == expected_code, "an unreadable file must exit with 2"
+
+
 @pytest.mark.usefixtures("home")
 def test_init_returns_zero() -> None:
     bot_key = "123456789:" + "A" * 35
@@ -458,6 +539,16 @@ def test_init_with_force_overwrites_the_file(home: Path) -> None:
     assert old_line not in content, "the old file was not overwritten"
 
 
+def test_init_names_a_home_that_is_a_file(
+    capsys: pytest.CaptureFixture[str], home: Path
+) -> None:
+    home.write_text("not a folder\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cli.main(["init"])
+    expected_text = "not a directory"
+    assert expected_text in capsys.readouterr().err, "the file home is not named"
+
+
 @pytest.mark.usefixtures("home")
 def test_init_rejects_an_invalid_token_with_a_usage_error_code() -> None:
     bot_key = "bad"
@@ -510,6 +601,24 @@ def test_doctor_prints_all_lines(capsys: pytest.CaptureFixture[str]) -> None:
     ]
     actual = capsys.readouterr().out.splitlines()
     assert actual == expected_lines, "doctor printed wrong lines"
+
+
+@pytest.mark.usefixtures("home")
+def test_doctor_passes_the_env_file(doctor_env_files: list[Path | None]) -> None:
+    cli.main(["doctor", "--offline", "--env-file", "qa-stand.env"])
+    expected = [Path("qa-stand.env")]
+    assert doctor_env_files == expected, "doctor did not pass --env-file on"
+
+
+def test_doctor_reports_an_unreadable_env_file(
+    capsys: pytest.CaptureFixture[str], home: Path
+) -> None:
+    home.mkdir()
+    (home / ".env").write_text("SUPERVISOR_ID=9\n", encoding="utf-8")
+    (home / ".env").chmod(0o000)
+    cli.main(["doctor", "--offline", "--quiet"])
+    expected_start = "FAIL Environment file: Cannot read"
+    assert expected_start in capsys.readouterr().out, "the unreadable file is hidden"
 
 
 @pytest.mark.usefixtures("home", "quiet_checks")

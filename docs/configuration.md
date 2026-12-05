@@ -12,7 +12,8 @@ The application home directory is `BOT_OBORMOT_HOME` and defaults to
 are resolved against it. The file given with `--env-file` is read first, then
 `.env` from the home directory, then `.env` from the current working directory;
 a value from an earlier file wins. Variables that are already set in the
-process environment always win over `.env` values.
+process environment always win over `.env` values. A missing `--env-file` and
+an `.env` file that cannot be read are configuration errors.
 
 ## Settings
 

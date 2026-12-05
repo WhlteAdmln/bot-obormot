@@ -65,7 +65,11 @@ def write_initial_env(
 ) -> Path:
     """Create ``<home>/.env`` with mode 600; never overwrite without ``force``."""
     content = render_env_content(token=token, supervisor=supervisor)
-    home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        home.mkdir(parents=True, exist_ok=True, mode=0o700)
+    except FileExistsError as error:
+        message = f"The application home is not a directory: {home}"
+        raise NotADirectoryError(message) from error
     env_path = home / ".env"
 
     descriptor, temporary_name = tempfile.mkstemp(prefix=".env.", dir=home)

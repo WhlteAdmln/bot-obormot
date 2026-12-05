@@ -53,6 +53,14 @@ def test_new_file_leaves_no_temporary_file_behind(tmp_path: Path) -> None:
     )
 
 
+def test_home_that_is_a_file_is_named(tmp_path: Path) -> None:
+    home = tmp_path / "bot-home.txt"
+    home.write_text("plain file\n", encoding="utf-8")
+    with pytest.raises(NotADirectoryError) as caught:
+        initial_env.write_initial_env(home)
+    assert str(home) in str(caught.value), "the home that is a file is not named"
+
+
 def test_existing_file_is_refused(tmp_path: Path) -> None:
     (tmp_path / ".env").write_text("SECRET=1\n", encoding="utf-8")
     with pytest.raises(FileExistsError) as caught:

@@ -11,9 +11,10 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING, cast
 
-from aiogram.types import InputRichMessage, Message
+from aiogram.types import InputRichBlockThinking, InputRichMessage, Message
 
 from bot_obormot.services.chat.formatting import prepare_response
+from bot_obormot.services.chat.formatting.prepare import MAX_RICH_MESSAGE_LENGTH
 from bot_obormot.services.chat.reply import ReplyTarget
 from bot_obormot.services.chat.streaming.sending import answer_plain
 from bot_obormot.services.chat.streaming.settings import (
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger("bot_obormot.handlers.chat")
 
 _MAX_DRAFT_ID = 2**31 - 1
+_CUT_MARK = "…"
 
 
 class ResponderState(Enum):
@@ -60,6 +62,13 @@ _DEFAULT_STREAMING_RESPONDER_OPTIONS: StreamingResponderOptions = (
 )
 
 
+def _ending(text: str) -> str:
+    """Return the end of *text* that fits into a rich message, marking a cut."""
+    if len(text) <= MAX_RICH_MESSAGE_LENGTH:
+        return text
+    return _CUT_MARK + text[len(_CUT_MARK) - MAX_RICH_MESSAGE_LENGTH :]
+
+
 async def _pause(event: asyncio.Event, seconds: float) -> None:
     """Wait until *event* is set, at most *seconds*."""
     with contextlib.suppress(TimeoutError):
@@ -71,8 +80,10 @@ class StreamingResponder:
     """Show the answer of the model as a draft in the chat while it is generated.
 
     The draft shows Telegram's placeholder until the first text arrives, then
-    the neutralized text up to the rich message limits. It disappears when
-    the bot sends the final answer, which is not the job of this class.
+    the neutralized text up to the rich message limits. While the model
+    reasons and no text has arrived, the draft shows the end of the reasoning
+    as plain text in a thinking block instead. The draft disappears when the
+    bot sends the final answer, which is not the job of this class.
     """
 
     def __init__(
@@ -91,6 +102,7 @@ class StreamingResponder:
         self.state = ResponderState.IDLE
         self._draft_id = secrets.randbelow(_MAX_DRAFT_ID) + 1
         self._text = ""
+        self._reasoning = ""
         self._wake = asyncio.Event()
         self._stop = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
@@ -111,6 +123,12 @@ class StreamingResponder:
         """Remember the text generated so far for the next draft."""
         if self.state in {ResponderState.IDLE, ResponderState.DRAFTING}:
             self._text = current_text
+            self._wake.set()
+
+    def on_reasoning(self, current_reasoning: str) -> None:
+        """Remember the reasoning generated so far for the next draft."""
+        if self.state in {ResponderState.IDLE, ResponderState.DRAFTING}:
+            self._reasoning = current_reasoning
             self._wake.set()
 
     async def finish(self) -> None:
@@ -171,15 +189,27 @@ class StreamingResponder:
         """Move to *state*."""
         self.state = state
 
+    def _rich_message(self) -> InputRichMessage | None:
+        """Return the first rich part of the text, else the reasoning, if any."""
+        parts = prepare_response(self._text)
+        if parts:
+            return InputRichMessage(markdown=parts[0].markdown)
+        reasoning = self._reasoning.strip()
+        if not reasoning:
+            return None
+        return InputRichMessage(
+            blocks=[InputRichBlockThinking(text=_ending(reasoning))]
+        )
+
     async def _send(self) -> None:
-        """Send the placeholder or the first rich part of the text as the draft.
+        """Send the placeholder, the text or the reasoning as the draft.
 
         The draft shows the stop button and stays in the chat after a stop.
         """
         bot = cast("Bot", self.message.bot)
         chat_id = self.message.chat.id
-        parts = prepare_response(self._text)
-        if not parts:
+        rich_message = self._rich_message()
+        if rich_message is None:
             await bot.send_message_draft(
                 chat_id=chat_id,
                 draft_id=self._draft_id,
@@ -191,7 +221,7 @@ class StreamingResponder:
         await bot.send_rich_message_draft(
             chat_id=chat_id,
             draft_id=self._draft_id,
-            rich_message=InputRichMessage(markdown=parts[0].markdown),
+            rich_message=rich_message,
             can_stop=True,
             keep_on_stop=True,
         )

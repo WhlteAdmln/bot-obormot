@@ -25,6 +25,7 @@ async def _run(
         generation=chat_pipeline.Generation(
             stop=options.pop("stop", GenerationStop()),
             on_update=options.pop("on_update", None),
+            on_reasoning=options.pop("on_reasoning", None),
         ),
         dependencies=chat_pipeline.ChatPipelineDependencies(
             llm_client=llm,
@@ -205,3 +206,22 @@ async def test_does_not_save_an_answer_stopped_before_any_text() -> None:
     assert database.calls_named("save") == expected_empty, (
         "an answer stopped without text was saved"
     )
+
+
+@pytest.mark.asyncio
+async def test_reports_the_accumulated_reasoning_after_every_piece() -> None:
+    llm = FakePipelineLLM(["Да."], reasoning=["Сравню 3", " и 4"])
+    reasoning: list[str] = []
+    await _run(FakePipelineDatabase(), llm, on_reasoning=reasoning.append)
+    expected = ["Сравню 3", "Сравню 3 и 4"]
+    assert reasoning == expected, "every reasoning update must carry the whole text"
+
+
+@pytest.mark.asyncio
+async def test_saves_the_answer_without_the_reasoning() -> None:
+    database = FakePipelineDatabase()
+    llm = FakePipelineLLM(["Ответ 9"], reasoning=["думаю о девятке"])
+    await _run(database, llm, on_reasoning=lambda _text: None)
+    saved = database.calls_named("save")[0][1][2]
+    expected = "Ответ 9"
+    assert saved == expected, "the reasoning reached the history"

@@ -4,7 +4,7 @@
 """Tests for llm streaming."""
 
 import logging
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from typing import Self
 
 import aiohttp
@@ -273,7 +273,7 @@ async def _stream_through_patched_module(
     calls: list[tuple[object, object]] = []
 
     async def fake_stream(
-        client_arg: object, messages_arg: object
+        client_arg: object, messages_arg: object, **_options: object
     ) -> AsyncIterator[str]:
         calls.append((client_arg, messages_arg))
         yield "При"
@@ -463,3 +463,64 @@ async def test_stream_unlimited_logs_the_malformed_chunk(
         'Malformed LLM stream chunk: {"choices": [{"delta": null, "index": 3}]}'
     )
     assert expected_log in caplog.text, "the log does not name the malformed chunk"
+
+
+async def _reasoning_pieces(monkeypatch: pytest.MonkeyPatch, delta: str) -> list[str]:
+    client = _client_with_lines(
+        monkeypatch,
+        [
+            f'data: {{"choices":[{{"delta":{delta}}}]}}\n'.encode(),
+            'data: {"choices":[{"delta":{"content":"Итог: 12"}}]}\n'.encode(),
+            b"data: [DONE]\n",
+        ],
+    )
+    pieces: list[str] = []
+    await collect(stream_unlimited(client, [], on_reasoning=pieces.append))
+    return pieces
+
+
+@pytest.mark.parametrize(
+    "delta",
+    ['{"reasoning_content":"взвешиваю 7 и 5"}', '{"reasoning":"взвешиваю 7 и 5"}'],
+    ids=["reasoning_content", "reasoning"],
+)
+@pytest.mark.asyncio
+async def test_stream_unlimited_reports_the_reasoning_piece(
+    monkeypatch: pytest.MonkeyPatch, delta: str
+) -> None:
+    pieces = await _reasoning_pieces(monkeypatch, delta)
+    expected = ["взвешиваю 7 и 5"]
+    assert pieces == expected, "the reasoning piece was not reported"
+
+
+@pytest.mark.asyncio
+async def test_stream_unlimited_reports_no_reasoning_that_is_not_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pieces = await _reasoning_pieces(monkeypatch, '{"reasoning_content":42}')
+    expected_empty: list[str] = []
+    assert pieces == expected_empty, "a reasoning that is not text was reported"
+
+
+@pytest.mark.asyncio
+async def test_public_stream_passes_the_reasoning_follower(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = LLMClient(make_settings())
+    followers: list[object] = []
+
+    async def fake_stream(
+        _client: object,
+        _messages: object,
+        on_reasoning: Callable[[str], None] | None = None,
+    ) -> AsyncIterator[str]:
+        followers.append(on_reasoning)
+        yield "Пока"
+
+    def follow(_piece: str) -> None:
+        return None
+
+    monkeypatch.setattr(client_module, "stream_unlimited", fake_stream)
+    await collect(client.stream([], on_reasoning=follow))
+    expected = [follow]
+    assert followers == expected, "the reasoning follower did not reach the stream"

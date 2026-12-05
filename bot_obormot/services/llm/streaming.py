@@ -5,7 +5,7 @@
 
 import json
 import logging
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -83,8 +83,12 @@ class StreamingClient(Protocol):
 
 @dataclass
 class _StreamState:
-    """Tracks what the server produced while the response is streamed."""
+    """Tracks what the server produced while the response is streamed.
 
+    Each piece of reasoning text goes to ``on_reasoning``, if it is set.
+    """
+
+    on_reasoning: Callable[[str], None] | None = None
     answered: bool = False
     reasoned: bool = False
     finish_reason: str | None = None
@@ -104,8 +108,7 @@ class _StreamState:
         if finish_reason:
             self.finish_reason = finish_reason
 
-        if delta.get("reasoning_content") or delta.get("reasoning"):
-            self.reasoned = True
+        self._reason(delta.get("reasoning_content") or delta.get("reasoning"))
 
         content = delta.get("content")
 
@@ -114,6 +117,16 @@ class _StreamState:
             return content
 
         return None
+
+    def _reason(self, reasoning: object) -> None:
+        """Remember that the model reasoned and pass on a reasoning text."""
+        if not reasoning:
+            return
+
+        self.reasoned = True
+
+        if isinstance(reasoning, str) and self.on_reasoning is not None:
+            self.on_reasoning(reasoning)
 
     def check_finished(self) -> None:
         """Report a response that was cut by the max_tokens limit."""
@@ -215,9 +228,10 @@ async def _stream_contents(
     client: StreamingClient,
     url: str,
     payload: _CompletionPayload,
+    on_reasoning: Callable[[str], None] | None,
 ) -> AsyncIterator[str]:
     """Post the request and yield the answer text of each server-sent chunk."""
-    state = _StreamState()
+    state = _StreamState(on_reasoning=on_reasoning)
     session = await client.get_session()
 
     async with session.post(url, json=payload) as response:
@@ -248,12 +262,16 @@ async def _stream_contents(
 async def stream_unlimited(
     client: StreamingClient,
     messages: list[ChatMessage],
+    on_reasoning: Callable[[str], None] | None = None,
 ) -> AsyncIterator[str]:
-    """Yield response chunks without semaphore management."""
+    """Yield response chunks without semaphore management.
+
+    Each piece of reasoning text goes to *on_reasoning* instead, if it is set.
+    """
     settings = client.settings
     url = f"{settings.LLM_BASE_URL.rstrip('/')}/chat/completions"
     payload = _completion_payload(settings, client.normalize_messages(messages))
 
     with _translated_transport_errors():
-        async for content in _stream_contents(client, url, payload):
+        async for content in _stream_contents(client, url, payload, on_reasoning):
             yield content

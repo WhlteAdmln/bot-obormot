@@ -152,6 +152,10 @@ class _SettingsLoader:
                 "LLM_MAX_CONCURRENT_GENERATIONS",
                 defaults.LLM_MAX_CONCURRENT_GENERATIONS,
             ),
+            LLM_SHOW_REASONING=self.reader.read_bool(
+                "LLM_SHOW_REASONING",
+                default=defaults.LLM_SHOW_REASONING,
+            ),
             DEFAULT_HISTORY_EXCHANGES=min(defaults.DEFAULT_HISTORY_EXCHANGES, maximum),
             MAX_HISTORY_EXCHANGES=maximum,
             MAX_STORED_EXCHANGES=self.reader.read_int(

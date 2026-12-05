@@ -33,12 +33,27 @@ class ChatPipelineDependencies:
 class Generation:
     """How the caller follows and ends one answer while the model writes it.
 
-    ``on_update`` receives the accumulated text after every streamed part, and
-    a press of ``stop`` ends the stream with the text generated so far.
+    ``on_update`` receives the accumulated text after every streamed part,
+    ``on_reasoning`` the accumulated reasoning of the model after every
+    reasoning part, and a press of ``stop`` ends the stream with the text
+    generated so far.
     """
 
     stop: GenerationStop
     on_update: Callable[[str], None] | None = None
+    on_reasoning: Callable[[str], None] | None = None
+
+
+def _accumulating(follower: Callable[[str], None]) -> Callable[[str], None]:
+    """Return a callback that passes the text joined from its pieces to *follower*."""
+    text = ""
+
+    def follow(piece: str) -> None:
+        nonlocal text
+        text += piece
+        follower(text)
+
+    return follow
 
 
 # Longer histories create additional requests during context fitting.
@@ -87,7 +102,14 @@ async def process_chat(
     response_text = ""
 
     async with generation.stop.guard():
-        async for token in dependencies.llm_client.stream(messages):
+        async for token in dependencies.llm_client.stream(
+            messages,
+            on_reasoning=(
+                None
+                if generation.on_reasoning is None
+                else _accumulating(generation.on_reasoning)
+            ),
+        ):
             response_text += token
 
             if generation.on_update is not None:

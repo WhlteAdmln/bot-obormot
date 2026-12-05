@@ -5,6 +5,7 @@
 
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.texts import (
+    HEIC_NOT_SUPPORTED,
     MEDIA_TYPE_MISMATCH,
     UNSUPPORTED_OR_DAMAGED_MEDIA_FILE,
 )
@@ -18,8 +19,14 @@ RIFF_MAGIC = b"RIFF"
 WEBP_MARKER = b"WEBP"
 BMP_MAGIC = b"BM"
 VIDEO_TYPES = {"webm", "mp4", "video"}
+AVIF_BRANDS = frozenset({b"avif", b"avis"})
+HEIF_CONTAINER_BRANDS = frozenset({b"mif1", b"msf1"})
+HEIC_BRANDS = frozenset({b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx"})
 # Length of the ISO BMFF header (size + "ftyp" + brand) and of the RIFF header.
 _MIN_HEADER_LENGTH = 12
+# Offset of the compatible brands after the major brand and the minor version.
+_COMPATIBLE_BRANDS_OFFSET = 16
+_BRAND_LENGTH = 4
 _PREFIX_MEDIA_TYPES = (
     (b"GIF87a", "gif"),
     (b"GIF89a", "gif"),
@@ -30,14 +37,14 @@ _PREFIX_MEDIA_TYPES = (
 
 
 def sniff_media_type(data: bytes) -> str | None:
-    """Detect a supported media type from the file's leading signature."""
+    """Detect a supported media type from the leading signature, refusing HEIC."""
     for signature, media_type in _PREFIX_MEDIA_TYPES:
         if data.startswith(signature):
             return media_type
 
     # ISO Base Media File Format: ftyp box + four-byte major brand.
     if len(data) >= _MIN_HEADER_LENGTH and data[4:8] == FTYP_MARKER:
-        return "mp4"
+        return _iso_media_type(data)
 
     is_image = (
         data[:3] == JPEG_MAGIC  # JPEG
@@ -52,6 +59,30 @@ def sniff_media_type(data: bytes) -> str | None:
     )
 
     return "image" if is_image else None
+
+
+def _compatible_brands(data: bytes) -> frozenset[bytes]:
+    """Read the compatible brands of the ftyp box that opens the file."""
+    end = min(int.from_bytes(data[:4], "big"), len(data))
+    return frozenset(
+        data[offset : offset + _BRAND_LENGTH]
+        for offset in range(
+            _COMPATIBLE_BRANDS_OFFSET, end - _BRAND_LENGTH + 1, _BRAND_LENGTH
+        )
+    )
+
+
+def _iso_media_type(data: bytes) -> str:
+    """Tell an AVIF image and a HEIC image from a video by the ftyp brands."""
+    major = data[8:12]
+    if major in AVIF_BRANDS or (
+        major in HEIF_CONTAINER_BRANDS and AVIF_BRANDS & _compatible_brands(data)
+    ):
+        return "image"
+    if major in HEIC_BRANDS | HEIF_CONTAINER_BRANDS:
+        msg = HEIC_NOT_SUPPORTED
+        raise MediaError(msg)
+    return "mp4"
 
 
 def verify_declared_type(data: bytes, declared: str) -> None:

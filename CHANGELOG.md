@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#353](https://github.com/WhlteAdmln/bot-obormot/issues/353) An image over the resolution limit gets the resolution text instead of the generic processing error, an AVIF image is processed, and a HEIC image gets a text that names the unsupported format.
 - [#425](https://github.com/WhlteAdmln/bot-obormot/issues/425) The photos of an album stay separate images in later turns of the history, and only the animation frames that older versions stored as several images become one contact sheet.
 - [#405](https://github.com/WhlteAdmln/bot-obormot/issues/405) An album gets one answer: its items reach the LLM in one request with the caption, in album order, the history stores one user turn, and the throttle counts the album as one event.
 - [#351](https://github.com/WhlteAdmln/bot-obormot/issues/351) Long HTML answers are split at blank lines, line breaks or spaces, every part and its plain fallback stay within the Telegram limit, tags inside `<pre>` and `<code>` count as text, and parts without visible text are not sent.

@@ -8,6 +8,7 @@ import pytest
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.sniff import sniff_media_type, verify_declared_type
 from bot_obormot.services.media.texts import (
+    HEIC_NOT_SUPPORTED,
     MEDIA_TYPE_MISMATCH,
     UNSUPPORTED_OR_DAMAGED_MEDIA_FILE,
 )
@@ -36,6 +37,10 @@ def _rejection(data: bytes, declared: str) -> str:
         (b"BM" + b"\x36\x00", "image"),
         (b"II*\x00" + b"\x08\x00", "image"),
         (b"MM\x00*" + b"\x00\x08", "image"),
+        (b"\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf", "image"),
+        (b"\x00\x00\x00\x14ftypavis\x00\x00\x00\x00", "image"),
+        (b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00miafavif", "image"),
+        (b"\x00\x00\x00\x18ftypiso6\x00\x00\x02\x00mif1avif", "mp4"),
     ],
     ids=[
         "gif87a",
@@ -50,6 +55,10 @@ def _rejection(data: bytes, declared: str) -> str:
         "bmp",
         "tiff-le",
         "tiff-be",
+        "avif",
+        "avif-sequence",
+        "avif-in-heif-container",
+        "mp4-listing-image-brands",
     ],
 )
 def test_sniff_media_type_recognizes_supported_signatures(
@@ -158,4 +167,20 @@ def test_verify_declared_type_rejects_a_mismatched_type(
 def test_verify_declared_type_rejects_an_unknown_signature(data: bytes) -> None:
     assert _rejection(data, "image") == UNSUPPORTED_OR_DAMAGED_MEDIA_FILE, (
         "an unknown signature must be refused as unsupported"
+    )
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic",
+        b"\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00heicmiaf",
+        b"\x00\x00\x00\x14ftyphevc\x00\x00\x00\x00",
+        b"\x00\x00\x00\x30ftypmsf1\x00\x00\x00\x00",
+    ],
+    ids=["heic", "heic-in-heif-container", "heic-sequence", "truncated-heif-container"],
+)
+def test_verify_declared_type_names_the_unsupported_heic_format(data: bytes) -> None:
+    assert _rejection(data, "image") == HEIC_NOT_SUPPORTED, (
+        "a HEIC image must not be reported as a type mismatch"
     )

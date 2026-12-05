@@ -114,7 +114,7 @@ All application errors derive from `AppError` in `bot_obormot/errors/`. Every co
 
 `bot_obormot/services/telegram/downloader.py` requires a known positive Telegram file size, limits each file to 20 MiB, writes through a size-limited buffer, and allows at most 3 simultaneous downloads.
 
-`bot_obormot/services/media/` detects actual media type from file bytes instead of trusting only a filename or MIME declaration. It prepares images and dispatches animations to `bot_obormot/services/media/animation/`:
+`bot_obormot/services/media/` detects actual media type from file bytes instead of trusting only a filename or MIME declaration; an ISO BMFF file with an AVIF brand is a still image, one with a HEIC brand is refused as an unsupported format, and any other is MP4. It prepares images and dispatches animations to `bot_obormot/services/media/animation/`:
 
 - Pillow image processing uses a 40-million-pixel safety limit; GIF logical canvases, including a canvas enlarged by a frame, are limited to 16 million pixels, GIFs to 2,000 frames and the decoded pixels of a GIF (canvas pixels × frame count) to 500 million, checked before each frame is decoded. A still image is reduced to the 1,536-pixel bound before EXIF rotation and color conversion, and a JPEG is decoded at a reduced scale.
 - At most 3 image jobs run concurrently.

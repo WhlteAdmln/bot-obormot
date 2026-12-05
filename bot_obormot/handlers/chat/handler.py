@@ -336,7 +336,7 @@ async def handle_message(
             await _stop_typing(typing_task)
 
 
-async def handle_stop(  # NOSONAR: aiogram runs a sync handler in a thread
+async def handle_stop(
     stopped: MessageGenerationStopped, *, chat_runtime: ChatRuntime
 ) -> None:
     """End the answer whose draft the user stopped, without waiting in the queue."""

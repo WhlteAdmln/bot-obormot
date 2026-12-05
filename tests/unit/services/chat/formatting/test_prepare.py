@@ -26,7 +26,8 @@ def test_prepare_response_uses_matching_parse_mode(
     source: str, expected: tuple[str | None, str]
 ) -> None:
     chunk = prepare_response(source)[0]
-    assert (chunk.parse_mode, chunk.text) == expected, "wrong parse mode or text"
+    pair = (chunk.parse_mode, chunk.text)
+    assert pair == expected, "wrong parse mode or text"
 
 
 @pytest.mark.parametrize("source", ["**жирный** конец.точка", "строка без меток"])

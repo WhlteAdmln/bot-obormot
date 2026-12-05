@@ -45,6 +45,7 @@ def _formatted(part: str, text: str, parse_mode: str) -> FormattedChunk:
 
 
 def _html(part: str) -> FormattedChunk:
+    """Return the sanitized HTML of a part with its visible text as fallback."""
     text = sanitize_html(part)
     return FormattedChunk(
         text=text, parse_mode=HTML, plain_text=html.unescape(TAG_PATTERN.sub("", text))

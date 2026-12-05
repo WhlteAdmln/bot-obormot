@@ -142,6 +142,7 @@ class _FormattedMessageSplitter:
 
 
 def _closing(tags: Sequence[tuple[str, str]]) -> str:
+    """Return the closing tags of *tags*, innermost first."""
     return "".join(f"</{name}>" for name, _ in reversed(tags))
 
 

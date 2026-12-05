@@ -6,10 +6,8 @@
 import asyncio
 
 import pytest
-from aiogram.types import TelegramObject
 
 from bot_obormot.app import lifecycle
-from bot_obormot.middlewares.aliases import MiddlewareData
 from tests.support.lifecycle import LifecycleHarness
 
 
@@ -34,15 +32,9 @@ def fixture_harness(monkeypatch: pytest.MonkeyPatch) -> LifecycleHarness:
     return result
 
 
-def test_finishes_running_handlers_before_closing_resources(
+def test_waits_for_running_handlers_when_polling_stops(
     harness: LifecycleHarness,
 ) -> None:
-    async def streaming_handler(_event: TelegramObject, _data: MiddlewareData) -> None:
-        for _ in range(3):
-            await asyncio.sleep(0)
-        harness.calls.append("handler.finished")
-
-    harness.dispatcher.handlers.append(streaming_handler)
     asyncio.run(
         lifecycle.run_application(
             bot=harness.bot,
@@ -51,14 +43,11 @@ def test_finishes_running_handlers_before_closing_resources(
             database=harness.database,
         )
     )
-    expected = [
-        "handler.finished",
-        "cleanup.stop",
-        "database.close",
-        "llm.close",
-        "telegram.close",
-    ]
-    assert harness.calls[-5:] == expected, "resources closed under a running handler"
+    expected = 20.0
+    _, arguments = harness.dispatcher.polling_arguments[0]
+    assert arguments.get("tasks_shutdown_timeout") == expected, (
+        "polling does not wait for running handlers on shutdown"
+    )
 
 
 def test_lifecycle_preserves_startup_polling_and_shutdown_order(

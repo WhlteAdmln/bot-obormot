@@ -13,7 +13,7 @@ from bot_obormot.handlers.admin.handler.access import (
     is_admin_or_supervisor,
 )
 from bot_obormot.services.audit import audit
-from bot_obormot.services.database import Database
+from bot_obormot.services.database import Database, UserBlock
 from bot_obormot.settings import Settings
 
 
@@ -25,20 +25,13 @@ def _parse_target_id(command: CommandObject) -> int | None:
     return target_id if target_id > 0 else None
 
 
-async def _ban_target_id(
-    command: CommandObject,
-    settings: Settings,
-    database: Database,
-) -> int | str:
+def _ban_target_id(command: CommandObject, settings: Settings) -> int | str:
     """Return the Telegram ID that may be banned or the error text."""
     target_id = _parse_target_id(command)
     if target_id is None:
         return texts.TARGET_ID_PROMPT.format(command="ban")
 
-    if (
-        target_id == settings.SUPERVISOR_ID
-        or target_id in await database.get_admin_ids()
-    ):
+    if target_id == settings.SUPERVISOR_ID:
         return texts.BAN_PROTECTED_TARGET
 
     return target_id
@@ -60,12 +53,27 @@ async def cmd_ban(
         await message.answer(texts.ACCESS_DENIED)
         return
 
-    target_id = await _ban_target_id(command, settings, database)
+    target_id = _ban_target_id(command, settings)
     if isinstance(target_id, str):
         await message.answer(target_id)
         return
 
-    changed = await database.block_user(target_id)
+    await _block_target(message, actor_id, target_id, database)
+
+
+async def _block_target(
+    message: Message,
+    actor_id: int,
+    target_id: int,
+    database: Database,
+) -> None:
+    """Block a parsed Telegram ID unless it is an administrator and report it."""
+    block = await database.block_user(target_id)
+    if block is UserBlock.PROTECTED:
+        await message.answer(texts.BAN_PROTECTED_TARGET)
+        return
+
+    changed = block is UserBlock.BLOCKED
     audit("ban", actor_id, target_id, "blocked" if changed else "already")
     await message.answer(
         texts.USER_BANNED.format(target_id=target_id)

@@ -28,7 +28,7 @@ import bot_obormot.app.routers as app_routers
 from bot_obormot.common.llm_messages import MessageContent
 from bot_obormot.middlewares import throttle as throttle_middleware
 from bot_obormot.services.chat.formatting.prepare import MAX_RICH_MESSAGE_LENGTH
-from bot_obormot.services.database import Database
+from bot_obormot.services.database import Database, UserBlock
 from bot_obormot.settings import Settings
 from tests.support.chat_flows import (
     configure_document_flow,
@@ -644,7 +644,7 @@ async def test_photo_message_stores_the_image_part(test_db: Database) -> None:
 async def test_block_user_reports_a_newly_blocked_user(test_db: Database) -> None:
     user_id = 712345682
     blocked = await test_db.block_user(user_id)
-    assert blocked is True, "blocking a new user was not reported"
+    assert blocked is UserBlock.BLOCKED, "blocking a new user was not reported"
 
 
 _REJECTED_FLOWS = [_run_blocked_flow, _run_llm_failure_flow, _run_document_failure_flow]

@@ -3,7 +3,17 @@
 
 """Repository for regular administrators (excluding the supervisor)."""
 
+from enum import Enum
+
 import aiosqlite
+
+
+class AdminAddition(Enum):
+    """Outcome of adding an administrator, which a block of the user prevents."""
+
+    ADDED = "added"
+    EXISTING = "existing"
+    BLOCKED = "blocked"
 
 
 async def get_admin_ids(connection: aiosqlite.Connection) -> set[int]:
@@ -22,17 +32,28 @@ async def get_admin_ids(connection: aiosqlite.Connection) -> set[int]:
 async def add_admin(
     connection: aiosqlite.Connection,
     user_id: int,
-) -> bool:
-    """Adds an administrator; returns False if the user already was one."""
+) -> AdminAddition:
+    """Adds an administrator unless the user is blocked, in one transaction."""
     cursor = await connection.execute(
         """
         INSERT OR IGNORE INTO admins(user_id)
-        VALUES (?)
+        SELECT ?
+        WHERE NOT EXISTS (SELECT 1 FROM blocked_users WHERE user_id = ?)
         """,
-        (user_id,),
+        (user_id, user_id),
     )
+    outcome = AdminAddition.ADDED
+    if cursor.rowcount == 0:
+        blocked = await connection.execute(
+            "SELECT 1 FROM blocked_users WHERE user_id = ?", (user_id,)
+        )
+        outcome = (
+            AdminAddition.BLOCKED
+            if await blocked.fetchone()
+            else AdminAddition.EXISTING
+        )
     await connection.commit()
-    return cursor.rowcount > 0
+    return outcome
 
 
 async def remove_admin(

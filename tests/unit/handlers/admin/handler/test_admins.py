@@ -371,9 +371,7 @@ async def test_admin_add_with_a_blocked_user_adds_no_admin(
 
     await feed_command(dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {blocked_id}")
 
-    expected_empty: list[tuple[int, ...]] = []
-    actual_arguments = access_database.log.arguments("add_admin")
-    assert actual_arguments == expected_empty, "a blocked user became an admin"
+    assert blocked_id not in access_database.admin_ids, "a blocked user became an admin"
 
 
 @pytest.mark.asyncio

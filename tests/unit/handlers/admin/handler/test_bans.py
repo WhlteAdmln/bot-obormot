@@ -12,6 +12,7 @@ from aiogram import Bot, Dispatcher
 from bot_obormot.handlers.admin.handler import bans
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
+    ADMIN_ID,
     SUPERVISOR_ID,
     AccessDatabase,
     feed_command,
@@ -91,9 +92,7 @@ async def test_ban_does_not_block_supervisor_and_admin_targets(
 ) -> None:
     database = AccessDatabase(admin_ids={55443322})
     await _ban(SETTINGS.SUPERVISOR_ID, target_id, database)
-    expected_empty: list[tuple[int, ...]] = []
-    blocked = database.log.arguments("block_user")
-    assert blocked == expected_empty, "a protected target was blocked"
+    assert target_id not in database.blocked_user_ids, "a protected target was blocked"
 
 
 @pytest.mark.asyncio
@@ -327,9 +326,8 @@ async def test_ban_blocks_neither_supervisor_nor_administrators(
 ) -> None:
     access_database.admin_ids = {8003}
     await feed_command(dispatcher_runtime, SUPERVISOR_ID, f"/ban {target_id}")
-    expected_empty: list[tuple[int, ...]] = []
-    blocked = access_database.log.arguments("block_user")
-    assert blocked == expected_empty, "a protected target was blocked"
+    blocked = access_database.blocked_user_ids
+    assert target_id not in blocked, "a protected target was blocked"
 
 
 @pytest.mark.asyncio
@@ -339,8 +337,9 @@ async def test_ban_reports_database_failures(
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     failed_operation: str,
 ) -> None:
+    access_database.admin_ids = {ADMIN_ID}
     access_database.scenario.failed_operation = failed_operation
-    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/ban 8001")
+    session = await feed_command(dispatcher_runtime, ADMIN_ID, "/ban 8001")
     expected_texts = [DATABASE_ERROR]
     assert sent_texts(session) == expected_texts, "the database failure got no reply"
 

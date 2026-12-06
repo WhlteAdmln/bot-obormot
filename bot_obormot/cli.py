@@ -24,6 +24,7 @@ from bot_obormot.doctor import (
 from bot_obormot.env_readers import EnvFileError, get_home_dir, load_env_file
 from bot_obormot.initial_env import write_initial_env
 from bot_obormot.service import (
+    CONFIG_ERROR_STATUS,
     UNIT_NAME,
     USER_MODE,
     ServiceMode,
@@ -148,7 +149,8 @@ def _handle_run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> in
     try:
         _run_until_stopped(args.env_file)
     except (ConfigError, EnvFileError) as error:
-        parser.error(str(error))
+        parser.print_usage(sys.stderr)
+        parser.exit(CONFIG_ERROR_STATUS, f"{parser.prog}: error: {error}\n")
     return 0
 
 

@@ -13,6 +13,7 @@ ServiceMode = Literal["user", "system"]
 USER_MODE: ServiceMode = "user"
 SYSTEM_MODE: ServiceMode = "system"
 UNIT_NAME = "bot-obormot.service"
+CONFIG_ERROR_STATUS = 2
 SYSTEM_UNIT_DIRECTORY = Path("/etc/systemd/system")
 
 _UNIT_TEMPLATE = """[Unit]
@@ -87,6 +88,7 @@ def render_service_unit(home: Path, *, mode: ServiceMode, program: Path) -> str:
             f"ExecStart={executable} run",
             "Restart=on-failure",
             "RestartSec=5",
+            f"RestartPreventExitStatus={CONFIG_ERROR_STATUS}",
             "UMask=0077",
         )
     )

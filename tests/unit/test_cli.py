@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from bot_obormot import cli
+from bot_obormot import cli, service
 from bot_obormot.common import process
 from bot_obormot.doctor import DiagnosticCheck
 from bot_obormot.env_readers import EnvFileError
@@ -213,12 +213,11 @@ def test_run_starts_the_bot_with_the_env_file(
 
 
 @pytest.mark.usefixtures("home", "failing_bot")
-def test_run_exits_with_a_usage_error_code_on_configuration_errors() -> None:
+def test_run_exits_with_the_no_restart_status_on_configuration_errors() -> None:
     arguments = ["run"]
-    expected_code = 2
     with pytest.raises(SystemExit) as exit_info:
         cli.main(arguments)
-    assert exit_info.value.code == expected_code, "a config error must exit with 2"
+    assert exit_info.value.code == service.CONFIG_ERROR_STATUS, "the unit restarts"
 
 
 @pytest.mark.usefixtures("home", "failing_bot")
@@ -231,12 +230,11 @@ def test_run_names_the_broken_setting(capsys: pytest.CaptureFixture[str]) -> Non
 
 
 @pytest.mark.usefixtures("home", "missing_env_file_bot")
-def test_run_exits_with_a_usage_error_code_on_a_missing_env_file() -> None:
+def test_run_exits_with_the_no_restart_status_on_a_missing_env_file() -> None:
     arguments = ["run", "--env-file", "/etc/bot/prdo.env"]
-    expected_code = 2
     with pytest.raises(SystemExit) as exit_info:
         cli.main(arguments)
-    assert exit_info.value.code == expected_code, "a missing env file must exit with 2"
+    assert exit_info.value.code == service.CONFIG_ERROR_STATUS, "the unit restarts"
 
 
 @pytest.mark.usefixtures("home", "missing_env_file_bot")

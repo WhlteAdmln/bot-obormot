@@ -25,6 +25,7 @@ from bot_obormot.services.media.animation.tgs import log_tgs_support
 from bot_obormot.services.media.safety import configure_pillow_limits
 from bot_obormot.services.telegram.flood_control import FloodControlMiddleware
 from bot_obormot.settings import (
+    ConfigError,
     Settings,
     deprecated_setting_warnings,
     ignored_setting_warnings,
@@ -61,8 +62,7 @@ def log_deprecated_settings(environ: Mapping[str, str]) -> None:
 def create_bot(settings: Settings) -> Bot:
     """Create a Telegram Bot that waits out flood control after validating its token."""
     if not is_valid_bot_token(settings.BOT_TOKEN):
-        msg = "BOT_TOKEN has an invalid format. Check .env"
-        raise RuntimeError(msg)
+        raise ConfigError(["BOT_TOKEN has an invalid format. Check .env"])
     session = AiohttpSession()
     session.middleware(FloodControlMiddleware())
     return Bot(token=settings.BOT_TOKEN, session=session)

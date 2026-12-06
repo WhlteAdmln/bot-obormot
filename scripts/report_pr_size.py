@@ -40,7 +40,7 @@ def _changed_files(repo: Path, base: str) -> list[tuple[int, str]]:
     for field in fields:
         if not field:
             continue
-        added, deleted, path = field.split("\t")
+        added, deleted, path = field.split("\t", 2)
         if not path:
             next(fields)
             path = next(fields)

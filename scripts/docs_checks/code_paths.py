@@ -7,7 +7,7 @@ import re
 from typing import TYPE_CHECKING
 
 from scripts.check_test_layout import package_name
-from scripts.docs_checks.markdown import FENCED_BLOCK_RE, display_path
+from scripts.docs_checks.markdown import display_path, without_fences
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -43,8 +43,7 @@ def _repository_path(segment: str, prefixes: tuple[str, ...]) -> str | None:
 
 def _inline_paths(text: str, prefixes: tuple[str, ...]) -> Iterator[tuple[int, str]]:
     """Yield the line number and path of each inline code path outside fences."""
-    text = FENCED_BLOCK_RE.sub(lambda match: "\n" * match.group(0).count("\n"), text)
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    for line_number, line in enumerate(without_fences(text).splitlines(), start=1):
         for segment in _INLINE_CODE_RE.findall(line):
             path = _repository_path(segment, prefixes)
             if path is not None:

@@ -66,3 +66,31 @@ def test_accepts_an_anchor_to_a_heading_with_closing_hashes(tmp_path: Path) -> N
     errors = check_markdown_links(tmp_path)
 
     assert errors == expected_empty, "closing hashes are not part of the anchor"
+
+
+def test_accepts_an_anchor_with_an_underscore(tmp_path: Path) -> None:
+    (tmp_path / "README.md").write_text(
+        "[Key](setup.md#llm_api_key)\n", encoding="utf-8"
+    )
+    (tmp_path / "setup.md").write_text("## LLM_API_KEY\n", encoding="utf-8")
+    expected_empty: list[str] = []
+
+    errors = check_markdown_links(tmp_path)
+
+    assert errors == expected_empty, (
+        "an underscore inside a word must stay in the anchor"
+    )
+
+
+def test_accepts_an_anchor_to_a_heading_with_underscore_emphasis(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "README.md").write_text(
+        "[Fast](setup.md#quick-start)\n", encoding="utf-8"
+    )
+    (tmp_path / "setup.md").write_text("## _Quick_ start\n", encoding="utf-8")
+    expected_empty: list[str] = []
+
+    errors = check_markdown_links(tmp_path)
+
+    assert errors == expected_empty, "emphasis underscores must not stay in the anchor"

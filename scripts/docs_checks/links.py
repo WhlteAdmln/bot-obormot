@@ -38,7 +38,7 @@ def _heading_slug(heading: str) -> str:
     heading = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"\1", heading)
     heading = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
     heading = re.sub(r"<[^>]+>", "", heading)
-    heading = re.sub(r"[`*_~]", "", heading).lower()
+    heading = re.sub(r"[`*~]|(?<!\w)_+|_+(?!\w)", "", heading).lower()
     slug = "".join(
         character
         for character in heading

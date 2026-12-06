@@ -86,7 +86,7 @@ async def _persist_exchange(
                 saved_files,
             )
 
-        except Exception:
+        except (Exception, asyncio.CancelledError):
             try:
                 await context.connection.rollback()
             except aiosqlite.Error:
@@ -156,7 +156,7 @@ async def add_exchange(
             saved_files,
         )
 
-    except Exception as error:
+    except (Exception, asyncio.CancelledError) as error:
         # Compensate for a failed write by deleting saved files.
         await _remove_saved_files(context, saved_files)
 

@@ -62,7 +62,7 @@ def handle_database_errors(
                 msg = f"Database operation failed: {func.__name__}"
                 raise DatabaseError(msg) from error
 
-            except Exception:
+            except (Exception, asyncio.CancelledError):
                 await _rollback_quietly(getattr(self, "connection", None))
                 raise
 

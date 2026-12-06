@@ -11,7 +11,19 @@ import pytest
 from bot_obormot.errors import DatabaseError
 from bot_obormot.services.database import Database
 from bot_obormot.services.database.decorators import handle_database_errors
+from tests.support.cancelled_commit import cancel_during_commit
 from tests.support.database_lock import LockOwningDatabase
+
+
+async def _cancel_message_during_commit(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> "asyncio.Task[None]":
+    """Cancel a message write while it waits for the commit."""
+    return await cancel_during_commit(
+        test_db.connection,
+        monkeypatch,
+        test_db.add_message(7713, "user", "Прервано на полуслове"),
+    )
 
 
 @pytest.mark.asyncio
@@ -134,3 +146,21 @@ async def test_failed_write_rolls_back_and_next_exchange_succeeds(
     expected = [("user", question), ("assistant", answer)]
     stored = [(row["role"], row["content"]) for row in rows]
     assert stored == expected, "the exchange after a failed write was not stored"
+
+
+@pytest.mark.asyncio
+async def test_cancelled_write_rolls_back_the_transaction(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _cancel_message_during_commit(test_db, monkeypatch)
+    in_transaction = test_db.connection.in_transaction
+    assert in_transaction is False, "a cancelled write left a transaction open"
+
+
+@pytest.mark.asyncio
+async def test_cancelled_write_propagates_the_cancellation(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    task = await _cancel_message_during_commit(test_db, monkeypatch)
+    cancelled = task.cancelled()
+    assert cancelled is True, "the cancellation of a write was swallowed"

@@ -4,6 +4,7 @@
 """Tests for usecases exchange."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import aiosqlite
 import pytest
@@ -12,7 +13,11 @@ from bot_obormot.errors import DatabaseError, MediaError
 from bot_obormot.services.database import Database
 from bot_obormot.services.database.usecases import exchange as exchange_usecase
 from bot_obormot.services.media.texts import MEDIA_FILE_NOT_SAVED
+from tests.support.cancelled_commit import cancel_during_commit
 from tests.support.database_usecases import USER_ID
+
+if TYPE_CHECKING:
+    import asyncio
 
 
 async def _reject_assistant_messages(test_db: Database) -> None:
@@ -91,6 +96,22 @@ async def _fail_image_save_and_cleanup(
             "Не вышло",
             media=[b"png-bytes"],
         )
+
+
+async def _cancel_exchange_during_commit(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> "asyncio.Task[None]":
+    """Cancel an exchange with an image while it waits for the commit."""
+    return await cancel_during_commit(
+        test_db.connection,
+        monkeypatch,
+        test_db.add_exchange(
+            USER_ID,
+            "Отменишь на лету?",
+            "Попробуй",
+            media=[b"half-written-jpeg"],
+        ),
+    )
 
 
 @pytest.mark.asyncio
@@ -217,3 +238,34 @@ async def test_add_exchange_stores_the_image_name_relative_to_the_images_dir(
     stored = (await cursor.fetchone())["file_path"]
     expected = next(test_db.images_dir.iterdir()).name
     assert stored == expected, "the image is not stored by its name"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_rolls_back_the_transaction_after_cancellation(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _cancel_exchange_during_commit(test_db, monkeypatch)
+    in_transaction = test_db.connection.in_transaction
+    assert in_transaction is False, "a cancelled exchange left a transaction open"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_removes_saved_images_after_cancellation(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _cancel_exchange_during_commit(test_db, monkeypatch)
+    expected_empty: list[Path] = []
+    images = list(test_db.images_dir.iterdir())
+    assert images == expected_empty, "a cancelled exchange left an image file"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_propagates_the_cancellation(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    task = await _cancel_exchange_during_commit(test_db, monkeypatch)
+    cancelled = task.cancelled()
+    assert cancelled is True, "the cancellation of an exchange was swallowed"

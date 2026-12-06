@@ -13,6 +13,7 @@ from bot_obormot.handlers.chat import handler as chat
 from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
 from bot_obormot.middlewares.arrival_order import ArrivalOrderMiddleware
+from bot_obormot.middlewares.prompt_expiry import PromptExpiryMiddleware
 from bot_obormot.middlewares.temporary_messages import (
     TemporaryMessagesCleanupMiddleware,
 )
@@ -73,8 +74,10 @@ def configure_dispatcher(
     dispatcher.message.filter(F.chat.type == ChatType.PRIVATE)
     dispatcher.stopped_message_generation.filter(F.chat.type == ChatType.PRIVATE)
     # Record the arrival order before the filters run, free the turns of
-    # handlers that do not keep it, then throttle, check access
-    # and clean up temporary messages. A stopped answer only checks access.
+    # handlers that do not keep it, then throttle, check access, clean up
+    # temporary messages and close an expired prompt input, whose notice the
+    # cleanup thus keeps until the next message. A stopped answer only checks
+    # access.
     access = AccessMiddleware()
     dispatcher.message.outer_middleware(
         ArrivalOrderMiddleware(ArrivalOrder(MESSAGE_AGGREGATION_WINDOW))
@@ -83,6 +86,7 @@ def configure_dispatcher(
     dispatcher.message.middleware(ThrottleMiddleware())
     dispatcher.message.middleware(access)
     dispatcher.message.middleware(TemporaryMessagesCleanupMiddleware())
+    dispatcher.message.middleware(PromptExpiryMiddleware())
     dispatcher.stopped_message_generation.middleware(access)
 
     # Router order matters: the general chat router must be last.

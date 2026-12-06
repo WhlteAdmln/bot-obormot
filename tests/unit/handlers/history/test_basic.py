@@ -284,3 +284,15 @@ async def test_history_omits_the_context_cap_for_a_smaller_limit(
     assert note not in sent_texts(session)[0], (
         "history mentions a cap that does not apply"
     )
+
+
+@pytest.mark.asyncio
+async def test_forget_me_ends_the_prompt_input(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = HISTORY_USER_ID + 31
+    for text in ("/prompt_set", "/forget_me", "Сколько лап у паука?"):
+        await feed_command(dispatcher_runtime, user_id, text)
+    expected_empty: dict[int, str] = {}
+    assert access_database.user_prompts == expected_empty, "forget_me kept the input"

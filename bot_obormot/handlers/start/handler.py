@@ -16,6 +16,7 @@ from aiogram.types import (
 )
 
 from bot_obormot.fsm.keys import WELCOME_MESSAGE_KEY
+from bot_obormot.fsm.prompt_dialog import PromptDialog
 from bot_obormot.handlers.start import texts
 from bot_obormot.services.capabilities import Capabilities
 from bot_obormot.services.chat.pipeline import MAX_CONTEXT_EXCHANGES
@@ -160,6 +161,7 @@ async def cmd_start(
     text = _build_welcome_text(
         settings, capabilities, is_admin=is_admin, is_supervisor=is_supervisor
     )
+    await PromptDialog(state, message).close()
     response = await message.answer(text)
 
     data: dict[str, int] = {WELCOME_MESSAGE_KEY: response.message_id}

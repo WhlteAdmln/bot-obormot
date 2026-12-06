@@ -11,13 +11,11 @@ from bot_obormot.handlers.prompt.handler import (
     cmd_prompt_reset,
     cmd_prompt_set,
     create_router,
-    delete_prompt_messages,
     format_prompt,
     reset_prompt,
     save_prompt,
     send_prompt_status,
     show_prompt,
-    track_message,
 )
 
 __all__ = [
@@ -28,11 +26,9 @@ __all__ = [
     "cmd_prompt_reset",
     "cmd_prompt_set",
     "create_router",
-    "delete_prompt_messages",
     "format_prompt",
     "reset_prompt",
     "save_prompt",
     "send_prompt_status",
     "show_prompt",
-    "track_message",
 ]

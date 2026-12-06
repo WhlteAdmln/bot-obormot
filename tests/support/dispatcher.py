@@ -6,6 +6,7 @@
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from aiogram import Bot, Dispatcher
 from aiogram.methods import (
@@ -232,6 +233,7 @@ async def feed_command(
     runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     user_id: int,
     text: str,
+    date: datetime | None = None,
 ) -> FakeTelegramSession:
     """Feed one private-chat message, marking a leading command as Telegram does."""
     dispatcher, bot, session = runtime
@@ -247,7 +249,9 @@ async def feed_command(
     await dispatcher.feed_update(
         bot,
         make_update(
-            message=make_message(user_id=user_id, text=text, entities=entities)
+            message=make_message(
+                user_id=user_id, text=text, date=date, entities=entities
+            )
         ),
     )
     return session

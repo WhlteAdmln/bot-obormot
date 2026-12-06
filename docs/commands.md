@@ -18,7 +18,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 | `/history_clear` | Delete the conversation history. |
 | `/forget_me` | Delete the conversation history with its images, the personal system prompt and the personal history limit. The administrator and block lists stay unchanged. |
 | `/prompt` | Show the current system prompt. |
-| `/prompt_set` | Set a personal system prompt. |
+| `/prompt_set` | Set a personal system prompt. The input ends after 10 minutes without a message; a later text goes to the LLM with a note that the input expired. `/prompt`, `/prompt_reset`, `/start` and `/forget_me` also end it. |
 | `/prompt_reset` | Return to the default system prompt. |
 | `/cancel` | Cancel entering a system prompt; outside that dialog the bot says there is nothing to cancel. |
 

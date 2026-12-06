@@ -10,7 +10,7 @@ from bot_obormot.config.model.deprecated import effective_setting_name
 from bot_obormot.config.model.readers import EnvironmentReader
 from bot_obormot.config.model.schema import Settings
 from bot_obormot.config.prompts import load_system_prompt_file
-from bot_obormot.env_readers import get_home_dir, get_log_level, resolve_home_path
+from bot_obormot.env_readers import get_home_dir, resolve_home_path
 
 
 class ConfigError(ValueError):
@@ -54,10 +54,6 @@ class _SettingsLoader:
             self.defaults.DATABASE_PATH,
             strip=True,
         )
-
-        if not value:
-            self.reader.errors.append("DATABASE_PATH must not be empty")
-            return self.defaults.DATABASE_PATH
 
         # Relative paths resolve against the application home directory.
         return str(resolve_home_path(value, get_home_dir(self.reader.environ)))
@@ -111,7 +107,7 @@ class _SettingsLoader:
                 defaults.BOT_TOKEN,
                 strip=True,
             ),
-            LOG_LEVEL=get_log_level(environ=self.reader.environ),
+            LOG_LEVEL=self.reader.read_log_level(defaults.LOG_LEVEL),
             SUPERVISOR_ID=self.reader.read_int(
                 "SUPERVISOR_ID",
                 defaults.SUPERVISOR_ID,
@@ -122,10 +118,10 @@ class _SettingsLoader:
                 "ALLOW_ALL_USERS",
                 default=defaults.ALLOW_ALL_USERS,
             ),
-            LLM_BASE_URL=self.reader.read_str(
+            LLM_BASE_URL=self.reader.read_url(
                 "LLM_BASE_URL",
                 defaults.LLM_BASE_URL,
-            ).rstrip("/"),
+            ),
             LLM_API_KEY=self.reader.read_str(
                 "LLM_API_KEY",
                 defaults.LLM_API_KEY,
@@ -168,11 +164,11 @@ class _SettingsLoader:
             ),
             DATABASE_PATH=self._read_database_path(),
             DEFAULT_SYSTEM_PROMPT=self._read_system_prompt(system_prompt_path),
-            TRANSCRIPTION_BASE_URL=self.reader.read_str(
+            TRANSCRIPTION_BASE_URL=self.reader.read_url(
                 self._name("TRANSCRIPTION_BASE_URL"),
                 defaults.TRANSCRIPTION_BASE_URL,
                 strip=True,
-            ).rstrip("/"),
+            ),
             TRANSCRIPTION_API_KEY=self.reader.read_str(
                 self._name("TRANSCRIPTION_API_KEY"),
                 defaults.TRANSCRIPTION_API_KEY,
@@ -182,11 +178,11 @@ class _SettingsLoader:
                 self._name("TRANSCRIPTION_TIMEOUT"),
                 defaults.TRANSCRIPTION_TIMEOUT,
             ),
-            DOCUMENT_BASE_URL=self.reader.read_str(
+            DOCUMENT_BASE_URL=self.reader.read_url(
                 self._name("DOCUMENT_BASE_URL"),
                 defaults.DOCUMENT_BASE_URL,
                 strip=True,
-            ).rstrip("/"),
+            ),
             DOCUMENT_API_KEY=self.reader.read_str(
                 self._name("DOCUMENT_API_KEY"),
                 defaults.DOCUMENT_API_KEY,

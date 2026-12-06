@@ -272,6 +272,33 @@ def test_get_int_uses_the_fallback_text_for_a_missing_value() -> None:
     assert value == expected_get_int, "the fallback text is not parsed"
 
 
+def test_get_int_uses_the_fallback_text_for_an_empty_value() -> None:
+    environ = {"TIMEOUT": ""}
+    expected_get_int = 417
+
+    value = env_readers.get_int("TIMEOUT", "417", environ=environ)
+
+    assert value == expected_get_int, "an empty value does not take the fallback"
+
+
+def test_get_int_uses_the_fallback_text_for_a_blank_value() -> None:
+    environ = {"WORKERS": "  \t "}
+    expected_get_int = 6
+
+    value = env_readers.get_int("WORKERS", "6", environ=environ)
+
+    assert value == expected_get_int, "a blank value does not take the fallback"
+
+
+def test_get_float_uses_the_fallback_text_for_an_empty_value() -> None:
+    environ = {"TEMPERATURE": ""}
+    expected_get_float = 0.35
+
+    value = env_readers.get_float("TEMPERATURE", "0.35", environ=environ)
+
+    assert value == expected_get_float, "an empty value does not take the fallback"
+
+
 def test_get_optional_int_reads_an_empty_environ_value_as_none() -> None:
     environ = {"LIMIT": ""}
 
@@ -348,10 +375,29 @@ def test_get_float_rejects_a_value_above_the_maximum() -> None:
     assert expected_text in str(excinfo.value), "the error does not name the maximum"
 
 
-def test_log_level_reader_warns_and_falls_back_to_info() -> None:
-    expected_get_log_level = "INFO"
+def test_get_log_level_rejects_an_unknown_level() -> None:
     environ = {"LOG_LEVEL": "verbose"}
-    with pytest.warns(RuntimeWarning, match="Falling back to INFO"):
-        level = env_readers.get_log_level(environ=environ)
+    expected_text = "LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR or CRITICAL"
 
-    assert level == expected_get_log_level, "an unknown level does not fall back"
+    with pytest.raises(ValueError, match=re.escape(expected_text)) as excinfo:
+        env_readers.get_log_level(environ=environ)
+
+    assert expected_text in str(excinfo.value), "an unknown level is accepted"
+
+
+def test_get_log_level_reads_a_blank_value_as_info() -> None:
+    environ = {"LOG_LEVEL": " \t"}
+    expected_level = "INFO"
+
+    level = env_readers.get_log_level(environ=environ)
+
+    assert level == expected_level, "a blank level does not fall back to INFO"
+
+
+def test_get_log_level_reads_a_lowercase_level() -> None:
+    environ = {"LOG_LEVEL": " warning "}
+    expected_level = "WARNING"
+
+    level = env_readers.get_log_level(environ=environ)
+
+    assert level == expected_level, "a lowercase level is not normalized"

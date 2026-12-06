@@ -42,7 +42,8 @@ def _invalid_environ() -> dict[str, str]:
         "LLM_TEMPERATURE": "nan",
         "LLM_TOP_P": "2",
         "LLM_TOKEN_COUNTING": "unknown",
-        "DATABASE_PATH": " ",
+        "LOG_LEVEL": "verbose",
+        "TRANSCRIPTION_BASE_URL": "127.0.0.1:8000",
     }
 
 
@@ -99,6 +100,38 @@ def test_load_settings_disables_the_backends_when_no_url_is_configured(
     settings = load_settings(environ)
     actual = getattr(settings, attribute)
     assert actual == expected, f"{attribute} is not the disabled default"
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "expected"),
+    [
+        ("LOG_LEVEL", "", "INFO"),
+        ("LLM_BASE_URL", "", "http://127.0.0.1:8080/v1"),
+        ("LLM_API_KEY", " ", "not-needed"),
+        ("LLM_MODEL", "", "local-model"),
+        ("LLM_TEMPERATURE", "", 0.7),
+        ("LLM_TOP_P", "\t", 0.9),
+        ("LLM_MAX_TOKENS", "", 2048),
+        ("LLM_TIMEOUT", "", 300),
+        ("LLM_TOKEN_COUNTING", " ", "auto"),
+        ("LLM_MAX_CONCURRENT_GENERATIONS", "", 1),
+        ("MAX_STORED_EXCHANGES", "", 2000),
+        ("DATABASE_PATH", "  ", "/srv/obormot-test/data/bot.db"),
+        ("TRANSCRIPTION_TIMEOUT", "", 180),
+        ("DOCUMENT_TIMEOUT", " ", 300),
+    ],
+)
+def test_load_settings_uses_the_default_for_an_empty_setting(
+    name: str, value: str, expected: object
+) -> None:
+    environ = {
+        "SUPERVISOR_ID": "9",
+        "BOT_OBORMOT_HOME": "/srv/obormot-test",
+        name: value,
+    }
+    settings = load_settings(environ)
+    actual = getattr(settings, name)
+    assert actual == expected, f"an empty {name} does not take the default"
 
 
 @pytest.mark.parametrize(("maximum", "expected"), [("11", 11), ("47", 30)])
@@ -194,7 +227,11 @@ def test_load_settings_prefers_a_set_new_name_over_the_deprecated_one(
         ("LLM_MAX_CONCURRENT_GENERATIONS", "0"),
         ("MAX_HISTORY_EXCHANGES", "invalid"),
         ("MAX_STORED_EXCHANGES", "0"),
-        ("DATABASE_PATH", "   "),
+        ("LOG_LEVEL", "verbose"),
+        ("LLM_BASE_URL", "127.0.0.1:8080/v1"),
+        ("TRANSCRIPTION_BASE_URL", "127.0.0.1:8000"),
+        ("DOCUMENT_BASE_URL", "ftp://docs.lan"),
+        ("AUDIODOC_URL", "audiodoc.lan:8000"),
         ("TRANSCRIPTION_TIMEOUT", "invalid"),
         ("DOCUMENT_TIMEOUT", "invalid"),
         ("AUDIODOC_AUDIO_TIMEOUT", "invalid"),

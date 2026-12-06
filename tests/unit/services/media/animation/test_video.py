@@ -241,3 +241,35 @@ def test_extract_video_bounds_the_frames_in_the_filter_script(
 ) -> None:
     tools = _extract(monkeypatch)
     assert fragment in tools.filter_scripts[0], f"the filter must contain {fragment}"
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["stream=width,height", "format=duration", "-filter_script:v"],
+    ids=["size-probe", "duration-probe", "ffmpeg"],
+)
+def test_extract_video_escapes_the_output_of_a_failed_tool(
+    monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    stderr = b"Invalid data found\n\x1b[2Kdecoder gave up"
+    _install(monkeypatch, FakeVideoTools(failing=step, stderr=stderr))
+    with pytest.raises(RuntimeError) as error:
+        video.extract_video(WEBM_HEAD + b"damaged-cluster")
+    expected = r"Invalid data found\n?[2Kdecoder gave up"
+    assert str(error.value).endswith(expected), "the tool output is not escaped"
+
+
+@pytest.mark.parametrize(
+    "step",
+    ["stream=width,height", "format=duration", "-filter_script:v"],
+    ids=["size-probe", "duration-probe", "ffmpeg"],
+)
+def test_extract_video_truncates_the_output_of_a_failed_tool(
+    monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    stderr = b"moov atom not found; " * 400
+    _install(monkeypatch, FakeVideoTools(failing=step, stderr=stderr))
+    with pytest.raises(RuntimeError) as error:
+        video.extract_video(WEBM_HEAD + b"truncated-moov")
+    limit = 400
+    assert len(str(error.value)) < limit, "the tool output is not truncated"

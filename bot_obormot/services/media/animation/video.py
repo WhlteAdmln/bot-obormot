@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image
 
 from bot_obormot.common.process import run_program
+from bot_obormot.common.text import log_safe
 from bot_obormot.errors import MediaError
 from bot_obormot.services.media.animation.jpeg import image_to_bytes
 from bot_obormot.services.media.animation.limits import (
@@ -68,7 +69,7 @@ def _probe_dimensions(working_directory: Path) -> tuple[int, int]:
     )
 
     if result.returncode != 0:
-        msg = f"ffprobe error: {result.stderr.decode(errors='replace')}"
+        msg = f"ffprobe error: {log_safe(result.stderr.decode(errors='replace'), 300)}"
         raise RuntimeError(msg)
 
     lines = result.stdout.decode(errors="replace").strip().splitlines()
@@ -108,7 +109,7 @@ def _probe_duration(working_directory: Path) -> float:
     )
 
     if probe.returncode != 0:
-        msg = f"ffprobe error: {probe.stderr.decode(errors='replace')}"
+        msg = f"ffprobe error: {log_safe(probe.stderr.decode(errors='replace'), 300)}"
         raise RuntimeError(msg)
 
     duration_text = probe.stdout.decode().strip()
@@ -171,7 +172,7 @@ def _run_ffmpeg(working_directory: Path) -> None:
     )
 
     if result.returncode != 0:
-        msg = f"ffmpeg error: {result.stderr.decode(errors='replace')}"
+        msg = f"ffmpeg error: {log_safe(result.stderr.decode(errors='replace'), 300)}"
         raise RuntimeError(msg)
 
 

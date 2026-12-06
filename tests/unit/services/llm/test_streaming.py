@@ -465,6 +465,44 @@ async def test_stream_unlimited_logs_the_malformed_chunk(
     assert expected_log in caplog.text, "the log does not name the malformed chunk"
 
 
+async def _stream_invalid_chunk(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    chunk: bytes,
+) -> None:
+    client = _client_with_lines(
+        monkeypatch,
+        [
+            b"data: " + chunk + b"\n",
+            b'data: {"choices":[{"delta":{"content":"kept"}}]}\n',
+            b"data: [DONE]\n",
+        ],
+    )
+    with caplog.at_level(logging.WARNING, logger="bot_obormot.services.llm.streaming"):
+        await collect(stream_unlimited(client, []))
+
+
+@pytest.mark.asyncio
+async def test_stream_unlimited_logs_an_invalid_chunk_escaped(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    chunk = b'{"choices": \x1b[31m broken'
+    await _stream_invalid_chunk(monkeypatch, caplog, chunk)
+    expected_log = 'Invalid LLM stream chunk: {"choices": ?[31m broken'
+    assert expected_log in caplog.text, "the invalid chunk is not escaped"
+
+
+@pytest.mark.asyncio
+async def test_stream_unlimited_truncates_a_long_invalid_chunk(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    chunk = b'{"partial": "' + b"lorem ipsum dolor " * 300
+    await _stream_invalid_chunk(monkeypatch, caplog, chunk)
+    longest = max(len(record.getMessage()) for record in caplog.records)
+    limit = 400
+    assert longest < limit, "the invalid chunk is not truncated"
+
+
 async def _reasoning_pieces(monkeypatch: pytest.MonkeyPatch, delta: str) -> list[str]:
     client = _client_with_lines(
         monkeypatch,

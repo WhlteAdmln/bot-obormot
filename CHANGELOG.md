@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#363](https://github.com/WhlteAdmln/bot-obormot/issues/363) The error output of ffprobe and ffmpeg and an invalid LLM stream chunk are escaped and cut to 300 characters before they reach the log.
 - [#451](https://github.com/WhlteAdmln/bot-obormot/issues/451) A message exchange cancelled while it saves an image waits for the write to end and removes the file before the cancellation propagates.
 - [#450](https://github.com/WhlteAdmln/bot-obormot/issues/450) A message exchange cancelled while it starts its transaction ends that transaction before the cancellation propagates, and a transaction it did not open stays untouched.
 - [#362](https://github.com/WhlteAdmln/bot-obormot/issues/362) A database write cancelled midway, for example at shutdown, rolls back its transaction and removes the images it saved before the cancellation propagates.

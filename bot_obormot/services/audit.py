@@ -6,6 +6,7 @@
 import logging
 
 audit_logger = logging.getLogger("bot_obormot.audit")
+audit_logger.setLevel(logging.INFO)
 
 
 def audit(

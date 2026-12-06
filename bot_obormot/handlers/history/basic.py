@@ -11,6 +11,7 @@ from aiogram.types import Message
 from bot_obormot.handlers.history import texts
 from bot_obormot.handlers.prompt.handler import send_prompt_status
 from bot_obormot.services.chat.locks import UserLocks
+from bot_obormot.services.chat.pipeline import MAX_CONTEXT_EXCHANGES
 from bot_obormot.services.database import Database
 from bot_obormot.settings import Settings
 
@@ -59,13 +60,19 @@ async def show_history_limit(
     user_id = message.from_user.id
     current_limit = await database.get_history_limit(user_id)
 
+    note = (
+        texts.HISTORY_CONTEXT_NOTE.format(max_context_exchanges=MAX_CONTEXT_EXCHANGES)
+        if current_limit > MAX_CONTEXT_EXCHANGES
+        else ""
+    )
     await send_prompt_status(
         message,
         state,
         texts.HISTORY_LIMIT_STATUS.format(
             current_limit=current_limit,
             default_limit=settings.DEFAULT_HISTORY_EXCHANGES,
-        ),
+        )
+        + note,
     )
 
 

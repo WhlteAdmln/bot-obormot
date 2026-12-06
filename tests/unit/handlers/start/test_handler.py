@@ -3,12 +3,15 @@
 
 """Tests for start handler."""
 
+from dataclasses import fields
+
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.methods import (
     SetMyCommands,
 )
 
+from bot_obormot.services.capabilities import Capabilities
 from tests.support.dispatcher import (
     ADMIN_ID,
     SUPERVISOR_ID,
@@ -17,6 +20,7 @@ from tests.support.dispatcher import (
     feed_command,
     sent_texts,
 )
+from tests.support.settings import make_settings
 from tests.support.telegram import (
     FakeTelegramSession,
     make_message,
@@ -370,3 +374,128 @@ async def test_start_help_explains_ban_commands_to_admins(
     session = await feed_command(dispatcher_runtime, admin_id, "/start")
 
     assert expected_line in sent_texts(session)[0], "help misses a ban command"
+
+
+async def _start_with(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    capabilities: Capabilities,
+    user_id: int,
+) -> str:
+    """Send a start command with the given capabilities and return the reply."""
+    dispatcher, _bot, _session = dispatcher_runtime
+    dispatcher.workflow_data["capabilities"] = capabilities
+    session = await feed_command(dispatcher_runtime, user_id, "/start")
+    return sent_texts(session)[0]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("flag", "line"),
+    [
+        ("audio", "🎤 Распознавать голосовые сообщения и аудио."),
+        ("video", "🎬 Анализировать видео."),
+        ("video", "🎞 Обрабатывать GIF и видеостикеры."),
+        ("animated_stickers", "🎞 Обрабатывать анимированные стикеры."),
+        ("documents", "📄 Читать документы PDF, DOCX, XLSX, PPTX и другие форматы."),
+        ("documents", "🔍 Распознавать текст в сканированных документах."),
+    ],
+)
+async def test_start_lists_a_capability_that_is_enabled(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    flag: str,
+    line: str,
+) -> None:
+    access_database.admin_ids = set()
+    capabilities = Capabilities(
+        **{field.name: field.name == flag for field in fields(Capabilities)}
+    )
+    text = await _start_with(dispatcher_runtime, capabilities, USER_ID + 31)
+    assert line in text, f"start hides the enabled {flag} capability"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("flag", "line"),
+    [
+        ("audio", "голосовые сообщения"),
+        ("video", "Анализировать видео"),
+        ("video", "GIF"),
+        ("animated_stickers", "анимированные стикеры"),
+        ("documents", "Читать документы"),
+        ("documents", "сканированных документах"),
+    ],
+)
+async def test_start_omits_a_capability_that_is_disabled(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    flag: str,
+    line: str,
+) -> None:
+    access_database.admin_ids = set()
+    capabilities = Capabilities(
+        **{field.name: field.name != flag for field in fields(Capabilities)}
+    )
+    text = await _start_with(dispatcher_runtime, capabilities, USER_ID + 32)
+    assert line not in text, f"start lists the disabled {flag} capability"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "line",
+    [
+        "💬 Общаться с помощью локальной языковой модели.",
+        "🖼 Анализировать фотографии и изображения.",
+    ],
+)
+async def test_start_lists_chat_and_images_without_optional_capabilities(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    line: str,
+) -> None:
+    access_database.admin_ids = set()
+    capabilities = Capabilities(
+        audio=False, documents=False, video=False, animated_stickers=False
+    )
+    text = await _start_with(dispatcher_runtime, capabilities, USER_ID + 33)
+    assert line in text, "start hides a capability that needs no option"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("maximum", [1000, 101])
+async def test_start_admin_help_mentions_the_context_cap_below_the_maximum(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    maximum: int,
+) -> None:
+    access_database.admin_ids = {ADMIN_ID + 34}
+    dispatcher, _bot, _session = dispatcher_runtime
+    dispatcher.workflow_data["settings"] = make_settings(
+        SUPERVISOR_ID=SUPERVISOR_ID, ALLOW_ALL_USERS=True, MAX_HISTORY_EXCHANGES=maximum
+    )
+    capabilities = Capabilities(
+        audio=True, documents=False, video=True, animated_stickers=False
+    )
+    text = await _start_with(dispatcher_runtime, capabilities, ADMIN_ID + 34)
+    note = f"(до {maximum}; модели отправляются только последние 100 обменов)"
+    assert note in text, "the admin help hides the context cap"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("maximum", [100, 45])
+async def test_start_admin_help_omits_the_context_cap_above_the_maximum(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    maximum: int,
+) -> None:
+    access_database.admin_ids = {ADMIN_ID + 35}
+    dispatcher, _bot, _session = dispatcher_runtime
+    dispatcher.workflow_data["settings"] = make_settings(
+        SUPERVISOR_ID=SUPERVISOR_ID, ALLOW_ALL_USERS=True, MAX_HISTORY_EXCHANGES=maximum
+    )
+    capabilities = Capabilities(
+        audio=False, documents=True, video=False, animated_stickers=True
+    )
+    text = await _start_with(dispatcher_runtime, capabilities, ADMIN_ID + 35)
+    note = f"изменить свой лимит (до {maximum})\n"
+    assert note in text, "the admin help mentions a cap that does not apply"

@@ -14,8 +14,10 @@ from aiogram.methods import GetMe, SetMySettings
 from aiogram.types import Chat, Message, MessageGenerationStopped, Update, User
 
 from bot_obormot.app.routers import configure_dispatcher
+from bot_obormot.services.capabilities import Capabilities, detect_capabilities
 from tests.support.chat_handler import RecordingAggregator
 from tests.support.dispatcher import SETTINGS, USER_ID, AccessDatabase
+from tests.support.settings import make_settings
 from tests.support.telegram import (
     FakeTelegramSession,
     make_bot_info,
@@ -204,3 +206,23 @@ async def test_configured_dispatcher_ignores_a_stopped_generation_outside_privat
     )
     expected = 0
     assert access_database.scenario.lookups == expected, "a group stop was processed"
+
+
+def test_configured_dispatcher_keeps_the_given_capabilities() -> None:
+    capabilities = Capabilities(
+        audio=True, documents=False, video=True, animated_stickers=False
+    )
+    dispatcher = configure_dispatcher(
+        Dispatcher(storage=MemoryStorage(), capabilities=capabilities), SETTINGS
+    )
+    assert dispatcher.workflow_data["capabilities"] is capabilities, (
+        "the given capabilities were replaced"
+    )
+
+
+def test_configured_dispatcher_detects_the_capabilities_by_default() -> None:
+    settings = make_settings(TRANSCRIPTION_BASE_URL="http://10.9.8.7:5000")
+    dispatcher = configure_dispatcher(Dispatcher(storage=MemoryStorage()), settings)
+    assert dispatcher.workflow_data["capabilities"] == detect_capabilities(settings), (
+        "the dispatcher does not hold the detected capabilities"
+    )

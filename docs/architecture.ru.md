@@ -50,7 +50,7 @@ flowchart LR
 
 ### Пакеты обработчиков
 
-- `bot_obormot/handlers/start/` — `/start`, персональное меню команд и справка.
+- `bot_obormot/handlers/start/` — `/start`, персональное меню команд и справка. Справка перечисляет возможности, которые `bot_obormot/services/capabilities.py` определяет один раз, когда `bot_obormot/app/routers.py` настраивает диспетчер: аудио и документы — по их базовым URL, видео, GIF и видеостикеры — по наличию `ffmpeg` и `ffprobe` в `PATH`, анимированные стикеры — по наличию `rlottie-python`.
 - `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. Пакет `handler/` регистрирует их на одном роутере; `access.py` содержит проверки прав, `health.py` — проверку состояния, `admins.py` — управление администраторами, `bans.py` — блокировки.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel` и FSM-обработка системного промпта.

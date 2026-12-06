@@ -17,6 +17,8 @@ from aiogram.types import (
 
 from bot_obormot.fsm.keys import WELCOME_MESSAGE_KEY
 from bot_obormot.handlers.start import texts
+from bot_obormot.services.capabilities import Capabilities
+from bot_obormot.services.chat.pipeline import MAX_CONTEXT_EXCHANGES
 from bot_obormot.services.database import Database
 from bot_obormot.settings import Settings
 
@@ -82,22 +84,56 @@ def _build_commands(*, is_admin: bool, is_supervisor: bool) -> list[BotCommand]:
     return commands
 
 
+def _build_capabilities_text(capabilities: Capabilities) -> str:
+    """List what the bot can handle with the enabled capabilities."""
+    lines = (
+        (True, texts.CHAT_CAPABILITY),
+        (capabilities.audio, texts.AUDIO_CAPABILITY),
+        (True, texts.IMAGE_CAPABILITY),
+        (capabilities.video, texts.VIDEO_CAPABILITY),
+        (capabilities.video, texts.ANIMATION_CAPABILITY),
+        (capabilities.animated_stickers, texts.ANIMATED_STICKER_CAPABILITY),
+        (capabilities.documents, texts.DOCUMENT_CAPABILITY),
+        (capabilities.documents, texts.SCAN_CAPABILITY),
+    )
+    return (
+        texts.CAPABILITIES_TITLE
+        + "".join(line for enabled, line in lines if enabled)
+        + texts.CAPABILITIES_ENDING
+    )
+
+
+def _build_admin_help(settings: Settings) -> str:
+    """Compose the administrator help with the reachable history limit."""
+    note = (
+        texts.CONTEXT_LIMIT_NOTE.format(max_context_exchanges=MAX_CONTEXT_EXCHANGES)
+        if settings.MAX_HISTORY_EXCHANGES > MAX_CONTEXT_EXCHANGES
+        else ""
+    )
+    return texts.ADMIN_HELP_MESSAGE.format(
+        max_history_exchanges=settings.MAX_HISTORY_EXCHANGES,
+        context_note=note,
+    )
+
+
 def _build_welcome_text(
-    settings: Settings, *, is_admin: bool, is_supervisor: bool
+    settings: Settings,
+    capabilities: Capabilities,
+    *,
+    is_admin: bool,
+    is_supervisor: bool,
 ) -> str:
     """Compose the welcome message for the user's role."""
     text = texts.WELCOME_MESSAGE
 
     if is_admin:
-        text += texts.ADMIN_HELP_MESSAGE.format(
-            max_history_exchanges=settings.MAX_HISTORY_EXCHANGES,
-        )
+        text += _build_admin_help(settings)
 
     # Only the supervisor can see administrator management commands.
     if is_supervisor:
         text += texts.SUPERVISOR_HELP_MESSAGE
 
-    return text + texts.CAPABILITIES_MESSAGE
+    return text + _build_capabilities_text(capabilities)
 
 
 async def cmd_start(
@@ -105,6 +141,7 @@ async def cmd_start(
     state: FSMContext,
     settings: Settings,
     database: Database,
+    capabilities: Capabilities,
 ) -> None:
     """Registers the command menu for the user and sends the welcome message."""
     if message.from_user is None:
@@ -120,7 +157,9 @@ async def cmd_start(
         scope=BotCommandScopeChat(chat_id=message.chat.id),
     )
 
-    text = _build_welcome_text(settings, is_admin=is_admin, is_supervisor=is_supervisor)
+    text = _build_welcome_text(
+        settings, capabilities, is_admin=is_admin, is_supervisor=is_supervisor
+    )
     response = await message.answer(text)
 
     data: dict[str, int] = {WELCOME_MESSAGE_KEY: response.message_id}

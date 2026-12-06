@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#357](https://github.com/WhlteAdmln/bot-obormot/issues/357) Audit records of administrator actions are written whatever `LOG_LEVEL` is, so `WARNING` and above no longer drop them.
 - [#356](https://github.com/WhlteAdmln/bot-obormot/issues/356) An empty setting takes its default, and `config check`, `doctor` and the bot reject a base URL without an `http` or `https` scheme and a host and an unknown `LOG_LEVEL` instead of accepting them.
 - [#355](https://github.com/WhlteAdmln/bot-obormot/issues/355) A missing `--env-file` and an unreadable environment file stop `run` and `config check` with a one-line error, `doctor` checks every environment file the bot loads and takes `--env-file`, and `init` names a home that is not a directory.
 - [#354](https://github.com/WhlteAdmln/bot-obormot/issues/354) A document of up to 8,028 characters is accepted with any caption and the too-long text names this limit, a document without text gets its own answer, and an unreadable backend response is no longer logged with an invented HTTP status.

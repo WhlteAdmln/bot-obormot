@@ -7,6 +7,8 @@ import asyncio
 from collections.abc import Callable
 from typing import TypeVar
 
+from bot_obormot.common.threads import run_to_end
+
 _T = TypeVar("_T")
 
 
@@ -17,15 +19,8 @@ async def run_limited(
 ) -> _T:
     """Run ``func`` in a thread while holding one slot of ``semaphore``.
 
-    A thread cannot be cancelled, so a cancelled caller keeps the slot until the
-    thread has finished; the semaphore therefore never under-counts running work.
+    A cancelled caller keeps the slot until the thread has finished; the semaphore
+    therefore never under-counts running work.
     """
     async with semaphore:
-        task = asyncio.create_task(asyncio.to_thread(func, *args))
-        try:
-            return await asyncio.shield(task)
-        except asyncio.CancelledError:
-            try:
-                await task
-            finally:
-                raise
+        return await run_to_end(func, *args)

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import aiosqlite
 
+from bot_obormot.common.threads import run_to_end
 from bot_obormot.errors import DatabaseError, MediaError
 from bot_obormot.services.database.files.image_storage import delete_image, save_image
 from bot_obormot.services.media.texts import MEDIA_FILE_NOT_SAVED
@@ -124,7 +125,7 @@ async def _save_and_persist(
         filename = f"{uuid.uuid4().hex}.jpg"
         image_path = context.images_dir / filename
         saved_files.append(image_path)
-        await asyncio.to_thread(save_image, image_path, image_data)
+        await run_to_end(save_image, image_path, image_data)
 
     await _persist_exchange(
         context,

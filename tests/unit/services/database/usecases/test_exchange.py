@@ -4,6 +4,7 @@
 """Tests for usecases exchange."""
 
 import asyncio
+import threading
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -134,6 +135,39 @@ async def _cancel_exchange_during_begin(
         task.cancel()
         await asyncio.wait_for(asyncio.wait([task]), 1)
     await asyncio.wait_for(test_db.connection.execute("SELECT 1"), 1)
+    return task
+
+
+async def _cancel_exchange_during_image_save(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> "asyncio.Task[None]":
+    """Cancel an exchange while its image is written, then let the write finish."""
+    started = threading.Event()
+    release = threading.Event()
+    written = threading.Event()
+    original = exchange_usecase.save_image
+
+    def blocked_save(image_path: Path, image_data: bytes) -> None:
+        started.set()
+        release.wait(timeout=5)
+        original(image_path, image_data)
+        written.set()
+
+    monkeypatch.setattr(exchange_usecase, "save_image", blocked_save)
+    task = asyncio.create_task(
+        test_db.add_exchange(
+            USER_ID,
+            "Сохранишь до отмены?",
+            "Не уверен",
+            media=[b"slow-jpeg-bytes"],
+        )
+    )
+    await asyncio.to_thread(started.wait, 1)
+    task.cancel()
+    await asyncio.wait({task}, timeout=0.05)
+    release.set()
+    await asyncio.wait_for(asyncio.wait([task]), 1)
+    await asyncio.to_thread(written.wait, 1)
     return task
 
 
@@ -312,3 +346,24 @@ async def test_add_exchange_propagates_the_cancellation_during_begin(
     task = await _cancel_exchange_during_begin(test_db, monkeypatch)
     cancelled = task.cancelled()
     assert cancelled is True, "the cancellation during BEGIN was swallowed"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_removes_an_image_written_after_cancellation(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _cancel_exchange_during_image_save(test_db, monkeypatch)
+    expected_empty: list[Path] = []
+    images = list(test_db.images_dir.iterdir())
+    assert images == expected_empty, "an image written after cancellation stayed"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_propagates_the_cancellation_during_image_save(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    task = await _cancel_exchange_during_image_save(test_db, monkeypatch)
+    cancelled = task.cancelled()
+    assert cancelled is True, "the cancellation during the image save was swallowed"

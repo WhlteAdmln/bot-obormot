@@ -19,6 +19,7 @@ from bot_obormot.middlewares.temporary_messages import (
 from bot_obormot.middlewares.throttle import ThrottleMiddleware
 from bot_obormot.middlewares.turn_release import TurnReleaseMiddleware
 from bot_obormot.services.arrival import ArrivalOrder
+from bot_obormot.services.capabilities import detect_capabilities
 from bot_obormot.services.chat.aggregation import (
     MESSAGE_AGGREGATION_WINDOW,
     MediaGroupCollector,
@@ -44,6 +45,8 @@ def configure_dispatcher(
     if settings is None:
         settings = get_settings()
     dispatcher.workflow_data["settings"] = settings
+    if dispatcher.workflow_data.get("capabilities") is None:
+        dispatcher.workflow_data["capabilities"] = detect_capabilities(settings)
     if llm_client is not None:
         dispatcher.workflow_data["llm_client"] = llm_client
     if message_aggregator is None:

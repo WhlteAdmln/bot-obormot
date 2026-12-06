@@ -7,6 +7,8 @@ HISTORY_CLEARED = "🧹 История диалога очищена."
 USER_DATA_DELETED = "🧹 Все твои данные удалены."
 HISTORY_LIMIT_STATUS = """📚 Твой лимит истории: {current_limit} полных обменов.
 Стандартный лимит: {default_limit}."""
+HISTORY_CONTEXT_NOTE = """
+Модели отправляются только последние {max_context_exchanges} обменов."""
 
 OWN_LIMIT_INTEGER_REQUIRED = """⚠️ Укажи целое число.
 Пример: /history_limit 20"""

@@ -50,7 +50,7 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 
 ### Handler packages
 
-- `bot_obormot/handlers/start/` — `/start`, per-chat command menu, and help text.
+- `bot_obormot/handlers/start/` — `/start`, per-chat command menu, and help text. The help lists the capabilities that `bot_obormot/services/capabilities.py` detects once, when `bot_obormot/app/routers.py` configures the dispatcher: audio and documents by their base URLs, video, GIF and video stickers by `ffmpeg` and `ffprobe` on `PATH`, and animated stickers by `rlottie-python`.
 - `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. The `handler/` package registers them on one router; `access.py` holds the permission checks, `health.py` the health check, `admins.py` the administrator management and `bans.py` the bans.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`, and prompt FSM handling.

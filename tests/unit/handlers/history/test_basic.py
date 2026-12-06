@@ -63,7 +63,9 @@ async def test_handlers_ignore_messages_without_sender(
     database = SimpleNamespace()
     settings = make_settings()
 
-    if handler in (cmd_start, show_history_limit):
+    if handler is cmd_start:
+        await handler(message, state, settings, database, SimpleNamespace())
+    elif handler is show_history_limit:
         await handler(message, state, settings, database)
     elif handler in (cmd_forget_me, cmd_history_clear):
         await handler(message, state, database, UserLocks())
@@ -254,3 +256,31 @@ async def test_denied_history_command_does_not_read_the_limit(
 
     limit = access_database.history_limits.get(user_id)
     assert limit is None, "a denied user got a history limit"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit", [101, 640])
+async def test_history_mentions_the_context_cap_for_a_larger_limit(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    limit: int,
+) -> None:
+    access_database.history_limits[HISTORY_USER_ID + 31] = limit
+    session = await feed_command(dispatcher_runtime, HISTORY_USER_ID + 31, "/history")
+    note = "Модели отправляются только последние 100 обменов."
+    assert note in sent_texts(session)[0], "history hides the context cap"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("limit", [100, 23])
+async def test_history_omits_the_context_cap_for_a_smaller_limit(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    limit: int,
+) -> None:
+    access_database.history_limits[HISTORY_USER_ID + 32] = limit
+    session = await feed_command(dispatcher_runtime, HISTORY_USER_ID + 32, "/history")
+    note = "Модели отправляются"
+    assert note not in sent_texts(session)[0], (
+        "history mentions a cap that does not apply"
+    )

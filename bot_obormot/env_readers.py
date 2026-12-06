@@ -4,7 +4,6 @@
 import io
 import math
 import os
-import warnings
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -117,9 +116,13 @@ def get_int(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> int:
-    """Read an integer setting and enforce its lower bound."""
+    """Read an integer setting and enforce its lower bound.
+
+    A missing or blank value takes the default text.
+    """
     source = os.environ if environ is None else environ
-    value = source.get(name, default)
+    value = source.get(name, "")
+    value = value if value.strip() else default
 
     try:
         result = int(value)
@@ -170,9 +173,13 @@ def get_float(
     *,
     environ: Mapping[str, str] | None = None,
 ) -> float:
-    """Read a finite float setting and enforce optional bounds."""
+    """Read a finite float setting and enforce optional bounds.
+
+    A missing or blank value takes the default text.
+    """
     source = os.environ if environ is None else environ
-    value = source.get(name, default)
+    value = source.get(name, "")
+    value = value if value.strip() else default
 
     try:
         result = float(value)
@@ -199,20 +206,15 @@ def get_float(
 
 
 def get_log_level(*, environ: Mapping[str, str] | None = None) -> str:
-    """Return a valid logging level, defaulting to INFO for invalid values."""
+    """Return the logging level; a missing or blank value means INFO."""
     source = os.environ if environ is None else environ
-    value = source.get("LOG_LEVEL", "INFO").strip().upper()
-
-    allowed_levels = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-    if value not in allowed_levels:
-        warnings.warn(
-            f"Invalid LOG_LEVEL={value!r}. Falling back to INFO.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        return "INFO"
-
-    return value
+    value = source.get("LOG_LEVEL", "")
+    level = value.strip().upper() or "INFO"
+    if level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+        message = "Setting LOG_LEVEL must be DEBUG, INFO, WARNING, ERROR or CRITICAL."
+        message += f" Got: {value!r}"
+        raise ValueError(message)
+    return level
 
 
 def parse_ids(name: str, *, environ: Mapping[str, str] | None = None) -> set[int]:

@@ -4,14 +4,25 @@
 """Typed environment readers that collect validation errors."""
 
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
 from bot_obormot.env_readers import (
     get_bool,
     get_float,
     get_int,
+    get_log_level,
     get_optional_int,
     parse_ids,
 )
+
+
+def _is_http_url(value: str) -> bool:
+    """Return whether the value is an http or https URL with a host."""
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return False
+    return parts.scheme in {"http", "https"} and bool(parts.hostname)
 
 
 class EnvironmentReader:
@@ -30,11 +41,37 @@ class EnvironmentReader:
         strip: bool = False,
         lower: bool = False,
     ) -> str:
-        """Return a string value, optionally stripped and lowercased."""
-        value = self.environ.get(name, default)
+        """Return a string value, optionally stripped and lowercased.
+
+        A missing or blank value takes the default.
+        """
+        value = self.environ.get(name, "")
+        value = value if value.strip() else default
         if strip:
             value = value.strip()
         return value.lower() if lower else value
+
+    def read_url(self, name: str, default: str, *, strip: bool = False) -> str:
+        """Return a base URL without trailing slashes or the default after an error.
+
+        An empty URL is kept, since it disables the feature that uses it.
+        """
+        value = self.read_str(name, default, strip=strip).rstrip("/")
+        if value and not _is_http_url(value):
+            self.errors.append(
+                f"Setting {name} must be an http or https URL with a host."
+                f" Got: {value!r}"
+            )
+            return default
+        return value
+
+    def read_log_level(self, default: str) -> str:
+        """Return the logging level or the default after recording an error."""
+        try:
+            return get_log_level(environ=self.environ)
+        except ValueError as error:
+            self.errors.append(str(error))
+            return default
 
     def read_bool(self, name: str, *, default: bool) -> bool:
         """Return a boolean value or the default after recording an error."""

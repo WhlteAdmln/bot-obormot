@@ -17,8 +17,7 @@ an `.env` file that cannot be read are configuration errors.
 
 ## Settings
 
-Required settings are `BOT_TOKEN` and `SUPERVISOR_ID`. Every other setting has a
-default.
+Required settings are `BOT_TOKEN` and `SUPERVISOR_ID`. Every other setting has a default, and an empty value takes it. A base URL needs an `http` or `https` scheme and a host.
 
 ### Telegram and access
 
@@ -28,7 +27,7 @@ default.
 | `SUPERVISOR_ID` | none | Numeric Telegram ID of the owner. Required. The supervisor is always allowed and manages the administrators with `/admin_add` and `/admin_remove`; they are stored in SQLite. |
 | `ALLOWED_USERS` | empty | Comma-separated positive IDs of a static allowlist. An empty value does not make the bot public. |
 | `ALLOW_ALL_USERS` | `false` | Set to `true` only to allow every user who is not blocked. |
-| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`. |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`; any other value is a configuration error. |
 | `DATABASE_PATH` | `data/bot.db` | SQLite database path, relative to the home directory. The Docker image and `compose.yaml` set it to `/data/bot.db` in the container environment, which wins over `.env`, so the value in `.env` has no effect there. |
 
 `ADMIN_IDS` is no longer read. When it is still set, the bot and `bot-obormot config check` warn that it is ignored; administrators that are already stored in SQLite stay.

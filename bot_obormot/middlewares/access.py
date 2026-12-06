@@ -7,7 +7,6 @@ import time
 from typing import TYPE_CHECKING
 
 from aiogram import BaseMiddleware
-from aiogram.enums import ChatType
 from aiogram.types import TelegramObject
 
 from bot_obormot.middlewares.aliases import MiddlewareData, NextHandler
@@ -40,13 +39,7 @@ class AccessMiddleware(BaseMiddleware):
         """Passes the event on only when the sender is allowed to use the bot."""
         user = data.get("event_from_user")
 
-        # Do not process events without a sender.
-        # The bot operates only in private chats.
-        # History and the system prompt belong to the user, not the chat,
-        # so processing group messages could expose them to other people.
-        chat = data.get("event_chat")
-
-        if user is None or (chat is not None and chat.type != ChatType.PRIVATE):
+        if user is None:
             return None
 
         settings: Settings = data["settings"]

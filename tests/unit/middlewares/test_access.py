@@ -9,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram import Bot, Dispatcher
-from aiogram.enums import ChatType
 from aiogram.methods import SetMyCommands
 
 from bot_obormot.handlers.admin.handler import access as admin_access
@@ -46,11 +45,9 @@ def _data(
     user_id: int | None,
     settings: Settings,
     database: FakeAccessDatabase,
-    chat_type: str | None = ChatType.PRIVATE,
 ) -> dict[str, object]:
     return {
         "event_from_user": None if user_id is None else SimpleNamespace(id=user_id),
-        "event_chat": None if chat_type is None else SimpleNamespace(type=chat_type),
         "settings": settings,
         "database": database,
     }
@@ -144,14 +141,13 @@ async def test_dispatcher_sets_no_commands_for_an_outsider(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("user_id", "allowed_users", "allow_all", "admin_ids", "blocked_ids", "chat"),
+    ("user_id", "allowed_users", "allow_all", "admin_ids", "blocked_ids"),
     [
-        (SUPERVISOR_ID, set(), False, set(), set(), ChatType.PRIVATE),
-        (SUPERVISOR_ID, set(), False, set(), {SUPERVISOR_ID}, ChatType.PRIVATE),
-        (ADMIN_ID, {ALLOWED_USER_ID}, False, {ADMIN_ID}, set(), ChatType.PRIVATE),
-        (ALLOWED_USER_ID, {ALLOWED_USER_ID}, False, set(), set(), ChatType.PRIVATE),
-        (OUTSIDER_ID, set(), True, set(), set(), ChatType.PRIVATE),
-        (ALLOWED_USER_ID, {ALLOWED_USER_ID}, False, set(), set(), None),
+        (SUPERVISOR_ID, set(), False, set(), set()),
+        (SUPERVISOR_ID, set(), False, set(), {SUPERVISOR_ID}),
+        (ADMIN_ID, {ALLOWED_USER_ID}, False, {ADMIN_ID}, set()),
+        (ALLOWED_USER_ID, {ALLOWED_USER_ID}, False, set(), set()),
+        (OUTSIDER_ID, set(), True, set(), set()),
     ],
     ids=[
         "supervisor-empty-allowlist",
@@ -159,7 +155,6 @@ async def test_dispatcher_sets_no_commands_for_an_outsider(
         "database-admin",
         "allowlisted",
         "open-access",
-        "no-chat",
     ],
 )
 async def test_passes_the_event_of_a_user_with_access(
@@ -169,12 +164,11 @@ async def test_passes_the_event_of_a_user_with_access(
     allow_all: bool,
     admin_ids: set[int],
     blocked_ids: set[int],
-    chat: str | None,
 ) -> None:
     database = FakeAccessDatabase(admin_ids=admin_ids, blocked_ids=blocked_ids)
     handler = RecordingHandler()
     event = FakeMessage(user_id)
-    data = _data(user_id, _settings(allowed_users, allow_all=allow_all), database, chat)
+    data = _data(user_id, _settings(allowed_users, allow_all=allow_all), database)
     result = await access_module.AccessMiddleware()(handler, event, data)
     expected = ("handled", [event], [])
     actual = (result, handler.events, event.answers)
@@ -222,36 +216,15 @@ async def test_denies_a_user_without_access_with_one_notice(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("user_id", "chat"),
-    [
-        (None, ChatType.PRIVATE),
-        (ALLOWED_USER_ID, ChatType.GROUP),
-        (ALLOWED_USER_ID, ChatType.SUPERGROUP),
-        (ALLOWED_USER_ID, ChatType.CHANNEL),
-        (SUPERVISOR_ID, ChatType.GROUP),
-        (ALLOWED_USER_ID, "unknown_chat_type"),
-    ],
-    ids=[
-        "no-sender",
-        "group",
-        "supergroup",
-        "channel",
-        "supervisor-in-group",
-        "unknown-type",
-    ],
-)
-async def test_drops_silently_before_reading_the_database(
-    user_id: int | None, chat: str
-) -> None:
+async def test_drops_an_event_without_sender_before_reading_the_database() -> None:
     database = FakeAccessDatabase()
     handler = RecordingHandler()
-    event = FakeMessage(user_id)
-    data = _data(user_id, _settings({ALLOWED_USER_ID}), database, chat)
+    event = FakeMessage(None)
+    data = _data(None, _settings({ALLOWED_USER_ID}), database)
     result = await access_module.AccessMiddleware()(handler, event, data)
     expected = (None, [], [], [])
     actual = (result, handler.events, event.answers, database.lookups)
-    assert actual == expected, "an event outside a private chat was processed"
+    assert actual == expected, "an event without sender was processed"
 
 
 @pytest.mark.asyncio

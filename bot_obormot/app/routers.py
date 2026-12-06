@@ -3,7 +3,8 @@
 
 """Register application middleware and root routers."""
 
-from aiogram import Dispatcher
+from aiogram import Dispatcher, F
+from aiogram.enums import ChatType
 
 from bot_obormot.app.dependencies import check_dependencies
 from bot_obormot.app.groups import forbid_groups
@@ -63,6 +64,11 @@ def configure_dispatcher(
         media_slots=MediaSlots(),
     )
 
+    # The bot works only in private chats: history and the system prompt belong
+    # to the user, so a shared chat could expose them to other people. The root
+    # filters drop other chats before the inner middleware counts or checks them.
+    dispatcher.message.filter(F.chat.type == ChatType.PRIVATE)
+    dispatcher.stopped_message_generation.filter(F.chat.type == ChatType.PRIVATE)
     # Record the arrival order before the filters run, free the turns of
     # handlers that do not keep it, then throttle, check access
     # and clean up temporary messages. A stopped answer only checks access.

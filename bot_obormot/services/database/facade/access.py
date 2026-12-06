@@ -11,6 +11,8 @@ from bot_obormot.services.database.repositories import (
 from bot_obormot.services.database.repositories import (
     blocked_users as blocked_users_repository,
 )
+from bot_obormot.services.database.repositories.admins import AdminAddition
+from bot_obormot.services.database.repositories.blocked_users import UserBlock
 
 
 class AccessOperations(DatabaseCore):
@@ -22,10 +24,10 @@ class AccessOperations(DatabaseCore):
         return await admins_repository.get_admin_ids(self._conn)
 
     @handle_database_errors
-    async def add_admin(self, user_id: int) -> bool:
-        """Add a regular administrator."""
+    async def add_admin(self, user_id: int) -> AdminAddition:
+        """Add a regular administrator unless the user is blocked."""
         if user_id == self.settings.SUPERVISOR_ID:
-            return False
+            return AdminAddition.EXISTING
 
         return await admins_repository.add_admin(
             self._conn,
@@ -49,10 +51,10 @@ class AccessOperations(DatabaseCore):
         return await blocked_users_repository.get_blocked_ids(self._conn)
 
     @handle_database_errors
-    async def block_user(self, user_id: int) -> bool:
-        """Block a user, except for the supervisor."""
+    async def block_user(self, user_id: int) -> UserBlock:
+        """Block a user, except for the supervisor and administrators."""
         if user_id == self.settings.SUPERVISOR_ID:
-            return False
+            return UserBlock.PROTECTED
         return await blocked_users_repository.block_user(self._conn, user_id)
 
     @handle_database_errors

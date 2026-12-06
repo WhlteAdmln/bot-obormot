@@ -14,6 +14,7 @@ from aiogram.methods import (
 from aiogram.types import MessageEntity
 
 from bot_obormot.errors import DatabaseError
+from bot_obormot.services.database import AdminAddition, UserBlock
 from tests.support.settings import make_settings
 from tests.support.telegram import (
     FakeTelegramSession,
@@ -164,21 +165,35 @@ class AccessDatabase:
         self.scenario.check("health_check")
         return True
 
-    async def add_admin(self, user_id: int) -> bool:
-        """Record an administrator addition."""
-        return self._change("add_admin", user_id, self.admin_ids.add)
+    async def add_admin(self, user_id: int) -> AdminAddition:
+        """Record an administrator addition, refused for a blocked user."""
+        if user_id in self.blocked_user_ids:
+            self._refuse("add_admin", user_id)
+            return AdminAddition.BLOCKED
+        if self._change("add_admin", user_id, self.admin_ids.add):
+            return AdminAddition.ADDED
+        return AdminAddition.EXISTING
 
     async def remove_admin(self, user_id: int) -> bool:
         """Record an administrator removal."""
         return self._change("remove_admin", user_id, self.admin_ids.discard)
 
-    async def block_user(self, user_id: int) -> bool:
-        """Record a user block."""
-        return self._change("block_user", user_id, self.blocked_user_ids.add)
+    async def block_user(self, user_id: int) -> UserBlock:
+        """Record a user block, refused for an administrator."""
+        if user_id in self.admin_ids:
+            self._refuse("block_user", user_id)
+            return UserBlock.PROTECTED
+        if self._change("block_user", user_id, self.blocked_user_ids.add):
+            return UserBlock.BLOCKED
+        return UserBlock.EXISTING
 
     async def unblock_user(self, user_id: int) -> bool:
         """Record a user unblock."""
         return self._change("unblock_user", user_id, self.blocked_user_ids.discard)
+
+    def _refuse(self, operation: str, user_id: int) -> None:
+        self.scenario.check(operation)
+        self.log.record(operation, user_id)
 
     def _change(
         self,

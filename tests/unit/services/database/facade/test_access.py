@@ -5,7 +5,7 @@
 
 import pytest
 
-from bot_obormot.services.database import Database
+from bot_obormot.services.database import AdminAddition, Database, UserBlock
 
 
 @pytest.mark.asyncio
@@ -19,7 +19,7 @@ async def test_get_admin_ids_is_empty_for_a_new_database(test_db: Database) -> N
 async def test_add_admin_reports_a_new_admin(test_db: Database) -> None:
     user_id = 314159265
     added = await test_db.add_admin(user_id)
-    assert added is True, "a new administrator was not reported as added"
+    assert added is AdminAddition.ADDED, "a new administrator was not reported as added"
 
 
 @pytest.mark.asyncio
@@ -27,7 +27,9 @@ async def test_add_admin_rejects_a_duplicate(test_db: Database) -> None:
     user_id = 271828
     await test_db.add_admin(user_id)
     added_again = await test_db.add_admin(user_id)
-    assert added_again is False, "a duplicate administrator was reported as added"
+    assert added_again is AdminAddition.EXISTING, (
+        "a duplicate administrator was reported as added"
+    )
 
 
 @pytest.mark.asyncio
@@ -76,7 +78,9 @@ async def test_remove_admin_reports_an_already_removed_admin(
 async def test_add_admin_refuses_the_supervisor(test_db: Database) -> None:
     supervisor_id = 999999999
     added = await test_db.add_admin(supervisor_id)
-    assert added is False, "the supervisor was added as an administrator"
+    assert added is AdminAddition.EXISTING, (
+        "the supervisor was added as an administrator"
+    )
 
 
 @pytest.mark.asyncio
@@ -97,7 +101,7 @@ async def test_get_blocked_ids_is_empty_for_a_new_database(test_db: Database) ->
 async def test_block_user_reports_a_new_block(test_db: Database) -> None:
     user_id = 111111211
     blocked = await test_db.block_user(user_id)
-    assert blocked is True, "a new block was not reported"
+    assert blocked is UserBlock.BLOCKED, "a new block was not reported"
 
 
 @pytest.mark.asyncio
@@ -105,7 +109,7 @@ async def test_block_user_rejects_a_duplicate(test_db: Database) -> None:
     user_id = 1618033
     await test_db.block_user(user_id)
     blocked_again = await test_db.block_user(user_id)
-    assert blocked_again is False, "a duplicate block was reported as new"
+    assert blocked_again is UserBlock.EXISTING, "a duplicate block was reported as new"
 
 
 @pytest.mark.asyncio
@@ -121,7 +125,7 @@ async def test_block_user_stores_the_blocked_user(test_db: Database) -> None:
 async def test_block_user_refuses_the_supervisor(test_db: Database) -> None:
     supervisor_id = 999999999
     blocked = await test_db.block_user(supervisor_id)
-    assert blocked is False, "the supervisor was reported as blocked"
+    assert blocked is UserBlock.PROTECTED, "the supervisor was reported as blocked"
 
 
 @pytest.mark.asyncio
@@ -159,3 +163,19 @@ async def test_unblock_user_removes_the_stored_block(test_db: Database) -> None:
     expected_empty: set[int] = set()
     blocked_ids = await test_db.get_blocked_ids()
     assert blocked_ids == expected_empty, "the lifted block is still stored"
+
+
+@pytest.mark.asyncio
+async def test_add_admin_refuses_a_blocked_user(test_db: Database) -> None:
+    user_id = 357913
+    await test_db.block_user(user_id)
+    added = await test_db.add_admin(user_id)
+    assert added is AdminAddition.BLOCKED, "a blocked user was added as administrator"
+
+
+@pytest.mark.asyncio
+async def test_block_user_refuses_an_administrator(test_db: Database) -> None:
+    user_id = 246802
+    await test_db.add_admin(user_id)
+    blocked = await test_db.block_user(user_id)
+    assert blocked is UserBlock.PROTECTED, "an administrator was reported as blocked"

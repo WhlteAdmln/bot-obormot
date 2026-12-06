@@ -10,7 +10,7 @@ from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.admin import texts
 from bot_obormot.handlers.admin.handler.access import audit_denied, is_supervisor
 from bot_obormot.services.audit import audit
-from bot_obormot.services.database import Database
+from bot_obormot.services.database import AdminAddition, Database
 from bot_obormot.settings import Settings
 
 
@@ -109,11 +109,12 @@ async def _add_admin(
         await message.answer(texts.ALREADY_SUPERVISOR)
         return
 
-    if user_id in await database.get_blocked_ids():
+    addition = await database.add_admin(user_id)
+    if addition is AdminAddition.BLOCKED:
         await message.answer(texts.ADMIN_TARGET_BLOCKED.format(user_id=user_id))
         return
 
-    added = await database.add_admin(user_id)
+    added = addition is AdminAddition.ADDED
     audit(
         "admin_add",
         actor_id,

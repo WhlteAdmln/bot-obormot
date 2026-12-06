@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#451](https://github.com/WhlteAdmln/bot-obormot/issues/451) A message exchange cancelled while it saves an image waits for the write to end and removes the file before the cancellation propagates.
 - [#450](https://github.com/WhlteAdmln/bot-obormot/issues/450) A message exchange cancelled while it starts its transaction ends that transaction before the cancellation propagates, and a transaction it did not open stays untouched.
 - [#362](https://github.com/WhlteAdmln/bot-obormot/issues/362) A database write cancelled midway, for example at shutdown, rolls back its transaction and removes the images it saved before the cancellation propagates.
 - [#361](https://github.com/WhlteAdmln/bot-obormot/issues/361) A configuration error, including a `BOT_TOKEN` of an invalid format, ends `run` with exit status 2, and the systemd unit does not restart the bot after this status.

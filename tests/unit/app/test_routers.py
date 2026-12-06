@@ -4,12 +4,14 @@
 """Tests for the dispatcher configuration of middleware and routers."""
 
 import asyncio
+from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
+from aiogram.enums import ChatType
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import GetMe, SetMySettings
-from aiogram.types import Chat, MessageGenerationStopped, Update
+from aiogram.types import Chat, Message, MessageGenerationStopped, Update, User
 
 from bot_obormot.app.routers import configure_dispatcher
 from tests.support.chat_handler import RecordingAggregator
@@ -20,6 +22,19 @@ from tests.support.telegram import (
     make_message,
     make_update,
 )
+
+
+def _shared_chat_update(update_id: int, chat_type: str, text: str) -> Update:
+    return Update(
+        update_id=update_id,
+        message=Message(
+            message_id=update_id,
+            date=datetime(2026, 12, 6, 9, 41, tzinfo=UTC),
+            chat=Chat(id=-1002417730955, type=chat_type),
+            from_user=User(id=USER_ID, is_bot=False, first_name="Участник"),
+            text=text,
+        ),
+    )
 
 
 @pytest.fixture(name="aggregator")
@@ -122,3 +137,70 @@ async def test_configured_dispatcher_forbids_groups_at_startup(
         for request in session.requests
         if isinstance(request, SetMySettings)
     ] == expected, "the startup did not forbid adding the bot to groups"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_configured_dispatcher_keeps_group_messages_out_of_the_rate_limit(
+    dispatcher: Dispatcher,
+    aggregator: RecordingAggregator,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    _, bot, _ = dispatcher_runtime
+    for update_id in range(301, 312):
+        await dispatcher.feed_update(
+            bot,
+            _shared_chat_update(update_id, ChatType.SUPERGROUP, f"флуд №{update_id}"),
+        )
+    private_text = "Личный вопрос после болтовни в группе"
+    await dispatcher.feed_update(
+        bot,
+        make_update(
+            update_id=312,
+            message=make_message(
+                message_id=312, chat_id=USER_ID, user_id=USER_ID, text=private_text
+            ),
+        ),
+    )
+    expected = [private_text]
+    assert aggregator.texts == expected, "group messages used up the private limit"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "chat_type",
+    [ChatType.GROUP, ChatType.SUPERGROUP, ChatType.CHANNEL, "unknown_chat_type"],
+    ids=["group", "supergroup", "channel", "unknown-type"],
+)
+async def test_configured_dispatcher_ignores_shared_chat_messages_before_the_database(
+    dispatcher: Dispatcher,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    access_database: AccessDatabase,
+    chat_type: str,
+) -> None:
+    _, bot, _ = dispatcher_runtime
+    await dispatcher.feed_update(
+        bot, _shared_chat_update(457, chat_type, "Бот, ответь всем здесь!")
+    )
+    expected = 0
+    assert access_database.scenario.lookups == expected, "a shared chat was processed"
+
+
+@pytest.mark.asyncio
+async def test_configured_dispatcher_ignores_a_stopped_generation_outside_private_chat(
+    dispatcher: Dispatcher,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    access_database: AccessDatabase,
+) -> None:
+    _, bot, _ = dispatcher_runtime
+    await dispatcher.feed_update(
+        bot,
+        Update(
+            update_id=62,
+            stopped_message_generation=MessageGenerationStopped(
+                chat=Chat(id=-1003152004417, type="group"), draft_id=5081
+            ),
+        ),
+    )
+    expected = 0
+    assert access_database.scenario.lookups == expected, "a group stop was processed"

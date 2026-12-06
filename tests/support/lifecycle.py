@@ -21,6 +21,7 @@ class FakeRouterDispatcher:
         self.routers: list[object] = []
         self.workflow_data: dict[str, object] = {}
         self.message = SimpleNamespace(
+            filter=lambda *_filters: None,
             middleware=self.middleware_calls.append,
             outer_middleware=self.outer_middleware_calls.append,
         )
@@ -29,8 +30,10 @@ class FakeRouterDispatcher:
 
     @property
     def stopped_message_generation(self) -> SimpleNamespace:
-        """Accept the middleware of stopped generations without recording it."""
-        return SimpleNamespace(middleware=lambda _middleware: None)
+        """Accept the filters and middleware of stopped generations unrecorded."""
+        return SimpleNamespace(
+            filter=lambda *_filters: None, middleware=lambda _middleware: None
+        )
 
     def include_router(self, router: object) -> None:
         """Record an included router."""

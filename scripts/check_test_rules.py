@@ -62,6 +62,7 @@ def _is_module_attribute(node: ast.Attribute, module: str, attribute: str) -> bo
 
 
 def _dotted_name(node: ast.expr) -> str | None:
+    """Return the dotted name of a name or an attribute chain, or ``None``."""
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -121,6 +122,7 @@ def _import_problems(node: ast.AST) -> Iterator[str]:
 
 
 def _attribute_problems(node: ast.Attribute, aliases: dict[str, str]) -> Iterator[str]:
+    """Yield the problems of an attribute access."""
     name = _qualified_name(node, aliases)
     if name in MOCK_MODULES:
         yield f"uses {name}; use a fake from tests/support"
@@ -140,6 +142,7 @@ def _function_problems(node: FunctionNode) -> Iterator[str]:
 
 
 def _call_problems(node: ast.Call) -> Iterator[str]:
+    """Yield the problems of a call, such as a ``usefixtures`` mark of the mocker."""
     name = _dotted_name(node.func) or ""
     marked = any(
         isinstance(argument, ast.Constant) and argument.value == MOCK_FIXTURE
@@ -149,12 +152,18 @@ def _call_problems(node: ast.Call) -> Iterator[str]:
         yield MOCK_FIXTURE_PROBLEM
 
 
-def _node_problems(node: ast.AST, aliases: dict[str, str]) -> Iterator[str]:
-    yield from _import_problems(node)
+def _expression_problems(node: ast.AST, aliases: dict[str, str]) -> Iterator[str]:
+    """Yield the problems of an attribute access or a call."""
     if isinstance(node, ast.Attribute):
         yield from _attribute_problems(node, aliases)
-    if isinstance(node, ast.Call):
+    elif isinstance(node, ast.Call):
         yield from _call_problems(node)
+
+
+def _node_problems(node: ast.AST, aliases: dict[str, str]) -> Iterator[str]:
+    """Yield the problems of one statement or expression."""
+    yield from _import_problems(node)
+    yield from _expression_problems(node, aliases)
     if isinstance(node, FunctionNode):
         yield from _function_problems(node)
 
@@ -185,6 +194,7 @@ def _is_allowed_comment(text: str) -> bool:
 def _sleep_problems(
     tests: list[FunctionNode], aliases: dict[str, str]
 ) -> Iterator[str]:
+    """Yield the calls of ``time.sleep`` inside test functions."""
     for test in tests:
         for node in ast.walk(test):
             if (

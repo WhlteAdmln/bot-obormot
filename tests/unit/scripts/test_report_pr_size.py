@@ -83,6 +83,15 @@ def test_counts_a_pure_rename_as_no_change(repo: Path) -> None:
     assert lines == 0, "a rename without edits changes no lines"
 
 
+def test_counts_a_file_with_a_tab_in_its_name(repo: Path) -> None:
+    _commit(repo, {"notes/draft\tv2.txt": "north\nsouth\neast\n"})
+    expected_lines = 3
+
+    lines = count_changed_lines(repo, "trunk~1")
+
+    assert lines == expected_lines, "a tab in a file name must not break the count"
+
+
 def test_prints_the_count_and_the_limit(
     repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

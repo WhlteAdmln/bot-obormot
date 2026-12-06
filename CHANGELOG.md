@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#365](https://github.com/WhlteAdmln/bot-obormot/issues/365) The repository checks catch `unittest.mock` and `time.sleep` used through a module alias and the `mocker` fixture in `usefixtures`, read fenced code blocks as CommonMark does, keep underscores in heading anchors, and the PR size report accepts a tab in a file name.
 - [#364](https://github.com/WhlteAdmln/bot-obormot/issues/364) `/start` lists only the enabled capabilities, and the history limit texts of `/start` and `/history` say that at most 100 exchanges are sent.
 - [#363](https://github.com/WhlteAdmln/bot-obormot/issues/363) The error output of ffprobe and ffmpeg and an invalid LLM stream chunk are escaped and cut to 300 characters before they reach the log.
 - [#451](https://github.com/WhlteAdmln/bot-obormot/issues/451) A message exchange cancelled while it saves an image waits for the write to end and removes the file before the cancellation propagates.

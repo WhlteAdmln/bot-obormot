@@ -28,6 +28,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TESTS_DIR = Path("tests")
 MOCK_MODULES = frozenset({"mock", "unittest.mock"})
 MOCK_FIXTURE = "mocker"
+MOCK_FIXTURE_PROBLEM = "uses the mocker fixture; use a fake from tests/support"
+USEFIXTURES_MARK = ("mark", "usefixtures")
 MOCK_ASSERT_PREFIXES = ("assert_called", "assert_awaited")
 MOCK_ASSERT_NAMES = frozenset(
     {"assert_any_call", "assert_has_calls", "assert_not_called", "assert_not_awaited"}
@@ -57,6 +59,35 @@ def _is_module_attribute(node: ast.Attribute, module: str, attribute: str) -> bo
         and node.value.id == module
         and node.attr == attribute
     )
+
+
+def _dotted_name(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        owner = _dotted_name(node.value)
+        return None if owner is None else f"{owner}.{node.attr}"
+    return None
+
+
+def _module_aliases(tree: ast.Module) -> dict[str, str]:
+    """Map each name bound by ``import ... as`` to its module."""
+    return {
+        alias.asname: alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.asname
+    }
+
+
+def _qualified_name(node: ast.Attribute, aliases: dict[str, str]) -> str | None:
+    """Return the dotted name of an attribute with its module alias resolved."""
+    name = _dotted_name(node)
+    if name is None:
+        return None
+    head, _, tail = name.partition(".")
+    return f"{aliases.get(head, head)}.{tail}"
 
 
 def _plain_import_problems(node: ast.Import) -> Iterator[str]:
@@ -89,7 +120,10 @@ def _import_problems(node: ast.AST) -> Iterator[str]:
         yield from _from_import_problems(node)
 
 
-def _attribute_problems(node: ast.Attribute) -> Iterator[str]:
+def _attribute_problems(node: ast.Attribute, aliases: dict[str, str]) -> Iterator[str]:
+    name = _qualified_name(node, aliases)
+    if name in MOCK_MODULES:
+        yield f"uses {name}; use a fake from tests/support"
     if _is_mock_assert(node.attr):
         yield f"uses {node.attr}; assert on the state of a fake"
     if _is_module_attribute(node, TEMPFILE_MODULE, node.attr):
@@ -99,16 +133,28 @@ def _attribute_problems(node: ast.Attribute) -> Iterator[str]:
 def _function_problems(node: FunctionNode) -> Iterator[str]:
     arguments = node.args.posonlyargs + node.args.args + node.args.kwonlyargs
     if any(argument.arg == MOCK_FIXTURE for argument in arguments):
-        yield "uses the mocker fixture; use a fake from tests/support"
+        yield MOCK_FIXTURE_PROBLEM
     for child in ast.walk(node):
         if isinstance(child, ast.ClassDef):
             yield f"defines class {child.name} inside {node.name}; move it"
 
 
-def _node_problems(node: ast.AST) -> Iterator[str]:
+def _call_problems(node: ast.Call) -> Iterator[str]:
+    name = _dotted_name(node.func) or ""
+    marked = any(
+        isinstance(argument, ast.Constant) and argument.value == MOCK_FIXTURE
+        for argument in node.args
+    )
+    if marked and tuple(name.split(".")[-2:]) == USEFIXTURES_MARK:
+        yield MOCK_FIXTURE_PROBLEM
+
+
+def _node_problems(node: ast.AST, aliases: dict[str, str]) -> Iterator[str]:
     yield from _import_problems(node)
     if isinstance(node, ast.Attribute):
-        yield from _attribute_problems(node)
+        yield from _attribute_problems(node, aliases)
+    if isinstance(node, ast.Call):
+        yield from _call_problems(node)
     if isinstance(node, FunctionNode):
         yield from _function_problems(node)
 
@@ -136,11 +182,14 @@ def _is_allowed_comment(text: str) -> bool:
     return any(reason.strip() for reason in reasons)
 
 
-def _sleep_problems(tests: list[FunctionNode]) -> Iterator[str]:
+def _sleep_problems(
+    tests: list[FunctionNode], aliases: dict[str, str]
+) -> Iterator[str]:
     for test in tests:
         for node in ast.walk(test):
-            if isinstance(node, ast.Attribute) and _is_module_attribute(
-                node, TIME_MODULE, SLEEP_NAME
+            if (
+                isinstance(node, ast.Attribute)
+                and _qualified_name(node, aliases) == f"{TIME_MODULE}.{SLEEP_NAME}"
             ):
                 yield f"{node.lineno}: calls time.sleep; wait for a condition instead"
 
@@ -184,15 +233,16 @@ def file_problems(source: str) -> list[str]:
         Violations as ``<line>: <message>`` strings.
     """
     tree = ast.parse(source)
+    aliases = _module_aliases(tree)
     problems = [
         f"{node.lineno}: {problem}"
         for node in ast.walk(tree)
         if isinstance(node, ast.stmt | ast.expr)
-        for problem in _node_problems(node)
+        for problem in _node_problems(node, aliases)
     ]
     tests = list(_test_functions(tree))
     problems.extend(_comment_problems(source, tests))
-    problems.extend(_sleep_problems(tests))
+    problems.extend(_sleep_problems(tests, aliases))
     problems.extend(_docstring_problems(tests))
     problems.extend(_assert_problems(tests))
     return sorted(set(problems), key=lambda problem: int(problem.split(":")[0]))

@@ -100,6 +100,27 @@ def project_fixture(tmp_path: Path) -> Path:
             ),
             "3: docstring in a test function; the test name describes it",
         ),
+        (
+            "import unittest\n\nPATCH = unittest.mock.patch('os.getcwd')\n",
+            "3: uses unittest.mock; use a fake from tests/support",
+        ),
+        (
+            (
+                "import time as clock\n\ndef test_renews_lease():\n"
+                "    clock.sleep(0.2)\n"
+                "    assert clock.time() > 1, 'lease'\n"
+            ),
+            "4: calls time.sleep; wait for a condition instead",
+        ),
+        (
+            (
+                "import pytest\n\n"
+                "@pytest.mark.usefixtures('mocker')\n"
+                "def test_loads_profile():\n"
+                "    assert len('ivy') == 3, 'profile'\n"
+            ),
+            "3: uses the mocker fixture; use a fake from tests/support",
+        ),
     ],
 )
 def test_reports_rule_violation(source: str, expected: str) -> None:

@@ -6,16 +6,19 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
+from markdown_it import MarkdownIt
+
 if TYPE_CHECKING:
     from pathlib import Path
 
 IGNORED_DIRECTORIES = frozenset(
     {".git", ".venv", "venv", "tmp", "dist", "build", "node_modules"}
 )
-FENCED_BLOCK_RE = re.compile(r"(?ms)^(`{3,}+|~{3,}+)[^\n]*\n(.*?)^\1[ \t]*$")
 _BACKTICK_RUN_RE = re.compile(r"`+")
 _ATX_HEADING_RE = re.compile(r"^ {0,3}+(#{1,6}+)([ \t]++)(.*)$")
 _BLANKS = " \t"
+_PARSER = MarkdownIt("commonmark")
+_FENCE_TYPE = "fence"
 
 
 def markdown_files(root: Path) -> list[Path]:
@@ -56,21 +59,32 @@ def _without_inline_code(text: str) -> str:
     return "".join(pieces)
 
 
+def _fences(text: str) -> list[tuple[int, int, str]]:
+    """Return the first line, the end line and the content of each fenced block."""
+    return [
+        (token.map[0], token.map[1], token.content)
+        for token in _PARSER.parse(text)
+        if token.type == _FENCE_TYPE and token.map
+    ]
+
+
+def without_fences(text: str) -> str:
+    """Blank the lines of fenced code blocks while preserving line positions."""
+    lines = text.split("\n")
+    for start, end, _ in _fences(text):
+        lines[start:end] = [""] * (end - start)
+    return "\n".join(lines)
+
+
 def without_code(text: str) -> str:
     """Remove fenced and inline code while preserving line positions."""
-    text = FENCED_BLOCK_RE.sub(
-        lambda match: "\n" * match.group(0).count("\n"),
-        text,
-    )
-    return _without_inline_code(text)
+    return _without_inline_code(without_fences(text))
 
 
 def code_segments(text: str) -> list[str]:
     """Return fenced and inline code segments from Markdown."""
-    blocks = list(FENCED_BLOCK_RE.finditer(text))
-    segments = [match.group(2) for match in blocks]
-    remainder = FENCED_BLOCK_RE.sub("", text)
-    segments.extend(re.findall(r"`([^`\n]+)`", remainder))
+    segments = [content for _, _, content in _fences(text)]
+    segments.extend(re.findall(r"`([^`\n]+)`", without_fences(text)))
     return segments
 
 

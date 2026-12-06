@@ -94,10 +94,28 @@ def test_removes_an_unclosed_backtick_run_and_keeps_a_lone_backtick() -> None:
     assert cleaned == expected, "only a run of two or more backticks is removed"
 
 
-def test_finds_no_block_closed_by_a_shorter_fence() -> None:
-    text = "````py\nx = 1\n```\nafter"
-    expected_empty: list[str] = []
+def test_does_not_close_a_block_at_a_shorter_fence() -> None:
+    text = "````py\nx = 1\n```\n````\nafter"
+    expected = ["x = 1\n```\n"]
 
     segments = code_segments(text)
 
-    assert segments == expected_empty, "a closing fence is as long as the opening one"
+    assert segments == expected, "a shorter fence must not close the block"
+
+
+def test_removes_a_block_closed_by_a_longer_fence() -> None:
+    text = "```\n[ghost](ghost.md)\n`````\nend"
+    expected = "\n\n\nend"
+
+    cleaned = without_code(text)
+
+    assert cleaned == expected, "a longer closing fence must close the block"
+
+
+def test_extracts_a_fenced_block_inside_a_list_item() -> None:
+    text = "1. Lock:\n\n   ~~~sh\n   make lock\n   ~~~\n"
+    expected = ["make lock\n"]
+
+    segments = code_segments(text)
+
+    assert segments == expected, "an indented fence in a list item must be code"

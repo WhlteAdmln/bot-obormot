@@ -5,6 +5,7 @@
 
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
@@ -337,19 +338,19 @@ async def test_prompt_cancel_deletes_the_input_messages(
 
 @pytest.mark.asyncio
 @pytest.mark.usefixtures("access_database")
-async def test_prompt_during_the_input_flow_deletes_the_input_messages_later(
+async def test_prompt_during_the_input_flow_deletes_the_input_messages(
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
 ) -> None:
     dispatcher, bot, session = dispatcher_runtime
     user_id = 555000034
-    commands = [(41, "/prompt_set"), (42, "/prompt"), (43, "/cancel")]
+    commands = [(41, "/prompt_set"), (42, "/prompt")]
     for message_id, command in commands:
         entity = MessageEntity(type="bot_command", offset=0, length=len(command))
         message = make_message(
             message_id=message_id, user_id=user_id, text=command, entities=[entity]
         )
         await dispatcher.feed_update(bot, make_update(message=message))
-    expected_ids = [900, 42, 41]
+    expected_ids = [900, 41]
     deleted_ids = [message_id for _, message_id in deleted_messages(session)]
     assert deleted_ids == expected_ids, "the input messages were left in the chat"
 
@@ -527,3 +528,66 @@ async def test_prompt_save_keeps_no_part_of_a_split_prompt_that_arrived_out_of_o
     )
     expected_empty: dict[int, str] = {}
     assert access_database.user_prompts == expected_empty, "a part was saved"
+
+
+@pytest.mark.asyncio
+async def test_prompt_save_ignores_a_text_after_the_input_expired(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000035
+    opened = datetime(2026, 4, 17, 19, 2, tzinfo=UTC)
+    await feed_command(dispatcher_runtime, user_id, "/prompt_set", opened)
+    late = datetime(2026, 4, 24, 8, 37, tzinfo=UTC)
+    await feed_command(dispatcher_runtime, user_id, "Посоветуй фильм", late)
+    expected_empty: dict[int, str] = {}
+    assert access_database.user_prompts == expected_empty, "a late text was saved"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_text_after_the_input_expired_starts_with_the_expiry_notice(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000036
+    opened = datetime(2026, 2, 11, 6, 15, tzinfo=UTC)
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt_set", opened)
+    sent_before = len(sent_texts(session))
+    late = datetime(2026, 2, 11, 6, 40, tzinfo=UTC)
+    await feed_command(dispatcher_runtime, user_id, "Сколько весит кит?", late)
+    expected = (
+        "⌛ Время ввода системного промпта истекло, поэтому сообщение обработано "
+        "как обычный запрос."
+    )
+    assert sent_texts(session)[sent_before] == expected, "the expiry was not told"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_cancel_after_the_input_expired_says_there_is_nothing_to_cancel(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000037
+    opened = datetime(2026, 9, 5, 12, 48, tzinfo=UTC)
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt_set", opened)
+    late = datetime(2026, 9, 5, 13, 30, tzinfo=UTC)
+    await feed_command(dispatcher_runtime, user_id, "/cancel", late)
+    expected = "ℹ\ufe0f Сейчас нечего отменять."
+    assert sent_texts(session)[-1] == expected, "an expired input was cancelled"
+
+
+@pytest.mark.asyncio
+async def test_prompt_save_counts_the_timeout_from_the_rejected_input(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000038
+    steps = [
+        ("/prompt_set", datetime(2026, 10, 30, 17, 0, tzinfo=UTC)),
+        ("x" * 4001, datetime(2026, 10, 30, 17, 9, tzinfo=UTC)),
+        ("Отвечай стихами", datetime(2026, 10, 30, 17, 18, tzinfo=UTC)),
+    ]
+    for text, date in steps:
+        await feed_command(dispatcher_runtime, user_id, text, date)
+    expected = {user_id: "Отвечай стихами"}
+    assert access_database.user_prompts == expected, "a rejected input did not count"

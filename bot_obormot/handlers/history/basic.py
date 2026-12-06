@@ -8,6 +8,7 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
+from bot_obormot.fsm.prompt_dialog import PromptDialog
 from bot_obormot.handlers.history import texts
 from bot_obormot.handlers.prompt.handler import send_prompt_status
 from bot_obormot.services.chat.locks import UserLocks
@@ -43,6 +44,7 @@ async def cmd_forget_me(
     async with user_locks.hold(message.from_user.id):
         await database.forget_user(message.from_user.id)
 
+    await PromptDialog(state, message).close()
     await send_prompt_status(
         message,
         state,

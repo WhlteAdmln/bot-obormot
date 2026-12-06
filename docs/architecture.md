@@ -8,7 +8,7 @@ The bot is an asynchronous Python 3.11+ application built on aiogram 3. Telegram
 
 ```mermaid
 flowchart LR
-    T[Telegram private message] --> M[Middleware: correlation ID, arrival order, turn release, throttle, access, cleanup]
+    T[Telegram private message] --> M[Middleware: correlation ID, arrival order, turn release, throttle, access, cleanup, prompt expiry]
     M --> R[Routers: start, admin, routers, chat]
     R --> C[Chat handler: inspect, aggregate, lock, prepare]
     C -->|audio and documents| A[Transcription and document backend]
@@ -20,7 +20,7 @@ flowchart LR
     P --> O[Reply in Telegram]
 ```
 
-`bot_obormot/app/bootstrap.py` registers `CorrelationIdMiddleware` as an outer update middleware, so every update gets its correlation ID before the message middleware runs. `bot_obormot/app/routers.py` registers the message middleware and the root routers. Middleware order is significant: the correlation ID is set first, the outer `ArrivalOrderMiddleware` gives each message its turn before the filters run, a root filter drops messages and stopped answers outside private chats before the inner middleware, `TurnReleaseMiddleware` runs first among the inner middleware, throttling runs before access checks, and temporary-message cleanup runs after access. Root router order is `start`, `admin`, `routers`, then `chat`, with the general chat handler last so command handlers get the first opportunity to match. Every handler module builds its router with `create_router()`, so each dispatcher gets fresh routers. At dispatcher startup `bot_obormot/app/dependencies.py` checks that `workflow_data` holds `settings`, `llm_client` and `database` and stops the startup with an error that names each missing one.
+`bot_obormot/app/bootstrap.py` registers `CorrelationIdMiddleware` as an outer update middleware, so every update gets its correlation ID before the message middleware runs. `bot_obormot/app/routers.py` registers the message middleware and the root routers. Middleware order is significant: the correlation ID is set first, the outer `ArrivalOrderMiddleware` gives each message its turn before the filters run, a root filter drops messages and stopped answers outside private chats before the inner middleware, `TurnReleaseMiddleware` runs first among the inner middleware, throttling runs before access checks, temporary-message cleanup runs after access, and the prompt expiry runs after the cleanup, so the cleanup keeps its notice until the next message. Root router order is `start`, `admin`, `routers`, then `chat`, with the general chat handler last so command handlers get the first opportunity to match. Every handler module builds its router with `create_router()`, so each dispatcher gets fresh routers. At dispatcher startup `bot_obormot/app/dependencies.py` checks that `workflow_data` holds `settings`, `llm_client` and `database` and stops the startup with an error that names each missing one.
 
 ## 2. Startup and shutdown
 
@@ -42,6 +42,7 @@ flowchart LR
 - `bot_obormot/middlewares/throttle.py` permits up to 10 message events per user in a rolling 10-second window. The items of an album count as one event, so an album that passes the limit reaches the handler whole. It keeps a bounded LRU-like record for at most 5,000 users and silently drops excess events.
 - `bot_obormot/middlewares/access.py` rejects events without a sender and ignores non-private chats. The same instance also checks the stop of an answer (`stopped_message_generation`). Denial notifications are sent at most once per user per 60 seconds; the tracking dictionary is bounded.
 - `bot_obormot/middlewares/temporary_messages/` deletes the temporary service messages of the bot (status notes, the `/start` greeting, the unknown-command reply and the prompt dialog) when the user sends the next message; it keeps the prompt dialog while a new prompt is being entered.
+- `bot_obormot/middlewares/prompt_expiry.py` closes a prompt dialog that got no input for 10 minutes: it deletes the dialog messages, and a text that would have become the prompt gets a temporary note and goes to the LLM like any other message.
 - `bot_obormot/services/access/roles.py` contains pure Supervisor/admin/allowlist membership helpers.
 - `bot_obormot/services/access/service.py` applies access policy. The Supervisor is always admitted. For other users, persistent SQLite blocks are checked before database-admin, `ALLOW_ALL_USERS`, and `ALLOWED_USERS` admission.
 - `UserLocks` in `bot_obormot/services/chat/locks.py` serializes work per user and counts active/waiting requests. The application creates one instance at startup and passes it to `chat.create_router()` in `ChatRuntime` and to the other handlers as `user_locks` (`bot_obormot/app/routers.py`). `bot_obormot/handlers/chat/handler.py` allows at most 3 pending/active requests for one user and takes the request's place in the queue before a long text is aggregated. `/history_clear` and `/forget_me` wait in the same queue, so they run after the requests the user sent before them.
@@ -57,7 +58,7 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 - `bot_obormot/handlers/chat/` — incoming-message coordination and Telegram response delivery.
 - `bot_obormot/handlers/fallback/` — fallback handling for unsupported input/states.
 - `bot_obormot/handlers/errors/` — the dispatcher error handler: an error that a message handler lets through is logged once and answered with its user text, such as the database error text, or the unexpected-error text.
-- `bot_obormot/fsm/` holds the prompt dialog state `PromptStates` and the FSM storage keys of the temporary messages that the handlers and the cleanup middleware share.
+- `bot_obormot/fsm/` holds the prompt dialog state `PromptStates`, the explicit prompt dialog `PromptDialog` with its phases idle, waiting and expired, and the FSM storage keys of the temporary messages that the handlers and the cleanup middleware share.
 - `bot_obormot/handlers/routers.py` is only a router aggregator. It exports `create_router`; it is not a compatibility-shim collection.
 
 Administrative actions use `bot_obormot/services/audit.py` and emit `AUDIT action=... actor=... target=... result=...` records. Admin add/remove, ban/unban, history-limit changes for another user, and calls of `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban` and `/unban` denied for lack of rights are logged. A non-administrator's `/history_limit ID N` and a `/health` refused because the database could not check the rights are not logged.

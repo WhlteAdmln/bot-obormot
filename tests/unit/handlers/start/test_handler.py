@@ -23,6 +23,7 @@ from tests.support.dispatcher import (
 from tests.support.settings import make_settings
 from tests.support.telegram import (
     FakeTelegramSession,
+    deleted_messages,
     make_message,
     make_update,
 )
@@ -499,3 +500,27 @@ async def test_start_admin_help_omits_the_context_cap_above_the_maximum(
     text = await _start_with(dispatcher_runtime, capabilities, ADMIN_ID + 35)
     note = f"изменить свой лимит (до {maximum})\n"
     assert note in text, "the admin help mentions a cap that does not apply"
+
+
+@pytest.mark.asyncio
+async def test_start_ends_the_prompt_input(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = USER_ID + 41
+    for text in ("/prompt_set", "/start", "Расскажи про луну"):
+        await feed_command(dispatcher_runtime, user_id, text)
+    expected_empty: dict[int, str] = {}
+    assert access_database.user_prompts == expected_empty, "start kept the prompt input"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_start_deletes_the_prompt_input_messages(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = USER_ID + 42
+    await feed_command(dispatcher_runtime, user_id, "/prompt_set")
+    session = await feed_command(dispatcher_runtime, user_id, "/start")
+    expected = [(1, 900), (1, 1)]
+    assert deleted_messages(session) == expected, "start left the input messages"

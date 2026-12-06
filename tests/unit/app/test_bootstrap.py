@@ -24,6 +24,7 @@ from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
 from bot_obormot.middlewares.arrival_order import ArrivalOrderMiddleware
 from bot_obormot.middlewares.correlation_id import CorrelationIdMiddleware
+from bot_obormot.middlewares.prompt_expiry import PromptExpiryMiddleware
 from bot_obormot.middlewares.temporary_messages import (
     TemporaryMessagesCleanupMiddleware,
 )
@@ -135,6 +136,7 @@ def test_configure_dispatcher_registers_middlewares_once_in_original_order(
         ThrottleMiddleware,
         AccessMiddleware,
         TemporaryMessagesCleanupMiddleware,
+        PromptExpiryMiddleware,
     ]
     registered = [type(item) for item in configured.dispatcher.middleware_calls]
     assert registered == expected_types, "middlewares differ in kind or order"

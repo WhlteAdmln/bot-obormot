@@ -11,6 +11,7 @@ from aiogram import Bot, Dispatcher
 from aiogram.methods import (
     DeleteMessage,
 )
+from aiogram.types import MessageEntity
 
 from bot_obormot.services.chat.aggregation import aggregator as aggregator_module
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
@@ -332,6 +333,25 @@ async def test_prompt_cancel_deletes_the_input_messages(
         if isinstance(request, DeleteMessage)
     ]
     assert deleted_ids == expected_ids, "the input messages were not deleted"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_prompt_during_the_input_flow_deletes_the_input_messages_later(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    dispatcher, bot, session = dispatcher_runtime
+    user_id = 555000034
+    commands = [(41, "/prompt_set"), (42, "/prompt"), (43, "/cancel")]
+    for message_id, command in commands:
+        entity = MessageEntity(type="bot_command", offset=0, length=len(command))
+        message = make_message(
+            message_id=message_id, user_id=user_id, text=command, entities=[entity]
+        )
+        await dispatcher.feed_update(bot, make_update(message=message))
+    expected_ids = [900, 42, 41]
+    deleted_ids = [message_id for _, message_id in deleted_messages(session)]
+    assert deleted_ids == expected_ids, "the input messages were left in the chat"
 
 
 @pytest.mark.asyncio

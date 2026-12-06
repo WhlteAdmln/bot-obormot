@@ -92,7 +92,7 @@ async def send_prompt_status(
 
 async def show_prompt(message: Message, state: FSMContext, database: Database) -> None:
     """Display the current system prompt."""
-    await state.clear()
+    await state.set_state(None)
     await track_message(state, message)
 
     if message.from_user is None:

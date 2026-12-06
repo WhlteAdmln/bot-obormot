@@ -65,6 +65,17 @@ def test_render_matches_the_golden_unit(
     assert unit == _golden(golden), "the unit differs from the golden file"
 
 
+@pytest.mark.parametrize("mode", ["user", "system"])
+def test_render_does_not_restart_after_a_configuration_error(
+    mode: service.ServiceMode,
+) -> None:
+    unit = service.render_service_unit(
+        Path("/var/lib/obormot-7"), mode=mode, program=Path("/opt/ob/bin/bot-obormot")
+    )
+    directive = f"RestartPreventExitStatus={service.CONFIG_ERROR_STATUS}"
+    assert directive in unit.splitlines(), "the unit restarts after a config error"
+
+
 @pytest.mark.parametrize(
     "home",
     [Path("relative"), Path("bot-obormot/.."), Path("~/bot-obormot")],

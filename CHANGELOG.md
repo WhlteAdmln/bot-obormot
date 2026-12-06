@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#361](https://github.com/WhlteAdmln/bot-obormot/issues/361) A configuration error, including a `BOT_TOKEN` of an invalid format, ends `run` with exit status 2, and the systemd unit does not restart the bot after this status.
 - [#360](https://github.com/WhlteAdmln/bot-obormot/issues/360) Messages outside private chats no longer count towards a user's rate limit, so activity in a group the bot is in does not drop the user's private messages.
 - [#359](https://github.com/WhlteAdmln/bot-obormot/issues/359) `/ban` and `/admin_add` check the other role and write in one database transaction, so concurrent commands can no longer make a user both an administrator and blocked.
 - [#358](https://github.com/WhlteAdmln/bot-obormot/issues/358) `/prompt` during prompt input no longer leaves the `/prompt_set` command and the input instructions in the chat, since they are deleted with the next message like the other dialog messages.

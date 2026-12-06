@@ -709,7 +709,7 @@ def test_create_bot_rejects_invalid_token(
     settings = make_settings(BOT_TOKEN=token)
     expected_empty: list[str] = []
 
-    with pytest.raises(RuntimeError, match="BOT_TOKEN has an invalid format"):
+    with pytest.raises(ConfigError, match="BOT_TOKEN has an invalid format"):
         bootstrap.create_bot(settings)
 
     assert created_tokens == expected_empty, "a bot was created with an invalid token"

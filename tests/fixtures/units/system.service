@@ -13,6 +13,7 @@ Environment=PYTHONUNBUFFERED=1
 ExecStart="/srv/bot-obormot/.venv/bin/bot-obormot" run
 Restart=on-failure
 RestartSec=5
+RestartPreventExitStatus=2
 UMask=0077
 
 # Process and filesystem sandbox.

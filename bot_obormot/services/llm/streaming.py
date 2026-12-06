@@ -214,7 +214,7 @@ def _decode_chunk(data: str, status: int) -> _StreamChunk | None:
     try:
         chunk: object = json.loads(data)
     except json.JSONDecodeError:
-        logger.warning("Invalid LLM stream chunk: %s", data)
+        logger.warning("Invalid LLM stream chunk: %s", log_safe(data, 300))
         return None
 
     if not _has_chunk_shape(chunk):

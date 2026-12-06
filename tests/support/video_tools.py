@@ -15,16 +15,27 @@ _DURATION_PROBE = "format=duration"
 class FakeVideoTools:
     """Answer ffprobe probes and produce one frame for every ffmpeg run."""
 
-    def __init__(self, *, duration: bytes = b"1.0\n", size: bytes = b"32x24\n") -> None:
-        """Store the probe answers and start with no recorded calls."""
+    def __init__(
+        self,
+        *,
+        duration: bytes = b"1.0\n",
+        size: bytes = b"32x24\n",
+        failing: str = "",
+        stderr: bytes = b"",
+    ) -> None:
+        """Store the probe answers, the failing step and start with no calls."""
         self.duration = duration
         self.size = size
+        self.failing = failing
+        self.stderr = stderr
         self.calls: list[tuple[list[str], dict[str, object]]] = []
         self.filter_scripts: list[str] = []
 
     def __call__(self, command: list[str], **kwargs: object) -> SimpleNamespace:
         """Record the command and answer it like the real tool would."""
         self.calls.append((command, kwargs))
+        if self.failing and self.failing in command:
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=self.stderr)
         if Path(command[0]).name == _FFPROBE:
             answer = self.duration if _DURATION_PROBE in command else self.size
             return SimpleNamespace(returncode=0, stdout=answer, stderr=b"")

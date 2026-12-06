@@ -3,8 +3,9 @@
 
 """Tests for usecases exchange."""
 
+import asyncio
+from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import aiosqlite
 import pytest
@@ -15,9 +16,6 @@ from bot_obormot.services.database.usecases import exchange as exchange_usecase
 from bot_obormot.services.media.texts import MEDIA_FILE_NOT_SAVED
 from tests.support.cancelled_commit import cancel_during_commit
 from tests.support.database_usecases import USER_ID
-
-if TYPE_CHECKING:
-    import asyncio
 
 
 async def _reject_assistant_messages(test_db: Database) -> None:
@@ -112,6 +110,31 @@ async def _cancel_exchange_during_commit(
             media=[b"half-written-jpeg"],
         ),
     )
+
+
+async def _cancel_exchange_during_begin(
+    test_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> "asyncio.Task[None]":
+    """Cancel an exchange while it waits for BEGIN IMMEDIATE, then drain the queue."""
+    started = asyncio.Event()
+    original = test_db.connection.execute
+
+    async def signal_begin(
+        sql: str, parameters: Iterable[object] | None = None
+    ) -> aiosqlite.Cursor:
+        started.set()
+        return await original(sql, parameters)
+
+    with monkeypatch.context() as patcher:
+        patcher.setattr(test_db.connection, "execute", signal_begin)
+        task = asyncio.create_task(
+            test_db.add_exchange(USER_ID, "Успеешь начать?", "Едва ли")
+        )
+        await asyncio.wait_for(started.wait(), 1)
+        task.cancel()
+        await asyncio.wait_for(asyncio.wait([task]), 1)
+    await asyncio.wait_for(test_db.connection.execute("SELECT 1"), 1)
+    return task
 
 
 @pytest.mark.asyncio
@@ -269,3 +292,23 @@ async def test_add_exchange_propagates_the_cancellation(
     task = await _cancel_exchange_during_commit(test_db, monkeypatch)
     cancelled = task.cancelled()
     assert cancelled is True, "the cancellation of an exchange was swallowed"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_closes_the_transaction_after_cancellation_during_begin(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _cancel_exchange_during_begin(test_db, monkeypatch)
+    in_transaction = test_db.connection.in_transaction
+    assert in_transaction is False, "a cancelled BEGIN left a transaction open"
+
+
+@pytest.mark.asyncio
+async def test_add_exchange_propagates_the_cancellation_during_begin(
+    test_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    task = await _cancel_exchange_during_begin(test_db, monkeypatch)
+    cancelled = task.cancelled()
+    assert cancelled is True, "the cancellation during BEGIN was swallowed"

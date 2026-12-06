@@ -33,7 +33,8 @@ async def _write_exchange(
     assistant_text: str,
     saved_files: list[Path],
 ) -> None:
-    """Insert the messages and media inside the open transaction and commit."""
+    """Begin the transaction, insert the messages and media and commit."""
+    await connection.execute("BEGIN IMMEDIATE")
     cursor = await connection.execute(
         """
         INSERT INTO messages(user_id, role, content)
@@ -76,7 +77,7 @@ async def _persist_exchange(
 ) -> None:
     """Persists the messages and media in one transaction."""
     async with context.lock:
-        await context.connection.execute("BEGIN IMMEDIATE")
+        foreign = context.connection.in_transaction
         try:
             await _write_exchange(
                 context.connection,
@@ -87,10 +88,11 @@ async def _persist_exchange(
             )
 
         except (Exception, asyncio.CancelledError):
-            try:
-                await context.connection.rollback()
-            except aiosqlite.Error:
-                context.logger.exception("Database rollback failed")
+            if not foreign:
+                try:
+                    await context.connection.rollback()
+                except aiosqlite.Error:
+                    context.logger.exception("Database rollback failed")
             raise
 
 

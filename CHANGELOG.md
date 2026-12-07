@@ -18,11 +18,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - [#381](https://github.com/WhlteAdmln/bot-obormot/issues/381) While the model writes, the answer is shown as a formatted Telegram draft from the first text on, and the final answer arrives as a new rich message instead of an edit of a streamed message.
 - [#406](https://github.com/WhlteAdmln/bot-obormot/issues/406) Shutdown waits for the running handlers through the `tasks_shutdown_timeout` of aiogram, and the own `UpdateTaskMiddleware` is removed.
 - [#352](https://github.com/WhlteAdmln/bot-obormot/issues/352) LLM answers arrive as Telegram rich messages of up to 32,768 characters with headings, tables, task lists and formulas, media, buttons and links to files or other schemes are shown as text, and the own MarkdownV2 converter, HTML sanitizer and format detection are removed.
-
 - [#392](https://github.com/WhlteAdmln/bot-obormot/issues/392) The tests of `run_application` live in `tests/unit/app/test_lifecycle.py`, the test file that mirrors `bot_obormot/app/lifecycle.py`.
 
 ### Fixed
 
+- [#367](https://github.com/WhlteAdmln/bot-obormot/issues/367) The configuration and security guides and the `.env` templates describe which configuration errors show the rejected value, which images are stored and for how long, `DATABASE_PATH` under `docker run --env-file`, the probes of `LLM_TOKEN_COUNTING=auto`, `LLM_API_KEY=not-needed`, the 5-minute audio limit and video notes.
 - [#365](https://github.com/WhlteAdmln/bot-obormot/issues/365) The repository checks catch `unittest.mock` and `time.sleep` used through a module alias and the `mocker` fixture in `usefixtures`, read fenced code blocks as CommonMark does, keep underscores in heading anchors, and the PR size report accepts a tab in a file name.
 - [#364](https://github.com/WhlteAdmln/bot-obormot/issues/364) `/start` lists only the enabled capabilities, and the history limit texts of `/start` and `/history` say that at most 100 exchanges are sent.
 - [#363](https://github.com/WhlteAdmln/bot-obormot/issues/363) The error output of ffprobe and ffmpeg and an invalid LLM stream chunk are escaped and cut to 300 characters before they reach the log.

@@ -35,7 +35,7 @@ Code, comments, documentation, `CHANGELOG.md`, GitHub issues, commits and pull r
 
 - Use a mature, maintained library when one is already a dependency or the replacement is clearly smaller and safer; justify a new dependency in the answer.
 - Verify facts against primary sources (installed package source, repository files, PyPI, official documentation), not memory.
-- Python 3.11 syntax, line length 88. `ruff format` joins lines, so a split literal can come back on one line; `ISC004` requires parentheses around implicit concatenation. A very long line with an invisible character (for example the emoji variation selector) is fixed by writing the character as `️`, not by a suppression.
+- Python 3.11 syntax, line length 88. `ruff format` joins lines, so a split literal can come back on one line; `ISC004` requires parentheses around implicit concatenation. A very long line with an invisible character (for example the emoji variation selector) is fixed by writing the character as `\ufe0f`, not by a suppression.
 - Never edit `requirements-lock.txt` by hand; use `make lock`. Do not run `uv pip compile` or `pip freeze` into it.
 
 ### Lint, types, coverage

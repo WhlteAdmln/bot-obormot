@@ -165,7 +165,7 @@ The application still depends on host-level protection, correct `.env` permissio
 
 - `pyproject.toml` defines the supported version ranges; `requirements.txt` installs the project from it (`-e .`).
 - `requirements-lock.txt` pins the runtime dependency set for reproducible production installs.
-- `requirements-dev.txt` installs the project in editable mode with the `dev` extra (`-e .[dev]`); `make install-dev` applies `requirements-lock.txt` as a constraint.
+- `requirements-dev.txt` installs the project in editable mode with the `dev` extra (`-e .[dev]`); `make install-dev` applies `requirements-lock.txt` as a constraint, which pins only the runtime dependencies, so the dependencies of the test and development tools install at their newest allowed releases.
 
 Run `make check` for the full gate and `make integration` for tests marked `integration`; they run against the fake LLM and backend servers of `tests/support/` and need no LLM server.
 

@@ -16,11 +16,11 @@ UNIT_NAME = "bot-obormot.service"
 CONFIG_ERROR_STATUS = 2
 SYSTEM_UNIT_DIRECTORY = Path("/etc/systemd/system")
 
+_NETWORK_DEPENDENCIES = "After=network-online.target\nWants=network-online.target\n"
+
 _UNIT_TEMPLATE = """[Unit]
 Description={description}
-After=network-online.target
-Wants=network-online.target
-
+{dependencies}
 [Service]
 {directives}
 
@@ -29,13 +29,20 @@ WantedBy={wanted_by}
 """
 
 
+class UnitEnabledError(Exception):
+    """The unit is still enabled, so removing its file would strand the service.
+
+    systemd 253 to 256 cannot disable a unit whose file is gone, which leaves
+    the service running and its link in the target's wants directory.
+    """
+
+
 def _escape_systemd_path(value: str) -> str:
-    """Escape a path for a systemd path directive."""
+    """Escape a path for WorkingDirectory=, which systemd reads verbatim."""
     if any(character in value for character in "\x00\r\n"):
         message = "Systemd paths must not contain null bytes or line breaks."
         raise ValueError(message)
-    escapes = {"\\": "\\\\", " ": r"\x20", "\t": r"\t", '"': r"\x22", "%": "%%"}
-    return "".join(escapes.get(character, character) for character in value)
+    return value.replace("%", "%%")
 
 
 def _quote_systemd_value(value: str) -> str:
@@ -45,6 +52,11 @@ def _quote_systemd_value(value: str) -> str:
         raise ValueError(message)
     escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
     return f'"{escaped}"'
+
+
+def _wanted_by(mode: ServiceMode) -> str:
+    """Return the target that pulls the unit in once it is enabled."""
+    return "multi-user.target" if mode == SYSTEM_MODE else "default.target"
 
 
 def default_unit_directory(mode: ServiceMode) -> Path:
@@ -100,7 +112,7 @@ def render_service_unit(home: Path, *, mode: ServiceMode, program: Path) -> str:
                 "NoNewPrivileges=true",
                 "PrivateTmp=true",
                 "ProtectSystem=strict",
-                f"ReadWritePaths={_escape_systemd_path(str(home))}",
+                f"ReadWritePaths={_quote_systemd_value(str(home))}",
                 "ProtectKernelTunables=true",
                 "ProtectKernelModules=true",
                 "ProtectControlGroups=true",
@@ -111,8 +123,9 @@ def render_service_unit(home: Path, *, mode: ServiceMode, program: Path) -> str:
 
     return _UNIT_TEMPLATE.format(
         description="bot-obormot Telegram bot",
+        dependencies=_NETWORK_DEPENDENCIES if mode == SYSTEM_MODE else "",
         directives="\n".join(directives),
-        wanted_by="multi-user.target" if mode == SYSTEM_MODE else "default.target",
+        wanted_by=_wanted_by(mode),
     )
 
 
@@ -185,10 +198,16 @@ def uninstall_service_unit(
 ) -> Path | None:
     """Remove the unit file without stopping or disabling the service.
 
-    Returns the removed path, or ``None`` when no unit was installed.
+    Returns the removed path, or ``None`` when no unit was installed. An
+    enabled unit is refused, since it must be disabled while its file exists.
     """
-    unit_path = (unit_directory or default_unit_directory(mode)) / UNIT_NAME
+    directory = unit_directory or default_unit_directory(mode)
+    unit_path = directory / UNIT_NAME
     if not (unit_path.exists() or unit_path.is_symlink()):
         return None
+    link = directory / f"{_wanted_by(mode)}.wants" / UNIT_NAME
+    if link.exists() or link.is_symlink():
+        message = f"Systemd unit is enabled through {link}; disable it first."
+        raise UnitEnabledError(message)
     unit_path.unlink()
     return unit_path

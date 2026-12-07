@@ -757,8 +757,8 @@ def test_service_uninstall_removes_the_unit_and_returns_zero() -> None:
 
 @pytest.mark.parametrize(
     "expected_text",
-    ["was not stopped", "disable --now bot-obormot.service"],
-    ids=["note", "disable"],
+    ["was not stopped", "stop bot-obormot.service"],
+    ids=["note", "stop"],
 )
 @pytest.mark.usefixtures("home", "user_home", "program")
 def test_service_uninstall_prints_commands(
@@ -768,6 +768,32 @@ def test_service_uninstall_prints_commands(
     capsys.readouterr()
     cli.main(["service", "uninstall"])
     assert expected_text in capsys.readouterr().out, "an uninstall hint is missing"
+
+
+@pytest.mark.usefixtures("home", "program")
+def test_service_uninstall_of_an_enabled_unit_returns_one(user_home: Path) -> None:
+    cli.main(["service", "install"])
+    units = user_home / ".config" / "systemd" / "user"
+    link = units / "default.target.wants" / "bot-obormot.service"
+    link.parent.mkdir()
+    link.symlink_to(units / "bot-obormot.service")
+    actual = cli.main(["service", "uninstall"])
+    assert actual == 1, "uninstalling an enabled unit must fail"
+
+
+@pytest.mark.usefixtures("home", "program")
+def test_service_uninstall_of_an_enabled_unit_prints_the_disable_command(
+    capsys: pytest.CaptureFixture[str], user_home: Path
+) -> None:
+    cli.main(["service", "install"])
+    units = user_home / ".config" / "systemd" / "user"
+    link = units / "default.target.wants" / "bot-obormot.service"
+    link.parent.mkdir()
+    link.symlink_to(units / "bot-obormot.service")
+    capsys.readouterr()
+    cli.main(["service", "uninstall"])
+    expected = "systemctl --user disable --now bot-obormot.service"
+    assert expected in capsys.readouterr().err, "the disable command is missing"
 
 
 def test_service_status_returns_the_systemctl_exit_code(

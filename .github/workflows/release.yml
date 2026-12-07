@@ -172,11 +172,17 @@ jobs:
         if: inputs.dry_run == false
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        shell: bash
         run: |
           set -euo pipefail
           image="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
           docker build --pull --tag "${image}:${RELEASE_VERSION}" .
           docker push "${image}:${RELEASE_VERSION}"
+          if [[ "${PRERELEASE}" != "true" ]]; then
+            docker tag "${image}:${RELEASE_VERSION}" "${image}:latest"
+            docker push "${image}:latest"
+          fi
 
       - name: Create draft GitHub release
         if: inputs.dry_run == false

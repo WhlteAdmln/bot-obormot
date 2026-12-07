@@ -418,9 +418,5 @@ jobs:
         run: |
           set -euo pipefail
           image="ghcr.io/$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
-          docker build --pull \
-            --tag "${image}:${GITHUB_SHA}" \
-            --tag "${image}:latest" \
-            .
+          docker build --pull --tag "${image}:${GITHUB_SHA}" .
           docker push "${image}:${GITHUB_SHA}"
-          docker push "${image}:latest"

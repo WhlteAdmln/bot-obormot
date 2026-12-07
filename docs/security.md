@@ -13,7 +13,7 @@
 ## Secrets
 
 - `bot-obormot init` creates `.env` with mode 600 and a new home directory with mode 700; it does not change the mode of an existing home directory. `bot-obormot doctor` warns when `.env` is readable by other users.
-- `bot-obormot config check` and `doctor` never print `BOT_TOKEN` or the API keys. Errors of number, boolean and ID list settings show the rejected value, and errors of `SYSTEM_PROMPT_PATH` show the file path.
+- `bot-obormot config check` and `doctor` never print `BOT_TOKEN` or the API keys. They show the rejected ID of an ID list setting and the file path of `SYSTEM_PROMPT_PATH` and hide the rejected value of every other setting. `bot-obormot run` prints each configuration error in full, with the rejected value.
 - `BOT_TOKEN`, `LLM_API_KEY`, `TRANSCRIPTION_API_KEY` and `DOCUMENT_API_KEY` must not be committed or
   posted in issues. Rotate a key if it has leaked.
 - `bot-obormot init --token TOKEN` puts the token in the shell history. Edit the file
@@ -34,9 +34,9 @@
 
 ## Stored data
 
-The SQLite database holds the conversation history and user settings. Users can
-delete their own data with `/forget_me`. Downloaded images are stored in the
-`images` directory next to the database and are removed with the history.
+The SQLite database holds the conversation history and user settings. Users can delete their own data with `/forget_me`; it does not touch the logs, which hold user IDs.
+
+The bot does not keep downloaded files. It stores the JPEG it prepared for the LLM, at most 1,536 pixels on the longer side, in the `images` directory next to the database; an animation or video is stored as one contact sheet of its frames. Images are removed with the history, and a daily cleanup deletes images older than 30 days.
 
 ## Reporting a vulnerability
 

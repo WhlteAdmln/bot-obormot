@@ -28,7 +28,7 @@ Required settings are `BOT_TOKEN` and `SUPERVISOR_ID`. Every other setting has a
 | `ALLOWED_USERS` | empty | Comma-separated positive IDs of a static allowlist. An empty value does not make the bot public. |
 | `ALLOW_ALL_USERS` | `false` | Set to `true` only to allow every user who is not blocked. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`; any other value is a configuration error. Audit records of administrator actions are written at every level. |
-| `DATABASE_PATH` | `data/bot.db` | SQLite database path, relative to the home directory. The Docker image and `compose.yaml` set it to `/data/bot.db` in the container environment, which wins over `.env`, so the value in `.env` has no effect there. |
+| `DATABASE_PATH` | `data/bot.db` | SQLite database path, relative to the home directory. The Docker image sets it to `/data/bot.db`. With Compose, the `environment` of `compose.yaml` sets the same value and wins over `env_file`, so the value in `.env` has no effect. With `docker run --env-file .env`, the value in `.env` wins over the image, and the `data/bot.db` of the template becomes `/data/data/bot.db`. |
 
 `ADMIN_IDS` is no longer read. When it is still set, the bot and `bot-obormot config check` warn that it is ignored; administrators that are already stored in SQLite stay.
 
@@ -39,7 +39,7 @@ See [LLM servers](llm-servers.md) for server compatibility.
 | Setting | Default | Description |
 | --- | --- | --- |
 | `LLM_BASE_URL` | `http://127.0.0.1:8080/v1` | Base URL of the OpenAI-compatible server. |
-| `LLM_API_KEY` | `not-needed` | API key sent as a bearer token. |
+| `LLM_API_KEY` | `not-needed` | API key sent as a bearer token. `not-needed` sends no `Authorization` header. |
 | `LLM_MODEL` | `local-model` | Model name sent in each request. |
 | `LLM_TEMPERATURE` | `0.7` | Sampling temperature, 0 or higher. |
 | `LLM_TOP_P` | `0.9` | Nucleus sampling, from 0 to 1. |
@@ -82,6 +82,8 @@ cd ~/bot-obormot
 ### Transcription and document backends (optional)
 
 Audio transcription and document text extraction are provided by a backend that follows the [backend API](backend-api.md), for example [audiodoc](https://github.com/WhlteAdmln/audiodoc). Each feature has its own base URL, so the two can use different backends; leave a base URL empty to disable its feature.
+
+Voice messages, audio files and video notes are transcribed. A video note is handled as audio, so the LLM does not see its picture. A recording longer than 5 minutes is rejected.
 
 | Setting | Default | Description |
 | --- | --- | --- |

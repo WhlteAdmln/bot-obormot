@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#369](https://github.com/WhlteAdmln/bot-obormot/issues/369) The architecture guide describes the image cleanup at start, the deprecated and ignored settings modules, the messages the cleanup middleware deletes, the unknown command reply, the aggregation of later parts, the user text of media errors, the trimming of long videos and the SQLite busy timeout.
 - [#368](https://github.com/WhlteAdmln/bot-obormot/issues/368) The README and the security guide describe how Compose reaches servers on the host, that the health check skips the network, lingering for the user unit and the account, home and command of the system unit.
 - [#367](https://github.com/WhlteAdmln/bot-obormot/issues/367) The configuration and security guides and the `.env` templates describe which configuration errors show the rejected value, which images are stored and for how long, `DATABASE_PATH` under `docker run --env-file`, the probes of `LLM_TOKEN_COUNTING=auto`, `LLM_API_KEY=not-needed`, the 5-minute audio limit and video notes.
 - [#365](https://github.com/WhlteAdmln/bot-obormot/issues/365) The repository checks catch `unittest.mock` and `time.sleep` used through a module alias and the `mocker` fixture in `usefixtures`, read fenced code blocks as CommonMark does, keep underscores in heading anchors, and the PR size report accepts a tab in a file name.

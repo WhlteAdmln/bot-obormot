@@ -58,6 +58,17 @@ docker compose up -d
 Он собирается из `python:3.12-slim`, закреплённого по digest в `Dockerfile`;
 обновления digest Renovate предлагает через pull request.
 
+Внутри контейнера `127.0.0.1` — это сам контейнер, поэтому `LLM_BASE_URL` по умолчанию не достаёт до LLM-сервера на хосте. Чтобы обратиться к хосту, положите фрагмент ниже в `compose.override.yaml`, который Compose объединяет с `compose.yaml`, и укажите `LLM_BASE_URL=http://host.docker.internal:8080/v1` или адрес хоста. Сервер должен слушать этот адрес, а не только `127.0.0.1`. То же касается `TRANSCRIPTION_BASE_URL` и `DOCUMENT_BASE_URL`.
+
+```yaml
+services:
+  bot-obormot:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
+
+Проверка здоровья пропускает сетевые проверки, поэтому здоровый контейнер ещё не значит, что серверы доступны; проверьте их командой `docker compose exec bot-obormot bot-obormot doctor`.
+
 ### Из исходников
 
 ```bash
@@ -72,6 +83,8 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 виртуального окружения, из которого запущена команда, а если этой программы нет,
 команда завершается с ошибкой. Ошибка конфигурации, например неверный `BOT_TOKEN`,
 останавливает сервис, а не перезапускает его каждые 5 секунд.
+
+Пользовательский unit запускается при загрузке и продолжает работать после выхода из системы, только если включён lingering: `sudo loginctl enable-linger "$USER"`. Системному unit нужны учётная запись `bot-obormot` и домашний каталог, которым она владеет; порядок действий описан в [docs/security.md](docs/security.md#installation).
 
 ## Настройка
 

@@ -30,7 +30,12 @@
 - The installer verifies the SHA-256 checksums of the GitHub Release assets (the wheel and `constraints.txt`) before installing. pip downloads the dependencies from PyPI at the versions pinned in `constraints.txt`, without hash checking.
 - Docker: the container runs as an unprivileged user with a read-only root file
   system and no extra capabilities (`compose.yaml`).
-- systemd: `bot-obormot service install --system` writes a unit that runs as `User=bot-obormot` and `Group=bot-obormot` with a file system sandbox; it does not create that account, so create it before starting the service. The user unit runs with your own account.
+- systemd: `bot-obormot service install --system` writes a unit that runs as `User=bot-obormot` and `Group=bot-obormot` with a file system sandbox. It creates neither that account nor a home the account can read, so prepare both before starting the service:
+  1. Create the account: `sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin bot-obormot`.
+  2. Install the bot outside your own home directory, for example `curl -fsSL https://raw.githubusercontent.com/WhlteAdmln/bot-obormot/main/install.sh | sudo env BOT_OBORMOT_HOME=/srv/bot-obormot sh`. The installer and `init` create the home with mode 700 for the user that runs them, so the account cannot read a home that belongs to someone else.
+  3. Write the unit for that home. `sudo` often sets `HOME` to `/root` and drops `BOT_OBORMOT_HOME`, so pass it through `env`: `sudo env BOT_OBORMOT_HOME=/srv/bot-obormot /srv/bot-obormot/.venv/bin/bot-obormot service install --system`.
+  4. Give the home to the account with `sudo chown -R bot-obormot:bot-obormot /srv/bot-obormot`, then run `sudo systemctl daemon-reload` and `sudo systemctl enable --now bot-obormot.service`.
+- The user unit runs with your own account. It starts at boot and keeps running after you log out only when lingering is on: `sudo loginctl enable-linger "$USER"`.
 
 ## Stored data
 

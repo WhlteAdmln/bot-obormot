@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#368](https://github.com/WhlteAdmln/bot-obormot/issues/368) The README and the security guide describe how Compose reaches servers on the host, that the health check skips the network, lingering for the user unit and the account, home and command of the system unit.
 - [#367](https://github.com/WhlteAdmln/bot-obormot/issues/367) The configuration and security guides and the `.env` templates describe which configuration errors show the rejected value, which images are stored and for how long, `DATABASE_PATH` under `docker run --env-file`, the probes of `LLM_TOKEN_COUNTING=auto`, `LLM_API_KEY=not-needed`, the 5-minute audio limit and video notes.
 - [#365](https://github.com/WhlteAdmln/bot-obormot/issues/365) The repository checks catch `unittest.mock` and `time.sleep` used through a module alias and the `mocker` fixture in `usefixtures`, read fenced code blocks as CommonMark does, keep underscores in heading anchors, and the PR size report accepts a tab in a file name.
 - [#364](https://github.com/WhlteAdmln/bot-obormot/issues/364) `/start` lists only the enabled capabilities, and the history limit texts of `/start` and `/history` say that at most 100 exchanges are sent.

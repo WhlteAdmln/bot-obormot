@@ -57,6 +57,17 @@ volume and checks itself with `bot-obormot doctor --offline`. It builds from
 `python:3.12-slim` pinned by digest in `Dockerfile`; Renovate proposes digest
 updates as pull requests.
 
+Inside the container `127.0.0.1` is the container itself, so the default `LLM_BASE_URL` does not reach an LLM server on the host. To reach the host, put the snippet below into `compose.override.yaml`, which Compose merges with `compose.yaml`, and set `LLM_BASE_URL=http://host.docker.internal:8080/v1`, or use the address of the host. The server must listen on that address, not only on `127.0.0.1`. The same applies to `TRANSCRIPTION_BASE_URL` and `DOCUMENT_BASE_URL`.
+
+```yaml
+services:
+  bot-obormot:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+```
+
+The health check skips the network checks, so a healthy container does not mean that the servers are reachable; check them with `docker compose exec bot-obormot bot-obormot doctor`.
+
 ### From source
 
 ```bash
@@ -71,6 +82,8 @@ yourself. The unit starts the `bot-obormot` of the virtual environment that ran
 the command, and the command stops with an error when that program is missing.
 A configuration error, such as an invalid `BOT_TOKEN`, stops the service instead
 of restarting it every 5 seconds.
+
+A user unit starts at boot and keeps running after you log out only when lingering is on: `sudo loginctl enable-linger "$USER"`. A system unit needs a `bot-obormot` account and a home that this account owns; see [docs/security.md](docs/security.md#installation) for the steps.
 
 ## Configuration
 

@@ -224,6 +224,15 @@ def test_shared_backend_response_examples_match_openapi(
     assert errors == expected_empty, f"the {example} example breaks the schema"
 
 
+def test_transcription_response_with_null_text_matches_openapi() -> None:
+    expected_empty: list[str] = []
+    path = "/transcribe"
+    success_status = 200
+    payload = {"text": None, "language": "uz", "duration": 4.25}
+    errors = _response_errors(path, success_status, payload)
+    assert errors == expected_empty, "a null transcription text breaks the schema"
+
+
 async def _record_real_requests() -> tuple[str, object, list[FakeRequest], list[str]]:
     async with FakeBackend() as server:
         settings = _real_client_settings(server)

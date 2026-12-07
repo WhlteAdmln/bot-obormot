@@ -3,7 +3,7 @@
   "info": {
     "title": "Transcription and document backend",
     "version": "1",
-    "description": "The requests the bot sends to a transcription and document backend and the responses it accepts. See docs/backend-api.md."
+    "description": "The requests the bot sends to the transcription and document backends, which can be one server, and the responses it accepts. See docs/backend-api.md."
   },
   "paths": {
     "/health": {
@@ -20,6 +20,7 @@
     "/transcribe": {
       "post": {
         "summary": "Transcribe audio",
+        "description": "Receives voice messages, audio files and video notes; a video note is sent as `video_note.mp4`. The bot follows redirects, and a 301, 302 or 303 turns the upload into a GET without the file.",
         "parameters": [
           {
             "in": "header",
@@ -129,6 +130,7 @@
     "/process-document": {
       "post": {
         "summary": "Extract the text of a document",
+        "description": "The bot follows redirects, and a 301, 302 or 303 turns the upload into a GET without the file.",
         "parameters": [
           {
             "in": "header",
@@ -274,7 +276,10 @@
         "type": "object",
         "properties": {
           "text": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "The recognized text; missing, null, empty or whitespace means no speech, and another type is rejected."
           },
           "language": {

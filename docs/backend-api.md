@@ -1,6 +1,6 @@
 # Backend API
 
-The bot sends voice messages, audio files and documents to one HTTP backend that transcribes audio and extracts the text of documents. This page describes the requests the bot sends and the responses it accepts, so any server that follows it can serve the bot. [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one such server.
+The bot sends voice messages, audio files, video notes and documents to an HTTP backend that transcribes audio and extracts the text of documents. Transcription and documents have their own base URLs, so they can be served by one backend or by two. This page describes the requests the bot sends and the responses it accepts, so any server that follows it can serve the bot. [audiodoc](https://github.com/WhlteAdmln/audiodoc) is one such server.
 
 The machine-readable form is [backend-api.openapi.json](backend-api.openapi.json). The contract tests in `tests/contract/` check the bot's real requests and its handling of every documented status against it.
 
@@ -22,14 +22,16 @@ When a key is set, the bot sends it as `Authorization: Bearer <key>`; when it is
 | Endpoint | Caller | Request |
 | --- | --- | --- |
 | `GET /health` | `bot-obormot doctor` | No key and no body. Any status below 400 means the backend is reachable; the body is not read and redirects are not followed. |
-| `POST /transcribe` | Voice messages and audio files | `multipart/form-data` with the field `file`: the audio as `application/octet-stream` with the file name of the upload. |
+| `POST /transcribe` | Voice messages, audio files and video notes | `multipart/form-data` with the field `file`: the audio as `application/octet-stream` with the file name of the upload; a voice message is named `voice.ogg`, a video note `video_note.mp4` and an audio file without a name `audio.mp3`. |
 | `POST /process-document` | Documents | `multipart/form-data` with the field `file`, as above, and the text field `max_characters`, currently `8028`. |
 
 `max_characters` is the most text the bot can use from one document. The backend cuts longer text to this length and reports it with `truncated`.
 
+The uploads follow redirects, as aiohttp does by default. A 301, 302 or 303 turns the upload into a `GET` without the file, so the backend should answer `/transcribe` and `/process-document` at the configured URLs.
+
 ## Successful responses
 
-A successful response has HTTP 200 and a JSON object of at most 2 MB. A larger or non-JSON body is an error.
+A successful response has HTTP 200 and a JSON object of at most 2 MiB. A larger or non-JSON body is an error.
 
 `/transcribe` returns:
 

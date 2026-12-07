@@ -66,6 +66,7 @@ async def _build_history_message_content(
     image_parts: list[ImageURLPart],
     logger: logging.Logger,
 ) -> MessageContent:
+    """Build the content of one history message from its text and images."""
     message_image_parts = list(image_parts)
     if image_kind == _ANIMATION_FRAMES and len(message_image_parts) > 1:
         # Older versions stored each animation frame as a separate file.
@@ -107,6 +108,7 @@ async def _append_history_message(
     pending: _PendingMessage | None,
     logger: logging.Logger,
 ) -> None:
+    """Append a collected history message, when there is one, to the history."""
     if pending is None:
         return
     history.append(

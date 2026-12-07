@@ -68,6 +68,18 @@ def test_get_media_info_classifies_video_documents_by_mime_type() -> None:
     assert media.get_media_info(message) == expected, "a video mime type is not mp4"
 
 
+def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
+    message = make_message(
+        animation=SimpleNamespace(
+            file_id="gif-animation-73",
+            file_name="dancing cat.gif",
+            mime_type="image/gif",
+        ),
+    )
+    expected = ("gif-animation-73", "gif")
+    assert media.get_media_info(message) == expected, "a gif animation is not gif"
+
+
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
@@ -77,7 +89,11 @@ def test_get_media_info_classifies_video_documents_by_mime_type() -> None:
         ),
         (
             make_message(
-                animation=SimpleNamespace(file_id="animation-id"),
+                animation=SimpleNamespace(
+                    file_id="animation-id",
+                    file_name=None,
+                    mime_type=None,
+                ),
             ),
             ("animation-id", "mp4"),
         ),

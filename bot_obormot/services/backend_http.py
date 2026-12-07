@@ -59,7 +59,7 @@ def require_base_url(base_url: str, name: str, error: type[Exception]) -> str:
 
 def file_form(data: bytes, filename: str) -> aiohttp.FormData:
     """Build a multipart form whose ``file`` field carries the data."""
-    form = aiohttp.FormData()
+    form = aiohttp.FormData(quote_fields=False)
     form.add_field(
         "file",
         data,

@@ -7,7 +7,6 @@ import json
 from collections.abc import AsyncIterator
 from types import SimpleNamespace
 from typing import Self
-from urllib.parse import unquote
 
 import aiohttp
 from aiohttp.multipart import parse_content_disposition
@@ -80,11 +79,7 @@ def form_fields(data: aiohttp.FormData) -> dict[str, tuple[str | None, str]]:
         _kind, params = parse_content_disposition(
             payload.headers["Content-Disposition"]
         )
-        filename = params.get("filename")
-        fields[params["name"]] = (
-            None if filename is None else unquote(filename),
-            payload.decode(),
-        )
+        fields[params["name"]] = (params.get("filename"), payload.decode())
     return fields
 
 

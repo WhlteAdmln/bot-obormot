@@ -203,6 +203,7 @@ def test_extract_video_rejects_invalid_probed_dimensions(
     [
         ("-protocol_whitelist", "file"),
         ("-max_alloc", "1073741824"),
+        ("-max_pixels", "8294400"),
         ("-threads", "1"),
         ("-map", "0:v:0"),
         ("-filter_script:v", "video_filter.txt"),
@@ -215,6 +216,14 @@ def test_extract_video_passes_resource_and_protocol_limits_to_ffmpeg(
 ) -> None:
     tools = _extract(monkeypatch)
     assert tools.option("ffmpeg", name) == expected, f"ffmpeg {name} is wrong"
+
+
+def test_extract_video_limits_the_decoded_pixels_before_the_input(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = _extract(monkeypatch).commands("ffmpeg")[0]
+    position = command.index("-max_pixels")
+    assert position < command.index("-i"), "the pixel limit does not bind the decoder"
 
 
 def test_extract_video_never_lets_ffmpeg_read_stdin(

@@ -154,6 +154,8 @@ def _run_ffmpeg(working_directory: Path) -> None:
             "file",
             "-max_alloc",
             "1073741824",
+            "-max_pixels",
+            str(MAX_VIDEO_PIXELS),
             "-threads",
             "1",
             "-i",

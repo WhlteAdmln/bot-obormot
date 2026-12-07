@@ -25,6 +25,8 @@ When a key is set, the bot sends it as `Authorization: Bearer <key>`; when it is
 | `POST /transcribe` | Voice messages, audio files and video notes | `multipart/form-data` with the field `file`: the audio as `application/octet-stream` with the file name of the upload; a voice message is named `voice.ogg`, a video note `video_note.mp4` and an audio file without a name `audio.mp3`. |
 | `POST /process-document` | Documents | `multipart/form-data` with the field `file`, as above, and the text field `max_characters`, currently `8028`. |
 
+The `filename` parameter of the `file` field carries the name of the upload without a directory as UTF-8 text without percent-encoding, as browsers send it: the name is cut to 255 characters, a line break becomes `\r` or `\n`, another non-printable character becomes `?`, and `"` and `\` are escaped with a backslash.
+
 `max_characters` is the most text the bot can use from one document. The backend cuts longer text to this length and reports it with `truncated`.
 
 The uploads follow redirects, as aiohttp does by default. A 301, 302 or 303 turns the upload into a `GET` without the file, so the backend should answer `/transcribe` and `/process-document` at the configured URLs.

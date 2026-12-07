@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#374](https://github.com/WhlteAdmln/bot-obormot/issues/374) A GIF sent as a Telegram animation is no longer refused as a type mismatch, a video whose frames grow mid-stream can no longer make ffmpeg take gigabytes of memory, upload file names reach the backends as UTF-8 text without a path, and reading old animation history and the orphan image cleanup no longer block other users.
 - [#373](https://github.com/WhlteAdmln/bot-obormot/issues/373) `/prompt` fits a prompt of emoji into one Telegram message, `/admin_add` and `/admin_remove` update the command menu of the target user, and commands sent almost at once no longer leave their replies in the chat.
 - [#372](https://github.com/WhlteAdmln/bot-obormot/issues/372) The `latest` image that Compose pulls is the newest stable release instead of the newest `main`, the systemd unit starts from a home with a space, `service uninstall` refuses an enabled unit, the user unit no longer waits for a network target it cannot see, and the installer explains a failure to create a directory under the root.
 - [#371](https://github.com/WhlteAdmln/bot-obormot/issues/371) The contributing and architecture guides say that the lock pins only the runtime dependencies, that Renovate regenerates it without the release age cutoff and that the repository has no `.gitattributes`, and the READMEs keep every paragraph and list item on one line.

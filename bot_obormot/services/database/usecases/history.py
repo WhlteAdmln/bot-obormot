@@ -59,19 +59,22 @@ def _combine_animation_frames(
     ]
 
 
-def _build_history_message_content(
+async def _build_history_message_content(
     message_id: int,
     current_content: str,
     image_kind: str,
     image_parts: list[ImageURLPart],
     logger: logging.Logger,
 ) -> MessageContent:
+    """Build the content of one history message from its text and images."""
     message_image_parts = list(image_parts)
     if image_kind == _ANIMATION_FRAMES and len(message_image_parts) > 1:
         # Older versions stored each animation frame as a separate file.
         # Combine frames into one contact sheet when reading history.
         try:
-            message_image_parts = _combine_animation_frames(message_image_parts)
+            message_image_parts = await asyncio.to_thread(
+                _combine_animation_frames, message_image_parts
+            )
         except Exception:
             logger.exception(
                 "Could not combine historical animation frames: message_id=%s",
@@ -100,17 +103,18 @@ class _PendingMessage:
     image_parts: list[ImageURLPart] = field(default_factory=list)
 
 
-def _append_history_message(
+async def _append_history_message(
     history: list[ChatMessage],
     pending: _PendingMessage | None,
     logger: logging.Logger,
 ) -> None:
+    """Append a collected history message, when there is one, to the history."""
     if pending is None:
         return
     history.append(
         {
             "role": pending.role,
-            "content": _build_history_message_content(
+            "content": await _build_history_message_content(
                 pending.message_id,
                 pending.content,
                 pending.image_kind,
@@ -171,7 +175,7 @@ async def get_history(
 
     for row in rows:
         if pending is None or row["id"] != pending.message_id:
-            _append_history_message(history, pending, logger)
+            await _append_history_message(history, pending, logger)
             pending = _PendingMessage(
                 row["id"], row["role"], row["content"], row["image_kind"]
             )
@@ -180,7 +184,7 @@ async def get_history(
         if image_part is not None:
             pending.image_parts.append(image_part)
 
-    _append_history_message(history, pending, logger)
+    await _append_history_message(history, pending, logger)
     return history
 
 

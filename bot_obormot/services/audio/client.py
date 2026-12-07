@@ -5,6 +5,7 @@
 
 import logging
 from http import HTTPStatus
+from pathlib import Path
 
 import aiohttp
 
@@ -95,7 +96,7 @@ async def transcribe_audio(
     # The filename is also embedded in a multipart header. Normalize it before
     # handing it to aiohttp so CR/LF and other control characters cannot break
     # the header (or be used for header injection).
-    safe_filename = log_safe(filename or "audio.ogg", limit=255)
+    safe_filename = log_safe(Path(filename or "audio.ogg").name, limit=255)
 
     form = file_form(audio_data, safe_filename)
 

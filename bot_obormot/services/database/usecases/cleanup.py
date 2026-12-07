@@ -103,17 +103,19 @@ async def _delete_orphan_if_stale(
     return True
 
 
-def _is_orphan(
-    image_path: Path,
+def _orphans(
+    image_files: list[Path],
     resolved_images_dir: Path,
     referenced_paths: set[Path],
-) -> bool:
-    """Check that a file is a managed image that no database row references."""
-    return (
-        image_path.is_file()
+) -> list[Path]:
+    """Select the files that are managed images no database row references."""
+    return [
+        image_path
+        for image_path in image_files
+        if image_path.is_file()
         and is_managed_image_path(image_path, resolved_images_dir)
         and image_path.resolve() not in referenced_paths
-    )
+    ]
 
 
 async def _delete_orphan_images(
@@ -136,9 +138,10 @@ async def _delete_orphan_images(
         failed += 1
 
     deleted_orphans = 0
-    for image_path in image_files:
-        if not _is_orphan(image_path, resolved_images_dir, referenced_paths):
-            continue
+    orphans = await asyncio.to_thread(
+        _orphans, image_files, resolved_images_dir, referenced_paths
+    )
+    for image_path in orphans:
         try:
             deleted = await _delete_orphan_if_stale(
                 image_path, orphan_cutoff, delete_image_file

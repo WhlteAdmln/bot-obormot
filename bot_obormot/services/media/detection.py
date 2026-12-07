@@ -3,7 +3,7 @@
 
 """Detection of media attached to Telegram messages."""
 
-from aiogram.types import Document, Message, Sticker
+from aiogram.types import Animation, Document, Message, Sticker
 
 _GIF_MIME_TYPE = "image/gif"
 _WEBM_MIME_TYPE = "video/webm"
@@ -26,8 +26,8 @@ def _sticker_media_info(sticker: Sticker) -> tuple[str, str]:
     return sticker.file_id, "image"
 
 
-def _document_media_info(document: Document) -> tuple[str, str] | None:
-    """Returns the file_id and media type of a GIF or video document."""
+def _document_media_info(document: Animation | Document) -> tuple[str, str] | None:
+    """Returns the file_id and media type of a GIF or video file."""
     filename = (document.file_name or "").lower()
     mime_type = (document.mime_type or "").lower()
 
@@ -44,7 +44,10 @@ def get_media_info(message: Message) -> tuple[str | None, str | None]:
     if message.photo:
         media_info = message.photo[-1].file_id, "image"
     elif message.animation:
-        media_info = message.animation.file_id, "mp4"
+        media_info = _document_media_info(message.animation) or (
+            message.animation.file_id,
+            "mp4",
+        )
     elif message.video:
         media_info = message.video.file_id, "mp4"
     elif message.sticker:

@@ -12,6 +12,7 @@ from bot_obormot.services.backend_http import (
     FormResponse,
     bearer_headers,
     endpoint_url,
+    file_form,
     post_form,
     require_base_url,
 )
@@ -22,6 +23,13 @@ def test_endpoint_url_keeps_the_base_path_and_query() -> None:
     base = "https://audio.example/api/?token=Ω1"
     expected = "https://audio.example/api/transcribe?token=Ω1"
     assert endpoint_url(base, "transcribe") == expected, "the path must be joined"
+
+
+def test_file_form_sends_the_filename_as_utf8_text() -> None:
+    form = file_form(b"\x4fggS\x00", "запись 12.ogg")
+    payload, *_encodings = next(iter(form()))
+    expected = 'form-data; name="file"; filename="запись 12.ogg"'
+    assert payload.headers["Content-Disposition"] == expected, "the name is encoded"
 
 
 def test_bearer_headers_are_empty_without_a_key() -> None:

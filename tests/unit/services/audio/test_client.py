@@ -192,8 +192,9 @@ async def test_sends_the_bearer_api_key(monkeypatch: pytest.MonkeyPatch) -> None
         ("", "audio.ogg"),
         ("n" * 400 + ".ogg", "n" * 255),
         ('voice".ogg\r\nX-Injected: 1', 'voice".ogg\\r\\nX-Injected: 1'),
+        ("../../srv/uploads/песня.mp3", "песня.mp3"),
     ],
-    ids=["empty", "overlong", "header-injection"],
+    ids=["empty", "overlong", "header-injection", "path"],
 )
 async def test_sends_a_bounded_single_line_filename(
     monkeypatch: pytest.MonkeyPatch, filename: str, expected: str

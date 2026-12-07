@@ -24,7 +24,7 @@ class SessionOwner(Protocol):
         ...
 
 
-def _auth_headers(settings: Settings) -> dict[str, str]:
+def auth_headers(settings: Settings) -> dict[str, str]:
     """Return the authorization header when an API key is configured."""
     api_key = (settings.LLM_API_KEY or "").strip()
 
@@ -44,7 +44,7 @@ async def get_session(client: SessionOwner) -> aiohttp.ClientSession:
         )
         client.session = aiohttp.ClientSession(
             timeout=timeout,
-            headers=_auth_headers(settings),
+            headers=auth_headers(settings),
         )
 
     return client.session

@@ -36,6 +36,13 @@ def _audio_content(message: Message, transcribed_text: str | None) -> str | None
     return transcribed_text
 
 
+def document_name(document: Document) -> str:
+    """Return the file name without line breaks and brackets, cut to the limit."""
+    return re.sub(r"[\r\n\[\]]+", " ", document.file_name or "document")[
+        :MAX_DOCUMENT_NAME_LENGTH
+    ]
+
+
 def _document_content(
     message: Message,
     info: MessageInfo,
@@ -43,12 +50,8 @@ def _document_content(
 ) -> str:
     """Return the document text with its sanitized name and the caption."""
     # has_document is only set when the message carries a document.
-    document = cast("Document", info.document)
-    raw_name = document.file_name or "document"
-    safe_name = re.sub(r"[\r\n\[\]]+", " ", raw_name)[:MAX_DOCUMENT_NAME_LENGTH]
-
     content = texts.DOCUMENT_CONTENT_TEMPLATE.format(
-        filename=safe_name,
+        filename=document_name(cast("Document", info.document)),
         document_text=document_text,
     )
 

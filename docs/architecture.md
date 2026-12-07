@@ -51,14 +51,14 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 
 ### Handler packages
 
-- `bot_obormot/handlers/start/` — `/start`, per-chat command menu, and help text. The help lists the capabilities that `bot_obormot/services/capabilities.py` detects once, when `bot_obormot/app/routers.py` configures the dispatcher: audio and documents by their base URLs, video, GIF and video stickers by `ffmpeg` and `ffprobe` on `PATH`, and animated stickers by `rlottie-python`.
+- `bot_obormot/handlers/start/` — `/start`, per-chat command menu, and help text. `bot_obormot/services/telegram/menu.py` builds the menu for the role, which `/start`, `/admin_add` and `/admin_remove` send. The help lists the capabilities that `bot_obormot/services/capabilities.py` detects once, when `bot_obormot/app/routers.py` configures the dispatcher: audio and documents by their base URLs, video, GIF and video stickers by `ffmpeg` and `ffprobe` on `PATH`, and animated stickers by `rlottie-python`.
 - `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. The `handler/` package registers them on one router; `access.py` holds the permission checks, `health.py` the health check, `admins.py` the administrator management and `bans.py` the bans.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`, and prompt FSM handling.
 - `bot_obormot/handlers/chat/` — incoming-message coordination and Telegram response delivery.
 - `bot_obormot/handlers/fallback/` — the reply to a command that no other handler matched. The chat handler ignores messages without text, media, audio or a document, such as locations, contacts, polls and dice.
 - `bot_obormot/handlers/errors/` — the dispatcher error handler: an error that a message handler lets through is logged once and answered with its user text, such as the database error text, or the unexpected-error text.
-- `bot_obormot/fsm/` holds the prompt dialog state `PromptStates`, the explicit prompt dialog `PromptDialog` with its phases idle, waiting and expired, and the FSM storage keys of the temporary messages that the handlers and the cleanup middleware share.
+- `bot_obormot/fsm/` holds the prompt dialog state `PromptStates`, the explicit prompt dialog `PromptDialog` with its phases idle, waiting and expired, and `TemporaryMessages`, the list of temporary message IDs that the handlers extend and the cleanup middleware takes, so commands handled at the same time do not overwrite each other's IDs; closing the prompt dialog keeps that list.
 - `bot_obormot/handlers/routers.py` is only a router aggregator. It exports `create_router`; it is not a compatibility-shim collection.
 
 Administrative actions use `bot_obormot/services/audit.py` and emit `AUDIT action=... actor=... target=... result=...` records. Admin add/remove, ban/unban, history-limit changes for another user, and calls of `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban` and `/unban` denied for lack of rights are logged. A non-administrator's `/history_limit ID N` and a `/health` refused because the database could not check the rights are not logged.

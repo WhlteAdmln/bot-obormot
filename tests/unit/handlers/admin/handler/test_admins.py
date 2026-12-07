@@ -8,6 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram import Bot, Dispatcher
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SetMyCommands
+from aiogram.types import BotCommandScopeChat
 
 from bot_obormot.handlers.admin.handler import admins
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
@@ -24,16 +27,27 @@ from tests.support.telegram import (
 )
 
 
+def _menu_names(session: FakeTelegramSession, chat_id: int) -> list[list[str]]:
+    """Return the command names of every menu sent to the chat."""
+    return [
+        [command.command for command in request.commands]
+        for request in session.requests
+        if isinstance(request, SetMyCommands)
+        and isinstance(request.scope, BotCommandScopeChat)
+        and request.scope.chat_id == chat_id
+    ]
+
+
 @pytest.mark.asyncio
-async def test_admin_add_writes_audit_record(caplog: pytest.LogCaptureFixture) -> None:
-    actor_id = SETTINGS.SUPERVISOR_ID
+async def test_admin_add_writes_audit_record(
+    caplog: pytest.LogCaptureFixture,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    actor_id = SUPERVISOR_ID
     target_id = 123456789
-    database = AccessDatabase()
-    message = FakeMessage(actor_id)
-    command = SimpleNamespace(args=str(target_id))
 
     with caplog.at_level(logging.INFO, logger="bot_obormot.audit"):
-        await admins.cmd_admin_add(message, command, SETTINGS, database)
+        await feed_command(dispatcher_runtime, actor_id, f"/admin_add {target_id}")
 
     expected_record = (
         f"AUDIT action=admin_add actor={actor_id} target={target_id} result=added"
@@ -42,16 +56,16 @@ async def test_admin_add_writes_audit_record(caplog: pytest.LogCaptureFixture) -
 
 
 @pytest.mark.asyncio
-async def test_admin_add_passes_the_target_to_the_database() -> None:
+async def test_admin_add_passes_the_target_to_the_database(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
     target_id = 734120956
-    database = AccessDatabase()
-    message = FakeMessage(SETTINGS.SUPERVISOR_ID)
-    command = SimpleNamespace(args=str(target_id))
 
-    await admins.cmd_admin_add(message, command, SETTINGS, database)
+    await feed_command(dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {target_id}")
 
     expected_arguments = [(target_id,)]
-    actual_arguments = database.log.arguments("add_admin")
+    actual_arguments = access_database.log.arguments("add_admin")
     assert actual_arguments == expected_arguments, "add_admin got another user"
 
 
@@ -486,3 +500,100 @@ async def test_admin_remove_reports_database_failure(
     )
     expected_texts = [DATABASE_ERROR]
     assert sent_texts(session) == expected_texts, "the database failure got no reply"
+
+
+@pytest.mark.asyncio
+async def test_admin_add_shows_the_administrator_menu_to_the_new_administrator(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    target_id = 8317
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {target_id}"
+    )
+    expected_names = [
+        "start",
+        "history",
+        "history_limit",
+        "history_clear",
+        "forget_me",
+        "prompt",
+        "prompt_set",
+        "prompt_reset",
+        "cancel",
+        "health",
+        "ban",
+        "unban",
+    ]
+    assert _menu_names(session, target_id) == [expected_names], (
+        "the new administrator did not get the administrator menu"
+    )
+
+
+@pytest.mark.asyncio
+async def test_admin_remove_shows_the_user_menu_to_the_removed_administrator(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    target_id = 8429
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, f"/admin_remove {target_id}"
+    )
+    expected_names = [
+        "start",
+        "history",
+        "history_limit",
+        "history_clear",
+        "forget_me",
+        "prompt",
+        "prompt_set",
+        "prompt_reset",
+        "cancel",
+    ]
+    assert _menu_names(session, target_id) == [expected_names], (
+        "the removed administrator kept the administrator menu"
+    )
+
+
+@pytest.mark.asyncio
+async def test_admin_add_of_an_existing_administrator_leaves_the_menu_alone(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    target_id = 8533
+    access_database.scenario.results["add_admin"] = False
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {target_id}"
+    )
+    expected_empty: list[list[str]] = []
+    assert _menu_names(session, target_id) == expected_empty, (
+        "an unchanged administrator got a new menu"
+    )
+
+
+@pytest.mark.asyncio
+async def test_admin_add_answers_when_telegram_rejects_the_menu_of_the_target(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    target_id = 8641
+    dispatcher_runtime[2].failures[SetMyCommands] = TelegramBadRequest(
+        SetMyCommands(commands=[]), "Bad Request: chat not found"
+    )
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, f"/admin_add {target_id}"
+    )
+    expected_texts = [f"✅ Пользователь {target_id} добавлен в список администраторов."]
+    assert sent_texts(session) == expected_texts, "a rejected menu hid the answer"
+
+
+@pytest.mark.asyncio
+async def test_admin_remove_answers_when_telegram_rejects_the_menu_of_the_target(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    target_id = 8757
+    dispatcher_runtime[2].failures[SetMyCommands] = TelegramBadRequest(
+        SetMyCommands(commands=[]), "Bad Request: chat not found"
+    )
+    session = await feed_command(
+        dispatcher_runtime, SUPERVISOR_ID, f"/admin_remove {target_id}"
+    )
+    expected_texts = [f"✅ Пользователь {target_id} удалён из списка администраторов."]
+    assert sent_texts(session) == expected_texts, "a rejected menu hid the answer"

@@ -9,18 +9,15 @@ from typing import TYPE_CHECKING, cast
 from aiogram import Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import (
-    BotCommand,
-    BotCommandScopeChat,
-    Message,
-)
+from aiogram.types import Message
 
-from bot_obormot.fsm.keys import WELCOME_MESSAGE_KEY
 from bot_obormot.fsm.prompt_dialog import PromptDialog
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.handlers.start import texts
 from bot_obormot.services.capabilities import Capabilities
 from bot_obormot.services.chat.pipeline import MAX_CONTEXT_EXCHANGES
 from bot_obormot.services.database import Database
+from bot_obormot.services.telegram import menu
 from bot_obormot.settings import Settings
 
 if TYPE_CHECKING:
@@ -42,47 +39,6 @@ async def _is_admin(user_id: int, settings: Settings, database: Database) -> boo
         logger.exception("Could not load administrators for the /start menu")
         return False
     return user_id in admin_ids
-
-
-def _command(command: str, description: str) -> BotCommand:
-    """Build one Telegram command menu entry."""
-    return BotCommand(command=command, description=description)
-
-
-def _build_commands(*, is_admin: bool, is_supervisor: bool) -> list[BotCommand]:
-    """Build the per-user Telegram command menu."""
-    commands = [
-        _command("start", texts.START_COMMAND_DESCRIPTION),
-        _command("history", texts.HISTORY_COMMAND_DESCRIPTION),
-        _command("history_limit", texts.HISTORY_LIMIT_COMMAND_DESCRIPTION),
-        _command("history_clear", texts.HISTORY_CLEAR_COMMAND_DESCRIPTION),
-        _command("forget_me", texts.FORGET_ME_COMMAND_DESCRIPTION),
-        _command("prompt", texts.PROMPT_COMMAND_DESCRIPTION),
-        _command("prompt_set", texts.PROMPT_SET_COMMAND_DESCRIPTION),
-        _command("prompt_reset", texts.PROMPT_RESET_COMMAND_DESCRIPTION),
-        _command("cancel", texts.CANCEL_COMMAND_DESCRIPTION),
-    ]
-
-    if is_admin:
-        commands.extend(
-            [
-                _command("health", texts.HEALTH_COMMAND_DESCRIPTION),
-                _command("ban", texts.BAN_COMMAND_DESCRIPTION),
-                _command("unban", texts.UNBAN_COMMAND_DESCRIPTION),
-            ]
-        )
-
-    # Administrator management is available only to the supervisor.
-    if is_supervisor:
-        commands.extend(
-            [
-                _command("admin", texts.ADMIN_COMMAND_DESCRIPTION),
-                _command("admins", texts.ADMINS_COMMAND_DESCRIPTION),
-                _command("admin_add", texts.ADMIN_ADD_COMMAND_DESCRIPTION),
-                _command("admin_remove", texts.ADMIN_REMOVE_COMMAND_DESCRIPTION),
-            ]
-        )
-    return commands
 
 
 def _build_capabilities_text(capabilities: Capabilities) -> str:
@@ -152,10 +108,11 @@ async def cmd_start(
     is_supervisor = user_id == settings.SUPERVISOR_ID
     is_admin = await _is_admin(user_id, settings, database)
 
-    bot = cast("Bot", message.bot)
-    await bot.set_my_commands(
-        commands=_build_commands(is_admin=is_admin, is_supervisor=is_supervisor),
-        scope=BotCommandScopeChat(chat_id=message.chat.id),
+    await menu.publish(
+        cast("Bot", message.bot),
+        message.chat.id,
+        is_admin=is_admin,
+        is_supervisor=is_supervisor,
     )
 
     text = _build_welcome_text(
@@ -163,9 +120,7 @@ async def cmd_start(
     )
     await PromptDialog(state, message).close()
     response = await message.answer(text)
-
-    data: dict[str, int] = {WELCOME_MESSAGE_KEY: response.message_id}
-    await state.update_data(data)
+    await TemporaryMessages(state).add(response.message_id)
 
 
 def create_router() -> Router:

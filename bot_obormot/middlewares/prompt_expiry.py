@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from aiogram import BaseMiddleware
 from aiogram.types import Message, TelegramObject
 
-from bot_obormot.fsm.keys import PROMPT_STATUS_MESSAGE_KEY
 from bot_obormot.fsm.prompt_dialog import PromptDialog, PromptPhase
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.middlewares.aliases import MiddlewareData, NextHandler
 from bot_obormot.middlewares.texts import PROMPT_INPUT_EXPIRED
 from bot_obormot.services.telegram.command import is_command
@@ -47,4 +47,4 @@ class PromptExpiryMiddleware(BaseMiddleware):
         if message.text is None or is_command(message):
             return
         response = await message.answer(PROMPT_INPUT_EXPIRED)
-        await state.update_data({PROMPT_STATUS_MESSAGE_KEY: response.message_id})
+        await TemporaryMessages(state).add(response.message_id)

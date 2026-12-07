@@ -80,7 +80,14 @@ class PromptDialog:
         data = await self._state.get_data()
         ids = set(data.get(PROMPT_FLOW_KEY, []))
         ids.update(message.message_id for message in messages)
-        await self._state.clear()
+        await self._state.set_state(None)
+        await self._state.set_data(
+            {
+                key: value
+                for key, value in data.items()
+                if key not in {PROMPT_FLOW_KEY, PROMPT_INPUT_DATE_KEY}
+            }
+        )
         bot = cast("Bot", self._message.bot)
         for message_id in sorted(ids, reverse=True):
             try:

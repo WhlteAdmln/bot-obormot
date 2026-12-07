@@ -17,6 +17,7 @@ from aiogram.methods import DeleteMessage
 from aiogram.types import Message
 
 from bot_obormot.fsm.prompt_dialog import PromptDialog, PromptPhase, awaiting
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from tests.support.settings import make_settings
 from tests.support.telegram import FakeTelegramSession, deleted_messages, make_message
 
@@ -187,3 +188,17 @@ async def test_awaiting_ignores_an_idle_dialog(
     message = _message(bot, 933, datetime(2026, 8, 30, tzinfo=UTC))
     result = await awaiting(message, state)
     assert result is False, "the filter matched an idle dialog"
+
+
+@pytest.mark.asyncio
+async def test_close_keeps_the_temporary_messages_of_other_handlers(
+    telegram: tuple[Bot, FakeTelegramSession], state: FSMContext
+) -> None:
+    bot, _ = telegram
+    date = datetime(2026, 5, 21, 18, 4, 37, tzinfo=UTC)
+    await TemporaryMessages(state).add(915)
+    await PromptDialog(state, _message(bot, 922, date)).close()
+    expected_ids = [915]
+    assert await TemporaryMessages(state).take() == expected_ids, (
+        "closing the dialog dropped a temporary message of another handler"
+    )

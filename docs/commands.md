@@ -2,9 +2,7 @@
 
 ## Telegram commands
 
-The bot works in private chats. `/start` registers the command menu that
-matches the role of the user, so administrators and the supervisor see more
-commands than regular users.
+The bot works in private chats. `/start` registers the command menu that matches the role of the user, so administrators and the supervisor see more commands than regular users. `/admin_add` and `/admin_remove` update the menu of the target user at once; a user who has never opened the bot gets it with `/start`.
 
 An unknown command gets "Access denied". Text that only starts with a slash, such as a file path, is not a command: Telegram marks no command at its start, so it goes to the LLM like any other text, or becomes the new prompt after `/prompt_set`.
 

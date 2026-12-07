@@ -11,13 +11,7 @@ from aiogram import Bot
 from aiogram.methods import DeleteMessage
 from aiogram.types import Message, Update
 
-from bot_obormot.fsm.keys import (
-    PROMPT_FLOW_KEY,
-    PROMPT_STATUS_MESSAGE_KEY,
-    UNKNOWN_COMMAND_MESSAGE_KEY,
-    UNKNOWN_COMMAND_STATUS_MESSAGE_KEY,
-    WELCOME_MESSAGE_KEY,
-)
+from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, TEMPORARY_MESSAGES_KEY
 from bot_obormot.fsm.states import PromptStates
 from bot_obormot.middlewares.temporary_messages import (
     TemporaryMessagesCleanupMiddleware,
@@ -61,18 +55,18 @@ async def _run(
 @pytest.mark.parametrize(
     ("state_data", "text", "expected_ids"),
     [
-        pytest.param({PROMPT_STATUS_MESSAGE_KEY: 500}, "Привет!", [500], id="status"),
+        pytest.param({TEMPORARY_MESSAGES_KEY: [500]}, "Привет!", [500], id="status"),
         pytest.param(
-            {WELCOME_MESSAGE_KEY: 613}, "Расскажи анекдот", [613], id="welcome"
+            {TEMPORARY_MESSAGES_KEY: [613]}, "Расскажи анекдот", [613], id="welcome"
         ),
         pytest.param(
-            {PROMPT_STATUS_MESSAGE_KEY: 517, WELCOME_MESSAGE_KEY: 604},
+            {TEMPORARY_MESSAGES_KEY: [517, 604]},
             "Что нового?",
             [517, 604],
             id="status-and-welcome",
         ),
         pytest.param(
-            {UNKNOWN_COMMAND_MESSAGE_KEY: 702, UNKNOWN_COMMAND_STATUS_MESSAGE_KEY: 709},
+            {TEMPORARY_MESSAGES_KEY: [702, 709]},
             "/unknown",
             [702, 709],
             id="unknown-command",
@@ -81,7 +75,7 @@ async def _run(
             {PROMPT_FLOW_KEY: [311, 340]}, "/health", [340, 311], id="prompt-flow"
         ),
         pytest.param(
-            {PROMPT_STATUS_MESSAGE_KEY: 528}, "/help", [528], id="next-command"
+            {TEMPORARY_MESSAGES_KEY: [528]}, "/help", [528], id="next-command"
         ),
     ],
 )
@@ -105,7 +99,7 @@ async def test_deletes_temporary_messages_in_the_chat_of_the_event(
 ) -> None:
     bot, session = telegram
     chat_id = 570213884
-    state = FakeFSMContext({WELCOME_MESSAGE_KEY: 431})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [431]})
 
     await TemporaryMessagesCleanupMiddleware()(
         RecordingHandler(), _message(bot, "Доброе утро", chat_id), {"state": state}
@@ -119,22 +113,8 @@ async def test_deletes_temporary_messages_in_the_chat_of_the_event(
 @pytest.mark.parametrize(
     ("state_data", "key", "expected_value"),
     [
-        (
-            {PROMPT_STATUS_MESSAGE_KEY: 822},
-            PROMPT_STATUS_MESSAGE_KEY,
-            None,
-        ),
-        ({WELCOME_MESSAGE_KEY: 659}, WELCOME_MESSAGE_KEY, None),
-        (
-            {UNKNOWN_COMMAND_MESSAGE_KEY: 733},
-            UNKNOWN_COMMAND_MESSAGE_KEY,
-            None,
-        ),
-        (
-            {UNKNOWN_COMMAND_STATUS_MESSAGE_KEY: 734},
-            UNKNOWN_COMMAND_STATUS_MESSAGE_KEY,
-            None,
-        ),
+        ({TEMPORARY_MESSAGES_KEY: [822]}, TEMPORARY_MESSAGES_KEY, []),
+        ({TEMPORARY_MESSAGES_KEY: [659, 733, 734]}, TEMPORARY_MESSAGES_KEY, []),
         ({PROMPT_FLOW_KEY: [377, 389]}, PROMPT_FLOW_KEY, []),
     ],
 )
@@ -158,7 +138,7 @@ async def test_returns_the_handler_result(
     bot, _ = telegram
     expected_result = "ответ обработчика"
     handler = RecordingHandler(expected_result)
-    state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 145})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [145]})
 
     result = await TemporaryMessagesCleanupMiddleware()(
         handler, _message(bot, "Сколько времени?"), {"state": state}
@@ -174,7 +154,7 @@ async def test_passes_the_message_to_the_handler(
     bot, _ = telegram
     handler = RecordingHandler()
     message = _message(bot, "Что посмотреть вечером?")
-    state = FakeFSMContext({WELCOME_MESSAGE_KEY: 268})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [268]})
 
     await TemporaryMessagesCleanupMiddleware()(handler, message, {"state": state})
 
@@ -188,7 +168,7 @@ async def test_does_not_delete_messages_twice(
 ) -> None:
     bot, session = telegram
     middleware = TemporaryMessagesCleanupMiddleware()
-    state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 504, WELCOME_MESSAGE_KEY: 691})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [504, 691]})
     message = _message(bot, "Ещё вопрос")
     await middleware(RecordingHandler(), message, {"state": state})
     deleted_before = len(deleted_messages(session))
@@ -297,7 +277,7 @@ async def test_reraises_the_handler_error(
 ) -> None:
     bot, _ = telegram
     handler = RecordingHandler(error=RuntimeError("обработчик упал"))
-    state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 841})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [841]})
     error_text = "обработчик упал"
     middleware = TemporaryMessagesCleanupMiddleware()
     message = _message(bot, "Сломай всё")
@@ -315,7 +295,7 @@ async def test_deletes_temporary_messages_before_a_failing_handler(
 ) -> None:
     bot, session = telegram
     handler = RecordingHandler(error=RuntimeError("handler failed"))
-    state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 800})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [800]})
     middleware = TemporaryMessagesCleanupMiddleware()
     message = _message(bot, "Ещё раз")
     data = {"state": state}
@@ -334,7 +314,7 @@ async def test_clears_state_before_a_failing_handler(
 ) -> None:
     bot, _ = telegram
     handler = RecordingHandler(error=RuntimeError("handler failed"))
-    state = FakeFSMContext({PROMPT_STATUS_MESSAGE_KEY: 812})
+    state = FakeFSMContext({TEMPORARY_MESSAGES_KEY: [812]})
     middleware = TemporaryMessagesCleanupMiddleware()
     message = _message(bot, "Попробуй снова")
     data = {"state": state}
@@ -342,4 +322,5 @@ async def test_clears_state_before_a_failing_handler(
     with pytest.raises(RuntimeError, match="handler failed"):
         await middleware(handler, message, data)
 
-    assert state.data[PROMPT_STATUS_MESSAGE_KEY] is None, "state was not cleared"
+    expected_empty: list[int] = []
+    assert state.data[TEMPORARY_MESSAGES_KEY] == expected_empty, "state was not cleared"

@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#371](https://github.com/WhlteAdmln/bot-obormot/issues/371) The contributing and architecture guides say that the lock pins only the runtime dependencies, that Renovate regenerates it without the release age cutoff and that the repository has no `.gitattributes`, and the READMEs keep every paragraph and list item on one line.
 - [#370](https://github.com/WhlteAdmln/bot-obormot/issues/370) The backend API description allows two backends, a 2 MiB response, a `null` transcription text, video notes and redirects of the uploads as the clients handle them.
 - [#369](https://github.com/WhlteAdmln/bot-obormot/issues/369) The architecture guide describes the image cleanup at start, the deprecated and ignored settings modules, the messages the cleanup middleware deletes, the unknown command reply, the aggregation of later parts, the user text of media errors, the trimming of long videos and the SQLite busy timeout.
 - [#368](https://github.com/WhlteAdmln/bot-obormot/issues/368) The README and the security guide describe how Compose reaches servers on the host, that the health check skips the network, lingering for the user unit and the account, home and command of the system unit.

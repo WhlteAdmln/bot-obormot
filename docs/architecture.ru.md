@@ -165,7 +165,7 @@ Telegram доставляет альбом отдельными сообщени
 
 - `pyproject.toml` задаёт поддерживаемые диапазоны версий; `requirements.txt` устанавливает проект из него (`-e .`).
 - `requirements-lock.txt` закрепляет runtime-зависимости для воспроизводимой production-установки.
-- `requirements-dev.txt` устанавливает проект в editable-режиме с дополнением `dev` (`-e .[dev]`); `make install-dev` применяет `requirements-lock.txt` как ограничение версий.
+- `requirements-dev.txt` устанавливает проект в editable-режиме с дополнением `dev` (`-e .[dev]`); `make install-dev` применяет `requirements-lock.txt` как ограничение версий, но он закрепляет только runtime-зависимости, поэтому зависимости инструментов тестирования и разработки ставятся в новейших допустимых версиях.
 
 Для полной проверки выполните `make check`, а тесты с маркером `integration` — `make integration`; они работают с фейковыми серверами LLM и бэкенда из `tests/support/` и не требуют сервера LLM.
 

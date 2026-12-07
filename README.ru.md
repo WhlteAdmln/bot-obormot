@@ -1,9 +1,6 @@
 # bot-obormot
 
-Асинхронный Telegram-бот (Python 3.11+, aiogram 3), который даёт доступ к
-языковой модели в личных чатах через OpenAI-совместимый API. История диалогов
-хранится в SQLite. Аудио и документы можно по желанию обрабатывать через
-бэкенд транскрипции и документов, например [audiodoc](https://github.com/WhlteAdmln/audiodoc).
+Асинхронный Telegram-бот (Python 3.11+, aiogram 3), который даёт доступ к языковой модели в личных чатах через OpenAI-совместимый API. История диалогов хранится в SQLite. Аудио и документы можно по желанию обрабатывать через бэкенд транскрипции и документов, например [audiodoc](https://github.com/WhlteAdmln/audiodoc).
 
 English version: [README.md](README.md).
 
@@ -28,11 +25,7 @@ English version: [README.md](README.md).
 curl -fsSL https://raw.githubusercontent.com/WhlteAdmln/bot-obormot/main/install.sh | sh
 ```
 
-Установщик скачивает wheel последнего релиза GitHub, проверяет его SHA-256,
-создаёт `~/bot-obormot` с виртуальным окружением и защищённым `.env` и никогда
-не ставит системные пакеты. Параметры указываются после `-s --`:
-`--version X`, `--nightly` (новейший prerelease), `--systemd` (пользовательский
-unit без запуска), `--with-tgs` (анимированные стикеры, нужны компилятор C и CMake).
+Установщик скачивает wheel последнего релиза GitHub, проверяет его SHA-256, создаёт `~/bot-obormot` с виртуальным окружением и защищённым `.env` и никогда не ставит системные пакеты. Параметры указываются после `-s --`: `--version X`, `--nightly` (новейший prerelease), `--systemd` (пользовательский unit без запуска), `--with-tgs` (анимированные стикеры, нужны компилятор C и CMake).
 
 ```bash
 nano ~/bot-obormot/.env                      # укажите BOT_TOKEN и SUPERVISOR_ID
@@ -40,11 +33,7 @@ nano ~/bot-obormot/.env                      # укажите BOT_TOKEN и SUPER
 ~/bot-obormot/.venv/bin/bot-obormot run      # или: service install, см. ниже
 ```
 
-Для обновления выполните ту же команду с `-s -- --upgrade`. Обновление
-сохраняет `.env`, `data/` и unit, подменяет виртуальное окружение только после
-успешной проверки в staging и откатывается при сбое. Пока пользовательский
-сервис `bot-obormot` активен, обновление не запускается, поэтому сначала
-остановите сервис.
+Для обновления выполните ту же команду с `-s -- --upgrade`. Обновление сохраняет `.env`, `data/` и unit, подменяет виртуальное окружение только после успешной проверки в staging и откатывается при сбое. Пока пользовательский сервис `bot-obormot` активен, обновление не запускается, поэтому сначала остановите сервис.
 
 ### Docker Compose
 
@@ -53,10 +42,7 @@ cp .env.example .env                 # укажите BOT_TOKEN и SUPERVISOR_ID
 docker compose up -d
 ```
 
-Образ работает от непривилегированного пользователя, хранит данные в томе
-`bot_obormot_data` и проверяет себя командой `bot-obormot doctor --offline`.
-Он собирается из `python:3.12-slim`, закреплённого по digest в `Dockerfile`;
-обновления digest Renovate предлагает через pull request.
+Образ работает от непривилегированного пользователя, хранит данные в томе `bot_obormot_data` и проверяет себя командой `bot-obormot doctor --offline`. Он собирается из `python:3.12-slim`, закреплённого по digest в `Dockerfile`; обновления digest Renovate предлагает через pull request.
 
 Внутри контейнера `127.0.0.1` — это сам контейнер, поэтому `LLM_BASE_URL` по умолчанию не достаёт до LLM-сервера на хосте. Чтобы обратиться к хосту, положите фрагмент ниже в `compose.override.yaml`, который Compose объединяет с `compose.yaml`, и укажите `LLM_BASE_URL=http://host.docker.internal:8080/v1` или адрес хоста. Сервер должен слушать этот адрес, а не только `127.0.0.1`. То же касается `TRANSCRIPTION_BASE_URL` и `DOCUMENT_BASE_URL`.
 
@@ -77,19 +63,13 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 .venv/bin/bot-obormot run
 ```
 
-Чтобы запускать бота через systemd, используйте `.venv/bin/bot-obormot service install`
-(для системного unit добавьте `--system`). Команда только записывает unit;
-включать и запускать сервис вы будете сами. Unit запускает `bot-obormot` из того
-виртуального окружения, из которого запущена команда, а если этой программы нет,
-команда завершается с ошибкой. Ошибка конфигурации, например неверный `BOT_TOKEN`,
-останавливает сервис, а не перезапускает его каждые 5 секунд.
+Чтобы запускать бота через systemd, используйте `.venv/bin/bot-obormot service install` (для системного unit добавьте `--system`). Команда только записывает unit; включать и запускать сервис вы будете сами. Unit запускает `bot-obormot` из того виртуального окружения, из которого запущена команда, а если этой программы нет, команда завершается с ошибкой. Ошибка конфигурации, например неверный `BOT_TOKEN`, останавливает сервис, а не перезапускает его каждые 5 секунд.
 
 Пользовательский unit запускается при загрузке и продолжает работать после выхода из системы, только если включён lingering: `sudo loginctl enable-linger "$USER"`. Системному unit нужны учётная запись `bot-obormot` и домашний каталог, которым она владеет; порядок действий описан в [docs/security.md](docs/security.md#installation).
 
 ## Настройка
 
-Настройки берутся из `.env` в `BOT_OBORMOT_HOME` (по умолчанию `~/bot-obormot`)
-и из окружения. Все параметры описаны в [docs/configuration.md](docs/configuration.md).
+Настройки берутся из `.env` в `BOT_OBORMOT_HOME` (по умолчанию `~/bot-obormot`) и из окружения. Все параметры описаны в [docs/configuration.md](docs/configuration.md).
 
 | Параметр | Значение |
 | --- | --- |
@@ -107,12 +87,7 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 
 ## Команды
 
-Для всех: `/start`, `/history`, `/history_limit`, `/history_clear`,
-`/forget_me`, `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`.
-Администраторы: `/health`, `/ban`, `/unban`. Супервайзер: `/admin`, `/admins`,
-`/admin_add`, `/admin_remove`. Консольные команды: `run`, `version`, `init`,
-`config check`, `doctor` и `service`. Подробности — в
-[docs/commands.md](docs/commands.md).
+Для всех: `/start`, `/history`, `/history_limit`, `/history_clear`, `/forget_me`, `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`. Администраторы: `/health`, `/ban`, `/unban`. Супервайзер: `/admin`, `/admins`, `/admin_add`, `/admin_remove`. Консольные команды: `run`, `version`, `init`, `config check`, `doctor` и `service`. Подробности — в [docs/commands.md](docs/commands.md).
 
 ## Подключение бэкенда транскрипции и документов
 
@@ -125,16 +100,13 @@ python3 -m venv .venv && .venv/bin/pip install -c requirements-lock.txt .
 5. Выполните `bot-obormot doctor`; строки `Transcription backend` и `Document backend` должны быть `OK`. Они показывают только, что бэкенд отвечает на `/health`, а этот адрес не требует ключа, поэтому и с неверными ключами строки будут `OK`; ключи проверяет голосовое сообщение или документ.
 6. Перезапустите бота.
 
-Между сервисами используйте частную сеть или HTTPS. Схема сети, ротация ключей
-и диагностика описаны в руководстве audiodoc
-[connecting the bot](https://github.com/WhlteAdmln/audiodoc/blob/main/docs/connecting-the-bot.md).
+Между сервисами используйте частную сеть или HTTPS. Схема сети, ротация ключей и диагностика описаны в руководстве audiodoc [connecting the bot](https://github.com/WhlteAdmln/audiodoc/blob/main/docs/connecting-the-bot.md).
 
 ## Документация
 
 - [Настройка](docs/configuration.md) и [команды](docs/commands.md)
 - [Серверы LLM](docs/llm-servers.md), [API бэкенда](docs/backend-api.md) и [безопасность](docs/security.md)
 - [Архитектура](docs/architecture.md) ([на русском](docs/architecture.ru.md))
-- [Участие в разработке](CONTRIBUTING.md), [политика безопасности](SECURITY.md)
-  и [журнал изменений](CHANGELOG.md)
+- [Участие в разработке](CONTRIBUTING.md), [политика безопасности](SECURITY.md) и [журнал изменений](CHANGELOG.md)
 
 Лицензия MIT. Для разработки выполните `make install-dev` и `make check`.

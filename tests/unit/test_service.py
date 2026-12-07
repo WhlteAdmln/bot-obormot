@@ -39,6 +39,14 @@ def _install_refusal(unit_directory: Path) -> str:
     return ""
 
 
+def _uninstall_refusal(unit_directory: Path, mode: service.ServiceMode) -> str:
+    try:
+        service.uninstall_service_unit(mode=mode, unit_directory=unit_directory)
+    except service.UnitEnabledError as error:
+        return str(error)
+    return ""
+
+
 def _program_refusal(interpreter: Path) -> str:
     try:
         service.installed_program(interpreter)
@@ -53,8 +61,9 @@ def _program_refusal(interpreter: Path) -> str:
         ("/home/alice/bot-obormot", "user", "user.service"),
         ("/srv/bot-obormot", "system", "system.service"),
         ("/home/a b/100%/bot-obormot", "user", "user_spaces_percent.service"),
+        ("/srv/a b/100%/bot-obormot", "system", "system_spaces_percent.service"),
     ],
-    ids=["user", "system", "spaces-and-percent"],
+    ids=["user", "system", "user-spaces-and-percent", "system-spaces-and-percent"],
 )
 def test_render_matches_the_golden_unit(
     home: str, mode: service.ServiceMode, golden: str
@@ -263,6 +272,34 @@ def test_uninstall_removes_only_the_unit_file(tmp_path: Path) -> None:
     service.uninstall_service_unit(mode="user", unit_directory=tmp_path)
     expected = [neighbour]
     assert list(tmp_path.iterdir()) == expected, "only the unit file may be removed"
+
+
+@pytest.mark.parametrize(
+    ("mode", "target"),
+    [("user", "default.target"), ("system", "multi-user.target")],
+    ids=["user", "system"],
+)
+def test_uninstall_refuses_an_enabled_unit(
+    tmp_path: Path, mode: service.ServiceMode, target: str
+) -> None:
+    unit = tmp_path / service.UNIT_NAME
+    unit.write_text("[Unit]\nDescription=enabled\n", encoding="utf-8")
+    link = tmp_path / f"{target}.wants" / service.UNIT_NAME
+    link.parent.mkdir()
+    link.symlink_to(unit)
+    assert str(link) in _uninstall_refusal(tmp_path, mode), (
+        "an enabled unit must be refused"
+    )
+
+
+def test_uninstall_keeps_an_enabled_unit(tmp_path: Path) -> None:
+    unit = tmp_path / service.UNIT_NAME
+    unit.write_text("[Service]\nType=simple\n", encoding="utf-8")
+    link = tmp_path / "default.target.wants" / service.UNIT_NAME
+    link.parent.mkdir()
+    link.symlink_to(unit)
+    _uninstall_refusal(tmp_path, "user")
+    assert unit.is_file(), "an enabled unit was removed"
 
 
 @pytest.mark.parametrize(

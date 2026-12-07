@@ -278,6 +278,20 @@ def test_release_workflow_builds_and_publishes_the_release_assets(
     assert snippet in text, f"the release workflow does not contain {snippet}"
 
 
+def test_ci_does_not_publish_the_latest_image() -> None:
+    tag = ":latest"
+    assert tag not in _workflow_text("ci.yml"), "CI must not move the latest image tag"
+
+
+def test_release_workflow_tags_only_stable_releases_as_latest() -> None:
+    text = _workflow_text("release.yml")
+    expected = """          if [[ "${PRERELEASE}" != "true" ]]; then
+            docker tag "${image}:${RELEASE_VERSION}" "${image}:latest"
+            docker push "${image}:latest"
+          fi"""
+    assert expected in text, "the release workflow does not tag stable releases"
+
+
 def test_version_prepares_release_040() -> None:
     pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text("utf-8"))
     expected_version = "0.4.0"

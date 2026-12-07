@@ -517,7 +517,7 @@ EOF
 fi
 
 log "Creating installation directory: $HOME_DIR"
-mkdir -p "${HOME_DIR%/*}"
+mkdir -p "${HOME_DIR%/*}/"
 mkdir "$HOME_DIR" || die "Could not create installation directory: $HOME_DIR"
 INSTALL_CREATED=1
 

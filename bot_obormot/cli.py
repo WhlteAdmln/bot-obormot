@@ -28,6 +28,7 @@ from bot_obormot.service import (
     UNIT_NAME,
     USER_MODE,
     ServiceMode,
+    UnitEnabledError,
     install_service_unit,
     installed_program,
     render_service_unit,
@@ -297,15 +298,20 @@ def _service_install(args: argparse.Namespace, home: Path, mode: ServiceMode) ->
 
 def _service_uninstall(mode: ServiceMode) -> int:
     """Remove the unit file and show how to stop the service."""
-    removed = uninstall_service_unit(mode=mode)
+    try:
+        removed = uninstall_service_unit(mode=mode)
+    except UnitEnabledError as error:
+        sys.stderr.write(f"{error}\n")
+        sys.stderr.write("Disable and stop the service, then uninstall again:\n")
+        for command in _systemctl_commands(mode, f"disable --now {UNIT_NAME}"):
+            sys.stderr.write(f"  {command}\n")
+        return 1
     if removed is None:
         sys.stdout.write("No systemd unit is installed.\n")
         return 0
     sys.stdout.write(f"Removed {mode} systemd unit: {removed}\n")
     sys.stdout.write("The service was not stopped. If it is running, run:\n")
-    for command in _systemctl_commands(
-        mode, f"disable --now {UNIT_NAME}", "daemon-reload"
-    ):
+    for command in _systemctl_commands(mode, f"stop {UNIT_NAME}", "daemon-reload"):
         sys.stdout.write(f"  {command}\n")
     return 0
 

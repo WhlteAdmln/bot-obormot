@@ -405,6 +405,22 @@ def test_unsafe_installation_directory_is_refused(
     assert observed == expected, f"the directory must be refused\n{output_of(result)}"
 
 
+def test_directory_under_the_root_reports_why_it_cannot_be_created(
+    user_home: Path, local_release: tuple[str, Path], tmp_path: Path
+) -> None:
+    release_url, _ = local_release
+    app_home = f"/{tmp_path.name}-obormot"
+    result = run_installer(
+        release_url=release_url,
+        home=user_home,
+        extra_env={"BOT_OBORMOT_HOME": app_home},
+    )
+    expected = f"Could not create installation directory: {app_home}"
+    assert expected in result.stderr, (
+        f"the failure is not explained\n{output_of(result)}"
+    )
+
+
 @pytest.mark.parametrize(
     "tag",
     ["v1.0.0;id", "v1/../../x", "v1 0", "$(id)"],

@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from bot_obormot.services.chat.input import texts
+from bot_obormot.services.chat.input.user_content import document_name
 
 if TYPE_CHECKING:
     from aiogram.types import Document, Message
@@ -49,10 +50,8 @@ def _document_history_text(
 ) -> str:
     """Describe a document by its name and format, followed by the caption."""
     # has_document is only set when the message carries a document.
-    document = cast("Document", info.document)
-
     text = texts.DOCUMENT_HISTORY_TEMPLATE.format(
-        filename=document.file_name or "document",
+        filename=document_name(cast("Document", info.document)),
         document_format=cast("str", document_format).upper(),
     )
 

@@ -394,6 +394,25 @@ def test_check_llm_server_requests_the_models_with_the_api_key(
     assert calls == expected_calls, "the models endpoint was not requested correctly"
 
 
+def test_check_llm_server_sends_no_authorization_for_the_placeholder_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[Mapping[str, str]] = []
+
+    def fake_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+        _ = (url, timeout)
+        calls.append(headers)
+        return 200
+
+    monkeypatch.setattr(doctor, "fetch_status", fake_status)
+    settings = Settings(
+        LLM_BASE_URL="http://192.168.4.21:8000/v1", LLM_API_KEY="not-needed"
+    )
+    expected_calls: list[Mapping[str, str]] = [{}]
+    doctor.check_llm_server(settings, offline=False)
+    assert calls == expected_calls, "the placeholder key was sent as a bearer token"
+
+
 def test_check_llm_server_fails_for_an_error_status(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

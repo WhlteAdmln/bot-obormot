@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 from bot_obormot.config.token import is_valid_bot_token
 from bot_obormot.env_readers import env_file_paths
+from bot_obormot.services.llm.session import auth_headers
 from bot_obormot.services.media.animation.tgs import tgs_support_available
 from bot_obormot.settings import ConfigError, Settings, load_settings
 
@@ -337,11 +338,10 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
     """
     if offline:
         return DiagnosticCheck(_LLM_SERVER, "OK", _SKIPPED_OFFLINE)
-    headers = {"Authorization": f"Bearer {settings.LLM_API_KEY}"}
     return _check_http(
         _LLM_SERVER,
         f"{settings.LLM_BASE_URL}/models",
-        headers,
+        auth_headers(settings),
         failure="FAIL",
         missing="WARN",
     )

@@ -196,21 +196,6 @@ def estimate_message_tokens(messages: Sequence[Mapping[str, object]]) -> int:
     )
 
 
-def _check_message_contents(messages: Sequence[Mapping[str, object]]) -> None:
-    """Reject messages whose content is neither text nor a list of parts."""
-    for index, message in enumerate(messages):
-        content = message.get("content")
-        if not isinstance(content, (str, list)):
-            logger.error(
-                "Invalid message content: index=%s, role=%s, type=%s",
-                index,
-                message.get("role"),
-                type(content).__name__,
-            )
-            msg = f"Invalid message content at index {index}"
-            raise LLMUnavailableError(msg)
-
-
 async def _count_tokens_llamacpp(
     client: TokenizerClient,
     messages: list[ChatMessage],
@@ -219,7 +204,6 @@ async def _count_tokens_llamacpp(
     base_url = client.get_server_url()
     normalized_messages = client.normalize_messages(messages)
     prepared_messages = client.prepare_messages_for_count(normalized_messages)
-    _check_message_contents(prepared_messages)
 
     async with session.post(
         f"{base_url}/apply-template",

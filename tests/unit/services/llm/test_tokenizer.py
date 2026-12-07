@@ -10,7 +10,7 @@ from http import HTTPStatus
 
 import pytest
 
-from bot_obormot.errors import LLMAPIError, LLMUnavailableError
+from bot_obormot.errors import LLMAPIError
 from bot_obormot.settings import Settings
 from tests.support.fake_llm import (
     FakeLLM,
@@ -225,25 +225,6 @@ async def test_count_tokens_tokenizes_the_rendered_prompt(
     }
     tokenize_payload = fake_session.post_calls[1][1]["json"]
     assert tokenize_payload == expected_payload, "the tokenize payload differs"
-
-
-@pytest.mark.asyncio
-async def test_count_tokens_rejects_invalid_normalized_content(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    fake_session = FakeSession([])
-    client = make_client(monkeypatch, fake_session)
-    monkeypatch.setattr(
-        client,
-        "_normalize_messages",
-        lambda _messages: [{"role": "user", "content": 123}],
-    )
-
-    with pytest.raises(LLMUnavailableError, match="Invalid message content"):
-        await client.count_tokens([{"role": "user", "content": "Сколько токенов?"}])
-
-    expected_empty: list[object] = []
-    assert fake_session.post_calls == expected_empty, "invalid content reached HTTP"
 
 
 @pytest.mark.asyncio

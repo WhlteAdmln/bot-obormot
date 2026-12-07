@@ -8,8 +8,9 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from bot_obormot.fsm.keys import PROMPT_STATUS_MESSAGE_KEY
+from bot_obormot.common.text import utf16_length
 from bot_obormot.fsm.prompt_dialog import PromptDialog, awaiting
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.handlers.prompt import texts
 from bot_obormot.services.arrival import ORDER_FLAG, ArrivalTurn
 from bot_obormot.services.chat.aggregation import MessageAggregator
@@ -21,10 +22,14 @@ MAX_DISPLAY_LENGTH = 3500
 
 
 def format_prompt(prompt: str) -> str:
-    """Limit the displayed prompt length for Telegram."""
-    if len(prompt) > MAX_DISPLAY_LENGTH:
-        return prompt[:MAX_DISPLAY_LENGTH] + texts.PROMPT_TRUNCATION_SUFFIX
-
+    """Limit the displayed prompt to the UTF-16 units that Telegram counts."""
+    if utf16_length(prompt) > MAX_DISPLAY_LENGTH:
+        return (
+            prompt.encode("utf-16-le")[: MAX_DISPLAY_LENGTH * 2].decode(
+                "utf-16-le", errors="ignore"
+            )
+            + texts.PROMPT_TRUNCATION_SUFFIX
+        )
     return prompt
 
 
@@ -35,9 +40,7 @@ async def send_prompt_status(
 ) -> None:
     """Send a temporary notification and store its ID."""
     response = await message.answer(text)
-
-    data: dict[str, int] = {PROMPT_STATUS_MESSAGE_KEY: response.message_id}
-    await state.update_data(data)
+    await TemporaryMessages(state).add(response.message_id)
 
 
 async def show_prompt(message: Message, state: FSMContext, database: Database) -> None:

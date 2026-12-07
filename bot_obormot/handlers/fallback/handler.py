@@ -7,10 +7,7 @@ from aiogram import Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
-from bot_obormot.fsm.keys import (
-    UNKNOWN_COMMAND_MESSAGE_KEY,
-    UNKNOWN_COMMAND_STATUS_MESSAGE_KEY,
-)
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.handlers.fallback.texts import UNKNOWN_COMMAND_MESSAGE
 from bot_obormot.services.telegram.command import is_command
 
@@ -18,12 +15,7 @@ from bot_obormot.services.telegram.command import is_command
 async def cmd_unknown(message: Message, state: FSMContext) -> None:
     """Handle unknown commands."""
     response = await message.answer(UNKNOWN_COMMAND_MESSAGE)
-
-    data: dict[str, int] = {
-        UNKNOWN_COMMAND_MESSAGE_KEY: message.message_id,
-        UNKNOWN_COMMAND_STATUS_MESSAGE_KEY: response.message_id,
-    }
-    await state.update_data(data)
+    await TemporaryMessages(state).add(message.message_id, response.message_id)
 
 
 def create_router() -> Router:

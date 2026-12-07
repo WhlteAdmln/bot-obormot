@@ -3,6 +3,10 @@
 
 """Supervisor commands that show and manage the administrators."""
 
+import logging
+from typing import TYPE_CHECKING, cast
+
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandObject
 from aiogram.types import Message
 
@@ -11,7 +15,13 @@ from bot_obormot.handlers.admin import texts
 from bot_obormot.handlers.admin.handler.access import audit_denied, is_supervisor
 from bot_obormot.services.audit import audit
 from bot_obormot.services.database import AdminAddition, Database
+from bot_obormot.services.telegram import menu
 from bot_obormot.settings import Settings
+
+if TYPE_CHECKING:
+    from aiogram import Bot
+
+logger = logging.getLogger("bot_obormot.handlers.admin.handler.admins")
 
 
 async def cmd_admin(
@@ -123,6 +133,7 @@ async def _add_admin(
     )
 
     if added:
+        await _refresh_menu(message, user_id, is_admin=True)
         await message.answer(texts.ADMIN_ADDED.format(user_id=user_id))
     else:
         await message.answer(texts.ADMIN_ALREADY_EXISTS.format(user_id=user_id))
@@ -158,6 +169,19 @@ async def cmd_admin_remove(
     )
 
     if removed:
+        await _refresh_menu(message, user_id, is_admin=False)
         await message.answer(texts.ADMIN_REMOVED.format(user_id=user_id))
     else:
         await message.answer(texts.ADMIN_NOT_FOUND.format(user_id=user_id))
+
+
+async def _refresh_menu(message: Message, user_id: int, *, is_admin: bool) -> None:
+    """Show the changed administrator the menu of the new role, if Telegram can."""
+    try:
+        await menu.publish(
+            cast("Bot", message.bot), user_id, is_admin=is_admin, is_supervisor=False
+        )
+    except TelegramAPIError:
+        logger.warning(
+            "Could not update the command menu of user %s", user_id, exc_info=True
+        )

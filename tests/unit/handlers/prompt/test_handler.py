@@ -14,6 +14,7 @@ from aiogram.methods import (
 )
 from aiogram.types import MessageEntity
 
+from bot_obormot.common.text import utf16_length
 from bot_obormot.services.chat.aggregation import aggregator as aggregator_module
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
@@ -92,6 +93,20 @@ async def test_prompt_command_truncates_a_long_effective_prompt(
         )
     ]
     assert sent_texts(session) == expected_texts, "the long prompt was not truncated"
+
+
+@pytest.mark.asyncio
+async def test_prompt_command_fits_an_emoji_prompt_into_one_telegram_message(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000017
+    access_database.user_prompts[user_id] = "🦊" * 2000
+    limit = 4096
+
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt")
+
+    assert utf16_length(sent_texts(session)[0]) <= limit, "the prompt exceeds a message"
 
 
 @pytest.mark.asyncio

@@ -51,14 +51,14 @@ flowchart LR
 
 ### Пакеты обработчиков
 
-- `bot_obormot/handlers/start/` — `/start`, персональное меню команд и справка. Справка перечисляет возможности, которые `bot_obormot/services/capabilities.py` определяет один раз, когда `bot_obormot/app/routers.py` настраивает диспетчер: аудио и документы — по их базовым URL, видео, GIF и видеостикеры — по наличию `ffmpeg` и `ffprobe` в `PATH`, анимированные стикеры — по наличию `rlottie-python`.
+- `bot_obormot/handlers/start/` — `/start`, персональное меню команд и справка. `bot_obormot/services/telegram/menu.py` строит меню для роли, которое отправляют `/start`, `/admin_add` и `/admin_remove`. Справка перечисляет возможности, которые `bot_obormot/services/capabilities.py` определяет один раз, когда `bot_obormot/app/routers.py` настраивает диспетчер: аудио и документы — по их базовым URL, видео, GIF и видеостикеры — по наличию `ffmpeg` и `ffprobe` в `PATH`, анимированные стикеры — по наличию `rlottie-python`.
 - `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. Пакет `handler/` регистрирует их на одном роутере; `access.py` содержит проверки прав, `health.py` — проверку состояния, `admins.py` — управление администраторами, `bans.py` — блокировки.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel` и FSM-обработка системного промпта.
 - `bot_obormot/handlers/chat/` — координация входящего сообщения и отправка ответа Telegram.
 - `bot_obormot/handlers/fallback/` — ответ на команду, которую не принял ни один другой обработчик. Chat-обработчик игнорирует сообщения без текста, медиа, аудио и документа, например геопозиции, контакты, опросы и кубики.
 - `bot_obormot/handlers/errors/` — обработчик ошибок диспетчера: ошибка, которую пропустил обработчик сообщения, один раз пишется в лог, а пользователь получает её текст, например текст ошибки базы данных, или текст непредвиденной ошибки.
-- `bot_obormot/fsm/` содержит состояние диалога промпта `PromptStates`, явный диалог промпта `PromptDialog` с фазами «простой», «ожидание» и «истёк», и ключи FSM-хранилища временных сообщений, общие для обработчиков и middleware очистки.
+- `bot_obormot/fsm/` содержит состояние диалога промпта `PromptStates`, явный диалог промпта `PromptDialog` с фазами «простой», «ожидание» и «истёк», и `TemporaryMessages` — список ID временных сообщений, который обработчики дополняют, а middleware очистки забирает, поэтому команды, обрабатываемые одновременно, не затирают ID друг друга; закрытие диалога промпта сохраняет этот список.
 - `bot_obormot/handlers/routers.py` — только агрегатор роутеров. Он экспортирует `create_router` и не является набором compatibility-заглушек.
 
 Административные действия журналируются через `bot_obormot/services/audit.py` строками `AUDIT action=... actor=... target=... result=...`. Записываются добавление/удаление администраторов, блокировка/разблокировка пользователей, изменение лимита истории другому пользователю и отказы из-за недостатка прав при вызове `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban` и `/unban`. `/history_limit ID N` от не-администратора и отказ `/health`, когда база не смогла проверить права, не записываются.

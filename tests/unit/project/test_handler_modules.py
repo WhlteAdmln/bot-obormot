@@ -3,7 +3,7 @@
 
 """Tests for project handler modules."""
 
-from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, WELCOME_MESSAGE_KEY
+from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, TEMPORARY_MESSAGES_KEY
 from bot_obormot.fsm.states import PromptStates
 from bot_obormot.handlers.admin import handler as admin_handler
 from bot_obormot.handlers.history import basic as history_basic
@@ -24,10 +24,10 @@ def test_names_the_prompt_flow_key() -> None:
     assert expected_prompt_flow_key == PROMPT_FLOW_KEY, "prompt flow key changed"
 
 
-def test_names_the_welcome_message_key() -> None:
-    expected_welcome_message_key = "start_welcome_message_id"
-    assert expected_welcome_message_key == WELCOME_MESSAGE_KEY, (
-        "welcome message key changed"
+def test_names_the_temporary_messages_key() -> None:
+    expected_temporary_messages_key = "temporary_message_ids"
+    assert expected_temporary_messages_key == TEMPORARY_MESSAGES_KEY, (
+        "temporary messages key changed"
     )
 
 

@@ -15,8 +15,8 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import DeleteMessage, SendMessage
 from aiogram.types import Message, MessageEntity, Update
 
-from bot_obormot.fsm.keys import PROMPT_STATUS_MESSAGE_KEY
 from bot_obormot.fsm.prompt_dialog import PromptDialog, PromptPhase
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.middlewares.prompt_expiry import PromptExpiryMiddleware
 from tests.support.dispatcher import sent_texts
 from tests.support.middleware_handler import RecordingHandler
@@ -111,9 +111,10 @@ async def test_keeps_the_expiry_notice_as_a_temporary_message(
     date = datetime(2026, 4, 11, 6, 50, tzinfo=UTC)
     message = _message(bot, 79, "Найди рецепт", date)
     await PromptExpiryMiddleware()(RecordingHandler(), message, {"state": state})
-    data = await state.get_data()
-    expected_id = 977
-    assert data[PROMPT_STATUS_MESSAGE_KEY] == expected_id, "the notice is not temporary"
+    expected_ids = [977]
+    assert await TemporaryMessages(state).take() == expected_ids, (
+        "the notice is not temporary"
+    )
 
 
 @pytest.mark.asyncio

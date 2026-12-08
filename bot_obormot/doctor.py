@@ -176,7 +176,8 @@ def check_ffmpeg() -> DiagnosticCheck:
         return DiagnosticCheck(
             "ffmpeg",
             "WARN",
-            f"Missing: {', '.join(missing)}. Video and animation are unavailable.",
+            f"Missing: {', '.join(missing)}. Video and animation are unavailable, "
+            "and video stickers use only their thumbnail.",
         )
     return DiagnosticCheck("ffmpeg", "OK", "ffmpeg and ffprobe are available.")
 
@@ -190,8 +191,8 @@ def check_tgs_support() -> DiagnosticCheck:
     return DiagnosticCheck(
         "Animated stickers",
         "WARN",
-        'Disabled. Install the optional extra: pip install "bot-obormot[tgs]" '
-        "(needs a C compiler and CMake).",
+        "Animated stickers use only their thumbnail. Install the optional extra: "
+        'pip install "bot-obormot[tgs]" (needs a C compiler and CMake).',
     )
 
 

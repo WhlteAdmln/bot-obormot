@@ -302,6 +302,15 @@ def test_check_ffmpeg_does_not_list_a_present_program(
     assert present_program not in result.message, "a present program is listed"
 
 
+def test_check_ffmpeg_says_that_video_stickers_use_only_their_thumbnail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor.shutil, "which", lambda _name: None)
+    fallback = "video stickers use only their thumbnail"
+    result = doctor.check_ffmpeg()
+    assert fallback in result.message, "the thumbnail fallback is not mentioned"
+
+
 def test_check_tgs_support_passes_with_the_extra(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -327,6 +336,15 @@ def test_check_tgs_support_names_the_extra_to_install(
     install_extra = "bot-obormot[tgs]"
     result = doctor.check_tgs_support()
     assert install_extra in result.message, "the extra to install is not named"
+
+
+def test_check_tgs_support_says_that_only_the_thumbnail_is_used(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "tgs_support_available", lambda: False)
+    fallback = "only their thumbnail"
+    result = doctor.check_tgs_support()
+    assert fallback in result.message, "the thumbnail fallback is not mentioned"
 
 
 def test_check_database_path_accepts_a_new_nested_path(tmp_path: Path) -> None:

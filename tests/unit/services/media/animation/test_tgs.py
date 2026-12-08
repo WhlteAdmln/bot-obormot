@@ -95,6 +95,18 @@ def test_startup_check_warns_when_decoder_is_missing(
     assert actual == expected, "a missing decoder must be reported once at startup"
 
 
+@pytest.mark.usefixtures("no_decoder")
+def test_startup_check_says_that_only_the_thumbnail_is_used(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.WARNING, logger=tgs.logger.name):
+        tgs.log_tgs_support()
+    fallback = "only their thumbnail"
+    actual = [fallback in record.getMessage() for record in caplog.records]
+    expected = [True]
+    assert actual == expected, "the startup warning hides the thumbnail fallback"
+
+
 def test_startup_check_is_silent_when_decoder_is_installed(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,

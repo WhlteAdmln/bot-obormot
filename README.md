@@ -10,7 +10,7 @@ Russian version: [README.ru.md](README.ru.md).
 - A stop button on the draft ends a long answer: the text written so far stays as the answer and in the history.
 - Replies to your message with a Telegram rich message, so headings, lists, tables, task lists, code blocks and formulas in the answer are shown as formatting, and an answer of up to 32,768 characters arrives as one message.
 - Per-user history with adjustable limits and per-user system prompts.
-- Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install.
+- Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install, and video stickers need `ffmpeg`; without them the LLM sees only the sticker thumbnail.
 - Voice messages, audio files and documents through a transcription and document backend (optional).
 - Supervisor, administrators and an allowlist control who can use the bot.
 - `bot-obormot doctor` checks the installation; the installer upgrades it safely.

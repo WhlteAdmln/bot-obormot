@@ -10,7 +10,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 
 | Command | Description |
 | --- | --- |
-| `/start` | Show the help message and register the command menu. The help lists audio, video, GIF and video stickers, animated stickers and documents only when they are enabled; for administrators it adds that at most 100 exchanges are sent when `MAX_HISTORY_EXCHANGES` is higher. |
+| `/start` | Show the help message and register the command menu. The help always lists animated and video stickers and lists audio, video, GIF animations and documents only when they are enabled; for administrators it adds that at most 100 exchanges are sent when `MAX_HISTORY_EXCHANGES` is higher. |
 | `/history` | Show the history limit, and that at most 100 exchanges are sent when the limit is higher. |
 | `/history_limit N` | Change the number of exchanges that are sent as context, from 1 to 30, or to `MAX_HISTORY_EXCHANGES` when it is lower. Administrators and the supervisor can set up to `MAX_HISTORY_EXCHANGES`. At most 100 exchanges are sent as context, whatever the limit. |
 | `/history_clear` | Delete the conversation history. |

@@ -3,11 +3,18 @@
 
 """Detection of media attached to Telegram messages."""
 
-from aiogram.types import Animation, Document, Message, Sticker
+import logging
+
+from aiogram.types import Animation, Document, Message, Sticker, Video
+
+from bot_obormot.services.telegram.constants import MAX_MEDIA_SIZE
+
+logger = logging.getLogger("bot_obormot.services.media")
 
 _GIF_MIME_TYPE = "image/gif"
 _WEBM_MIME_TYPE = "video/webm"
 _MP4_MIME_TYPE = "video/mp4"
+_PREFERRED_VIDEO_CODEC = "h264"
 _DOCUMENT_MEDIA_TYPES = (
     (".gif", _GIF_MIME_TYPE, "gif"),
     (".webm", _WEBM_MIME_TYPE, "webm"),
@@ -38,6 +45,31 @@ def _document_media_info(document: Animation | Document) -> tuple[str, str] | No
     return None
 
 
+def _video_file_id(video: Video) -> str:
+    """Return the video file or its largest h264-first quality within the limit."""
+    if video.file_size is None or video.file_size <= MAX_MEDIA_SIZE:
+        return video.file_id
+    quality = max(
+        (
+            item
+            for item in video.qualities or ()
+            if item.file_size is not None and item.file_size <= MAX_MEDIA_SIZE
+        ),
+        key=lambda item: (item.codec == _PREFERRED_VIDEO_CODEC, item.file_size),
+        default=None,
+    )
+    if quality is None:
+        return video.file_id
+    logger.info(
+        "Video of %d bytes exceeds the download limit, taking its %dx%d %s quality",
+        video.file_size,
+        quality.width,
+        quality.height,
+        quality.codec,
+    )
+    return quality.file_id
+
+
 def get_media_info(message: Message) -> tuple[str | None, str | None]:
     """Determine the type and file ID of incoming media."""
     media_info: tuple[str | None, str | None] = (None, None)
@@ -49,7 +81,7 @@ def get_media_info(message: Message) -> tuple[str | None, str | None]:
             "mp4",
         )
     elif message.video:
-        media_info = message.video.file_id, "mp4"
+        media_info = _video_file_id(message.video), "mp4"
     elif message.sticker:
         media_info = _sticker_media_info(message.sticker)
     elif message.document:

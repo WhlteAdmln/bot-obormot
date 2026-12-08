@@ -27,22 +27,23 @@ ADMIN_ID_PROMPT = "Укажи Telegram ID пользователя.\nПриме�
 TELEGRAM_ID_INTEGER_REQUIRED = "⛔ Telegram ID должен быть целым числом."
 TELEGRAM_ID_POSITIVE_REQUIRED = "⛔ Telegram ID должен быть положительным числом."
 ALREADY_SUPERVISOR = "ℹ️ Этот пользователь уже является Supervisor."
-ADMIN_ADDED = "✅ Пользователь {user_id} добавлен в список администраторов."
+ADMIN_ADDED = "✅ Пользователь {user} добавлен в список администраторов."
 ADMIN_TARGET_BLOCKED = (
-    "⛔ Пользователь {user_id} заблокирован. Сначала сними блокировку: /unban {user_id}"
+    "⛔ Пользователь {user} заблокирован. Сначала сними блокировку: /unban {user_id}"
 )
-ADMIN_ALREADY_EXISTS = "ℹ️ Пользователь {user_id} уже является администратором."
+ADMIN_ALREADY_EXISTS = "ℹ️ Пользователь {user} уже является администратором."
 SUPERVISOR_CANNOT_BE_REMOVED = "⛔ Нельзя удалить Supervisor."
 ADMIN_REMOVED = "✅ Пользователь {user_id} удалён из списка администраторов."
 ADMIN_NOT_FOUND = "ℹ️ Пользователь {user_id} не найден среди администраторов."
 TARGET_ID_PROMPT = "Укажи положительный Telegram ID. Пример: /{command} 123456789"
+USER_PICK_BUTTON = "👤 Выбрать пользователя"
 
 _BAN_PROTECTED_TARGET_SUFFIX = "Сначала сними права администратора."
 BAN_PROTECTED_TARGET = (
     "⛔ Этого пользователя заблокировать нельзя. " + _BAN_PROTECTED_TARGET_SUFFIX
 )
 
-USER_BANNED = "✅ Пользователь {target_id} заблокирован."
-USER_ALREADY_BANNED = "ℹ️ Пользователь {target_id} уже заблокирован."
+USER_BANNED = "✅ Пользователь {user} заблокирован."
+USER_ALREADY_BANNED = "ℹ️ Пользователь {user} уже заблокирован."
 USER_UNBANNED = "✅ Блокировка пользователя {target_id} снята."
 USER_NOT_BANNED = "ℹ️ Пользователь {target_id} не был заблокирован."

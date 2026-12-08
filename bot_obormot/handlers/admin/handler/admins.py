@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, cast
 
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import CommandObject
-from aiogram.types import Message
+from aiogram.types import Message, ReplyKeyboardRemove, SharedUser, UsersShared
 
 from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.admin import texts
+from bot_obormot.handlers.admin.handler import picker
 from bot_obormot.handlers.admin.handler.access import audit_denied, is_supervisor
 from bot_obormot.services.audit import audit
 from bot_obormot.services.database import AdminAddition, Database
@@ -87,10 +88,45 @@ async def cmd_admin_add(
 
     user_id = _parse_admin_id(command, "admin_add")
     if isinstance(user_id, str):
-        await message.answer(user_id)
+        await message.answer(
+            user_id,
+            reply_markup=picker.markup(command.args, picker.UserRequest.ADMIN_ADD),
+        )
         return
 
-    await _add_admin(message, user_id, message.from_user.id, settings, database)
+    await message.answer(
+        await _add_admin(
+            message,
+            SharedUser(user_id=user_id),
+            message.from_user.id,
+            settings,
+            database,
+        )
+    )
+
+
+async def shared_admin_add(
+    message: Message,
+    shared: UsersShared,
+    settings: Settings,
+    database: Database,
+) -> None:
+    """Adds the user that the supervisor chose with the keyboard button."""
+    if not is_supervisor(message, settings) or message.from_user is None:
+        audit_denied(message)
+        await message.answer(texts.ACCESS_DENIED, reply_markup=ReplyKeyboardRemove())
+        return
+
+    await message.answer(
+        await _add_admin(
+            message,
+            shared.users[0],
+            message.from_user.id,
+            settings,
+            database,
+        ),
+        reply_markup=ReplyKeyboardRemove(),
+    )
 
 
 def _parse_admin_id(command: CommandObject, command_name: str) -> int | str:
@@ -109,34 +145,34 @@ def _parse_admin_id(command: CommandObject, command_name: str) -> int | str:
 
 async def _add_admin(
     message: Message,
-    user_id: int,
+    user: SharedUser,
     actor_id: int,
     settings: Settings,
     database: Database,
-) -> None:
-    """Add a parsed Telegram ID as an administrator and report the result."""
-    if user_id == settings.SUPERVISOR_ID:
-        await message.answer(texts.ALREADY_SUPERVISOR)
-        return
+) -> str:
+    """Add a Telegram user as an administrator and return the report."""
+    if user.user_id == settings.SUPERVISOR_ID:
+        return texts.ALREADY_SUPERVISOR
 
-    addition = await database.add_admin(user_id)
+    addition = await database.add_admin(user.user_id)
     if addition is AdminAddition.BLOCKED:
-        await message.answer(texts.ADMIN_TARGET_BLOCKED.format(user_id=user_id))
-        return
+        return texts.ADMIN_TARGET_BLOCKED.format(
+            user=picker.label(user), user_id=user.user_id
+        )
 
     added = addition is AdminAddition.ADDED
     audit(
         "admin_add",
         actor_id,
-        user_id,
+        user.user_id,
         "added" if added else "already",
     )
 
     if added:
-        await _refresh_menu(message, user_id, is_admin=True)
-        await message.answer(texts.ADMIN_ADDED.format(user_id=user_id))
-    else:
-        await message.answer(texts.ADMIN_ALREADY_EXISTS.format(user_id=user_id))
+        await _refresh_menu(message, user.user_id, is_admin=True)
+    return (texts.ADMIN_ADDED if added else texts.ADMIN_ALREADY_EXISTS).format(
+        user=picker.label(user)
+    )
 
 
 async def cmd_admin_remove(

@@ -4,10 +4,11 @@
 """Commands that ban and unban users."""
 
 from aiogram.filters import CommandObject
-from aiogram.types import Message
+from aiogram.types import Message, ReplyKeyboardRemove, SharedUser, UsersShared
 
 from bot_obormot.common.validation import parse_telegram_id
 from bot_obormot.handlers.admin import texts
+from bot_obormot.handlers.admin.handler import picker
 from bot_obormot.handlers.admin.handler.access import (
     audit_denied,
     is_admin_or_supervisor,
@@ -23,18 +24,6 @@ def _parse_target_id(command: CommandObject) -> int | None:
     except ValueError:
         return None
     return target_id if target_id > 0 else None
-
-
-def _ban_target_id(command: CommandObject, settings: Settings) -> int | str:
-    """Return the Telegram ID that may be banned or the error text."""
-    target_id = _parse_target_id(command)
-    if target_id is None:
-        return texts.TARGET_ID_PROMPT.format(command="ban")
-
-    if target_id == settings.SUPERVISOR_ID:
-        return texts.BAN_PROTECTED_TARGET
-
-    return target_id
 
 
 async def cmd_ban(
@@ -53,32 +42,64 @@ async def cmd_ban(
         await message.answer(texts.ACCESS_DENIED)
         return
 
-    target_id = _ban_target_id(command, settings)
-    if isinstance(target_id, str):
-        await message.answer(target_id)
+    target_id = _parse_target_id(command)
+    if target_id is None:
+        await message.answer(
+            texts.TARGET_ID_PROMPT.format(command="ban"),
+            reply_markup=picker.markup(command.args, picker.UserRequest.BAN),
+        )
         return
 
-    await _block_target(message, actor_id, target_id, database)
+    await message.answer(
+        await _block_target(actor_id, SharedUser(user_id=target_id), settings, database)
+    )
+
+
+async def shared_ban(
+    message: Message,
+    shared: UsersShared,
+    settings: Settings,
+    database: Database,
+) -> None:
+    """Ban the user that an administrator chose with the keyboard button."""
+    if message.from_user is None:
+        return
+
+    actor_id = message.from_user.id
+    if not await is_admin_or_supervisor(actor_id, settings, database):
+        audit_denied(message)
+        await message.answer(texts.ACCESS_DENIED, reply_markup=ReplyKeyboardRemove())
+        return
+
+    await message.answer(
+        await _block_target(
+            actor_id,
+            shared.users[0],
+            settings,
+            database,
+        ),
+        reply_markup=ReplyKeyboardRemove(),
+    )
 
 
 async def _block_target(
-    message: Message,
     actor_id: int,
-    target_id: int,
+    user: SharedUser,
+    settings: Settings,
     database: Database,
-) -> None:
-    """Block a parsed Telegram ID unless it is an administrator and report it."""
-    block = await database.block_user(target_id)
+) -> str:
+    """Block a Telegram user unless it is protected and return the report."""
+    if user.user_id == settings.SUPERVISOR_ID:
+        return texts.BAN_PROTECTED_TARGET
+
+    block = await database.block_user(user.user_id)
     if block is UserBlock.PROTECTED:
-        await message.answer(texts.BAN_PROTECTED_TARGET)
-        return
+        return texts.BAN_PROTECTED_TARGET
 
     changed = block is UserBlock.BLOCKED
-    audit("ban", actor_id, target_id, "blocked" if changed else "already")
-    await message.answer(
-        texts.USER_BANNED.format(target_id=target_id)
-        if changed
-        else texts.USER_ALREADY_BANNED.format(target_id=target_id)
+    audit("ban", actor_id, user.user_id, "blocked" if changed else "already")
+    return (texts.USER_BANNED if changed else texts.USER_ALREADY_BANNED).format(
+        user=picker.label(user)
     )
 
 

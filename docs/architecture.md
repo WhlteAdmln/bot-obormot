@@ -53,7 +53,7 @@ The default access mode is closed: with an empty `ALLOWED_USERS` and `ALLOW_ALL_
 ### Handler packages
 
 - `bot_obormot/handlers/start/` — `/start`, per-chat command menu, and help text. `bot_obormot/services/telegram/menu.py` builds the menu for the role, which `/start`, `/admin_add` and `/admin_remove` send. The help lists, through `bot_obormot/services/telegram/description.py`, the capabilities that `bot_obormot/services/capabilities.py` detects once, when `bot_obormot/app/routers.py` configures the dispatcher: audio and documents by their base URLs, and video and GIF animations by `ffmpeg` and `ffprobe` on `PATH`; animated and video stickers are always listed, since without their decoder they fall back to the thumbnail.
-- `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. The `handler/` package registers them on one router; `access.py` holds the permission checks, `health.py` the health check, `admins.py` the administrator management and `bans.py` the bans.
+- `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. The `handler/` package registers them on one router, together with the handlers of the user that the button of `/admin_add` or `/ban` shares; `access.py` holds the permission checks, `health.py` the health check, `admins.py` the administrator management, `bans.py` the bans and `picker.py` that button.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel`, and prompt FSM handling.
 - `bot_obormot/handlers/chat/` — incoming-message coordination and Telegram response delivery.

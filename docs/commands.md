@@ -25,7 +25,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 | Command | Description |
 | --- | --- |
 | `/health` | Check the state of the bot's components. |
-| `/ban ID` | Block a user; the supervisor and administrators cannot be blocked. |
+| `/ban ID` | Block a user; the supervisor and administrators cannot be blocked. Without an ID the bot shows a button that chooses the user from your chats, and the reply names the chosen user. |
 | `/unban ID` | Unblock a user. |
 | `/history_limit ID N` | Set the history limit of another user, from 1 to `MAX_HISTORY_EXCHANGES`. |
 
@@ -35,7 +35,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 | --- | --- |
 | `/admin` | Open the administration panel. |
 | `/admins` | List the administrators. |
-| `/admin_add ID` | Add an administrator. A blocked user is refused; lift the block with `/unban ID` first. |
+| `/admin_add ID` | Add an administrator. A blocked user is refused; lift the block with `/unban ID` first. Without an ID the bot shows a button that chooses the user from your chats, and the reply names the chosen user. |
 | `/admin_remove ID` | Remove an administrator. |
 
 ## Console commands

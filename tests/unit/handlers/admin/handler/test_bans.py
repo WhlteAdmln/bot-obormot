@@ -8,14 +8,18 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram import Bot, Dispatcher
+from aiogram.types import ReplyKeyboardRemove, SharedUser, UsersShared
 
-from bot_obormot.handlers.admin.handler import bans
+from bot_obormot.handlers.admin.handler import bans, picker
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     ADMIN_ID,
     SUPERVISOR_ID,
+    USER_ID,
     AccessDatabase,
     feed_command,
+    feed_shared_user,
+    sent_markups,
     sent_texts,
 )
 from tests.support.handler_messages import SETTINGS, FakeMessage
@@ -232,6 +236,15 @@ async def test_unban_without_sender_sends_no_answer() -> None:
 
 
 @pytest.mark.asyncio
+async def test_shared_ban_without_sender_sends_no_answer() -> None:
+    message = FakeMessage(None)
+    shared = UsersShared(request_id=picker.UserRequest.BAN, users=[])
+    await bans.shared_ban(message, shared, SETTINGS, AccessDatabase())
+    expected_empty: list[str] = []
+    assert message.answers == expected_empty, "a message without sender got a reply"
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "case",
     [
@@ -422,3 +435,121 @@ async def test_unban_reports_database_failure(
     session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/unban 8001")
     expected_texts = [DATABASE_ERROR]
     assert sent_texts(session) == expected_texts, "the database failure got no reply"
+
+
+@pytest.mark.asyncio
+async def test_ban_without_an_id_offers_a_user_button(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    access_database.admin_ids = {ADMIN_ID}
+    session = await feed_command(dispatcher_runtime, ADMIN_ID, "/ban")
+    expected = [picker.keyboard(picker.UserRequest.BAN)]
+    assert sent_markups(session) == expected, "the hint offers no user button"
+
+
+@pytest.mark.asyncio
+async def test_ban_with_an_invalid_id_offers_no_button(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/ban -42")
+    expected = [None]
+    assert sent_markups(session) == expected, "an invalid ID got a user button"
+
+
+@pytest.mark.asyncio
+async def test_unban_without_an_id_offers_no_button(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/unban")
+    expected = [None]
+    assert sent_markups(session) == expected, "unban got a user button"
+
+
+@pytest.mark.asyncio
+async def test_shared_user_is_banned(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    access_database.admin_ids = {ADMIN_ID}
+    user = SharedUser(user_id=62018, first_name="Жора")
+    await feed_shared_user(dispatcher_runtime, ADMIN_ID, picker.UserRequest.BAN, user)
+    expected = [(62018,)]
+    blocked = access_database.log.arguments("block_user")
+    assert blocked == expected, "the shared user was not blocked"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_reply_names_the_user(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=50913, first_name="Зоя", last_name="Космодемьянская")
+    session = await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.BAN, user
+    )
+    expected = ["✅ Пользователь Зоя Космодемьянская (50913) заблокирован."]
+    assert sent_texts(session) == expected, "the reply does not name the shared user"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_reply_removes_the_keyboard(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=41820, first_name="Илья")
+    session = await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.BAN, user
+    )
+    expected = [ReplyKeyboardRemove()]
+    assert sent_markups(session) == expected, "the reply kept the user keyboard"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_is_audited(
+    caplog: pytest.LogCaptureFixture,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=30722, first_name="Кира")
+    with caplog.at_level(logging.INFO, logger="bot_obormot.audit"):
+        await feed_shared_user(
+            dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.BAN, user
+        )
+    expected = f"AUDIT action=ban actor={SUPERVISOR_ID} target=30722 result=blocked"
+    assert expected in caplog.text, "the shared ban was not audited"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_protects_the_supervisor(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    access_database.admin_ids = {ADMIN_ID}
+    user = SharedUser(user_id=SUPERVISOR_ID, first_name="Лев")
+    await feed_shared_user(dispatcher_runtime, ADMIN_ID, picker.UserRequest.BAN, user)
+    expected_empty: list[tuple[int, ...]] = []
+    blocked = access_database.log.arguments("block_user")
+    assert blocked == expected_empty, "the supervisor reached block_user"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_from_a_regular_user_blocks_nobody(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=20631, first_name="Мила")
+    await feed_shared_user(dispatcher_runtime, USER_ID, picker.UserRequest.BAN, user)
+    expected_empty: list[tuple[int, ...]] = []
+    blocked = access_database.log.arguments("block_user")
+    assert blocked == expected_empty, "a regular user blocked somebody"
+
+
+@pytest.mark.asyncio
+async def test_shared_ban_from_a_regular_user_is_refused_without_the_keyboard(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=10540, first_name="Нина")
+    session = await feed_shared_user(
+        dispatcher_runtime, USER_ID, picker.UserRequest.BAN, user
+    )
+    expected = [("⛔ Доступ запрещён.", ReplyKeyboardRemove())]
+    replies = list(zip(sent_texts(session), sent_markups(session), strict=True))
+    assert replies == expected, "a regular user was not refused"

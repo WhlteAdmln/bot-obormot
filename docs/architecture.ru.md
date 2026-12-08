@@ -53,7 +53,7 @@ flowchart LR
 ### Пакеты обработчиков
 
 - `bot_obormot/handlers/start/` — `/start`, персональное меню команд и справка. `bot_obormot/services/telegram/menu.py` строит меню для роли, которое отправляют `/start`, `/admin_add` и `/admin_remove`. Справка перечисляет через `bot_obormot/services/telegram/description.py` возможности, которые `bot_obormot/services/capabilities.py` определяет один раз, когда `bot_obormot/app/routers.py` настраивает диспетчер: аудио и документы — по их базовым URL, видео и GIF-анимации — по наличию `ffmpeg` и `ffprobe` в `PATH`; анимированные стикеры и видеостикеры перечисляются всегда, так как без декодера используется их превью.
-- `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. Пакет `handler/` регистрирует их на одном роутере; `access.py` содержит проверки прав, `health.py` — проверку состояния, `admins.py` — управление администраторами, `bans.py` — блокировки.
+- `bot_obormot/handlers/admin/` — `/health`, `/admin`, `/admins`, `/admin_add`, `/admin_remove`, `/ban`, `/unban`. Пакет `handler/` регистрирует их на одном роутере вместе с обработчиками пользователя, которого передаёт кнопка `/admin_add` или `/ban`; `access.py` содержит проверки прав, `health.py` — проверку состояния, `admins.py` — управление администраторами, `bans.py` — блокировки, `picker.py` — эту кнопку.
 - `bot_obormot/handlers/history/` — `/history`, `/history_limit`, `/history_clear`, `/forget_me`.
 - `bot_obormot/handlers/prompt/` — `/prompt`, `/prompt_set`, `/prompt_reset`, `/cancel` и FSM-обработка системного промпта.
 - `bot_obormot/handlers/chat/` — координация входящего сообщения и отправка ответа Telegram.

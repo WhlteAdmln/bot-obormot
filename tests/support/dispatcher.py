@@ -12,7 +12,15 @@ from aiogram import Bot, Dispatcher
 from aiogram.methods import (
     SendMessage,
 )
-from aiogram.types import MessageEntity
+from aiogram.types import (
+    ForceReply,
+    InlineKeyboardMarkup,
+    MessageEntity,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
+    SharedUser,
+    UsersShared,
+)
 
 from bot_obormot.errors import DatabaseError
 from bot_obormot.services.database import AdminAddition, UserBlock
@@ -21,6 +29,7 @@ from tests.support.telegram import (
     FakeTelegramSession,
     make_message,
     make_update,
+    make_users_shared_message,
 )
 
 SUPERVISOR_ID = 999999999
@@ -227,6 +236,39 @@ def sent_texts(session: FakeTelegramSession) -> list[str]:
     return [
         request.text for request in session.requests if isinstance(request, SendMessage)
     ]
+
+
+def sent_markups(
+    session: FakeTelegramSession,
+) -> list[
+    InlineKeyboardMarkup | ReplyKeyboardMarkup | ReplyKeyboardRemove | ForceReply | None
+]:
+    """Extract the reply markups of outgoing SendMessage requests."""
+    return [
+        request.reply_markup
+        for request in session.requests
+        if isinstance(request, SendMessage)
+    ]
+
+
+async def feed_shared_user(
+    runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+    user_id: int,
+    request_id: int,
+    user: SharedUser,
+) -> FakeTelegramSession:
+    """Feed one private-chat message that shares a user chosen with a button."""
+    dispatcher, bot, session = runtime
+    await dispatcher.feed_update(
+        bot,
+        make_update(
+            message=make_users_shared_message(
+                user_id=user_id,
+                users_shared=UsersShared(request_id=request_id, users=[user]),
+            )
+        ),
+    )
+    return session
 
 
 async def feed_command(

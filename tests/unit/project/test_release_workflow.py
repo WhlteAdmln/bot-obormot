@@ -292,11 +292,12 @@ def test_release_workflow_tags_only_stable_releases_as_latest() -> None:
     assert expected in text, "the release workflow does not tag stable releases"
 
 
-def test_version_prepares_release_040() -> None:
+def test_version_matches_the_newest_changelog_release() -> None:
     pyproject = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text("utf-8"))
-    expected_version = "0.4.0"
+    changelog = (ROOT_DIR / "CHANGELOG.md").read_text(encoding="utf-8")
+    release = re.findall(r"(?m)^## \[([^\]]+)\] - ", changelog)[0]
     version = pyproject["project"]["version"]
-    assert version == expected_version, "the project version is not 0.4.0"
+    assert version == release, "the project version is not the newest release"
 
 
 @pytest.mark.parametrize(

@@ -41,7 +41,6 @@ from bot_obormot.settings import (
     load_settings,
 )
 
-CONFIG_CHECK_COMMAND = "check"
 SERVICE_INSTALL_COMMAND = "install"
 SERVICE_UNINSTALL_COMMAND = "uninstall"
 
@@ -137,12 +136,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "doctor": _handle_doctor,
         "service": _handle_service,
     }
-    handler = handlers.get(args.command)
-    if handler is None:
-        parser.print_usage(sys.stderr)
-        sys.stderr.write(f"{parser.prog}: error: Unsupported command.\n")
-        return 2
-    return handler(args, parser)
+    return handlers[args.command](args, parser)
 
 
 def _handle_run(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
@@ -183,8 +177,6 @@ def configuration_problems(environ: Mapping[str, str]) -> list[str]:
 
 def _handle_config(args: argparse.Namespace, parser: argparse.ArgumentParser) -> int:
     """Handle ``config check``."""
-    if args.config_command != CONFIG_CHECK_COMMAND:
-        return 2
     try:
         load_env_file(args.env_file)
     except EnvFileError as error:

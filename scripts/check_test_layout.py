@@ -6,9 +6,6 @@ module ``<package>/<dirs>/<name>.py``, the package ``<package>/<dirs>/<name>/`` 
 class whose snake_case name is ``<name>`` in a module of ``<package>/<dirs>/``.
 Tests that do not target one module (packaging, documentation, release workflow,
 installer, scripts) live under ``tests/unit/project/`` or ``tests/unit/scripts/``.
-
-``tests/layout_pending.txt`` lists files that still need to be moved. A listed file
-must exist and must still break the layout; the list only shrinks.
 """
 
 from __future__ import annotations
@@ -21,7 +18,6 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 UNIT_DIR = Path("tests/unit")
-PENDING_FILE = Path("tests/layout_pending.txt")
 EXEMPT_DIRS = ("project", "scripts")
 _CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
@@ -65,34 +61,17 @@ def mirrors_unit(root: Path, package: str, test_file: Path) -> bool:
     )
 
 
-def read_pending(root: Path) -> list[str]:
-    """Return the files that are allowed to break the layout for now."""
-    pending_file = root / PENDING_FILE
-    if not pending_file.is_file():
-        return []
-    lines = pending_file.read_text(encoding="utf-8").splitlines()
-    return [line.strip() for line in lines if line.strip()]
-
-
 def find_problems(root: Path) -> list[str]:
     """Return the layout violations of a repository."""
     package = package_name(root)
-    pending = set(read_pending(root))
-    problems: list[str] = []
-    seen: set[str] = set()
-    for test_file in sorted((root / UNIT_DIR).rglob("test_*.py")):
-        name = test_file.relative_to(root).as_posix()
-        seen.add(name)
-        valid = mirrors_unit(root, package, test_file)
-        if valid and name in pending:
-            problems.append(f"{name}: already mirrors a unit; remove it from the list")
-        elif not valid and name not in pending:
-            problems.append(f"{name}: no production unit at the mirrored path")
-    problems.extend(
-        f"{name}: listed in {PENDING_FILE} but the file does not exist"
-        for name in sorted(pending - seen)
-    )
-    return problems
+    return [
+        (
+            f"{test_file.relative_to(root).as_posix()}: "
+            "no production unit at the mirrored path"
+        )
+        for test_file in sorted((root / UNIT_DIR).rglob("test_*.py"))
+        if not mirrors_unit(root, package, test_file)
+    ]
 
 
 def main() -> int:
@@ -102,8 +81,7 @@ def main() -> int:
         sys.stderr.write("Test layout violations:\n")
         sys.stderr.writelines(f"  {problem}\n" for problem in problems)
         return 1
-    pending = len(read_pending(PROJECT_ROOT))
-    sys.stdout.write(f"Test layout checks passed ({pending} files still pending).\n")
+    sys.stdout.write("Test layout checks passed.\n")
     return 0
 
 

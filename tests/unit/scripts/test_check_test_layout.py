@@ -56,38 +56,6 @@ def test_reports_test_file_without_production_unit(project: Path) -> None:
     ], "a test without a unit must be reported once"
 
 
-def test_tolerates_pending_file_that_breaks_the_layout(project: Path) -> None:
-    _add_test(project, "test_everything.py")
-    (project / "tests" / "layout_pending.txt").write_text(
-        "tests/unit/test_everything.py\n"
-    )
-    problems = check_test_layout.find_problems(project)
-    expected_empty = []
-    assert problems == expected_empty, "a listed file is allowed to break the layout"
-
-
-def test_reports_pending_file_that_already_mirrors_a_unit(project: Path) -> None:
-    _add_test(project, "api/test_auth.py")
-    (project / "tests" / "layout_pending.txt").write_text(
-        "tests/unit/api/test_auth.py\n"
-    )
-    problems = check_test_layout.find_problems(project)
-    assert problems == [
-        "tests/unit/api/test_auth.py: already mirrors a unit; remove it from the list"
-    ], "a fixed file must leave the list"
-
-
-def test_reports_pending_file_that_does_not_exist(project: Path) -> None:
-    (project / "tests" / "layout_pending.txt").write_text("tests/unit/test_gone.py\n")
-    problems = check_test_layout.find_problems(project)
-    assert problems == [
-        (
-            "tests/unit/test_gone.py: listed in tests/layout_pending.txt but the "
-            "file does not exist"
-        )
-    ], "a removed file must leave the list"
-
-
 @pytest.mark.parametrize(
     ("class_name", "expected"),
     [("LLMClient", "llm_client"), ("StreamingResponder", "streaming_responder")],

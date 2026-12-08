@@ -3,22 +3,19 @@
 
 """Explicit state of the personal prompt input dialog."""
 
-import logging
 from datetime import timedelta
 from enum import Enum
 from typing import TYPE_CHECKING, cast
 
-from aiogram.exceptions import TelegramAPIError
-
 from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, PROMPT_INPUT_DATE_KEY
 from bot_obormot.fsm.states import PromptStates
+from bot_obormot.services.telegram.deletion import delete_messages
 
 if TYPE_CHECKING:
     from aiogram import Bot
     from aiogram.fsm.context import FSMContext
     from aiogram.types import Message
 
-logger = logging.getLogger("bot_obormot.fsm.prompt_dialog")
 PROMPT_INPUT_TIMEOUT = timedelta(minutes=10)
 
 
@@ -88,19 +85,11 @@ class PromptDialog:
                 if key not in {PROMPT_FLOW_KEY, PROMPT_INPUT_DATE_KEY}
             }
         )
-        bot = cast("Bot", self._message.bot)
-        for message_id in sorted(ids, reverse=True):
-            try:
-                await bot.delete_message(
-                    chat_id=self._message.chat.id, message_id=message_id
-                )
-            except TelegramAPIError:
-                logger.warning(
-                    "Could not delete prompt dialog message %s in chat %s",
-                    message_id,
-                    self._message.chat.id,
-                    exc_info=True,
-                )
+        await delete_messages(
+            cast("Bot", self._message.bot),
+            self._message.chat.id,
+            dict.fromkeys(sorted(ids, reverse=True), "prompt dialog message"),
+        )
 
 
 async def awaiting(message: "Message", state: "FSMContext") -> bool:

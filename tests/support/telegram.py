@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, cast
 
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramRetryAfter
-from aiogram.methods import DeleteMessage
+from aiogram.methods import DeleteMessage, DeleteMessages
 from aiogram.types import BotFullInfo, Chat, Message, MessageEntity, Update, User
 from typing_extensions import override
 
@@ -141,12 +141,14 @@ def make_bot_info(*, can_join_groups: bool) -> BotFullInfo:
 
 
 def deleted_messages(session: FakeTelegramSession) -> list[tuple[int | str, int]]:
-    """Return the chat and message IDs of every DeleteMessage request."""
-    return [
-        (request.chat_id, request.message_id)
-        for request in session.requests
-        if isinstance(request, DeleteMessage)
-    ]
+    """Return the chat and message IDs of every DeleteMessage(s) request."""
+    pairs: list[tuple[int | str, int]] = []
+    for request in session.requests:
+        if isinstance(request, DeleteMessage):
+            pairs.append((request.chat_id, request.message_id))
+        elif isinstance(request, DeleteMessages):
+            pairs.extend((request.chat_id, message) for message in request.message_ids)
+    return pairs
 
 
 def make_update(

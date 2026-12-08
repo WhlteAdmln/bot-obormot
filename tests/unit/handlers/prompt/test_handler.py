@@ -9,9 +9,6 @@ from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
-from aiogram.methods import (
-    DeleteMessage,
-)
 from aiogram.types import MessageEntity
 
 from bot_obormot.common.text import utf16_length
@@ -199,11 +196,7 @@ async def test_prompt_save_deletes_the_input_messages(
     session = await feed_command(dispatcher_runtime, user_id, "Be terse, please.")
 
     expected_ids = [900, 1]
-    deleted_ids = [
-        request.message_id
-        for request in session.requests
-        if isinstance(request, DeleteMessage)
-    ]
+    deleted_ids = [message_id for _, message_id in deleted_messages(session)]
     assert deleted_ids == expected_ids, "the input messages were not deleted"
 
 
@@ -343,11 +336,7 @@ async def test_prompt_cancel_deletes_the_input_messages(
     session = await feed_command(dispatcher_runtime, user_id, "/cancel")
 
     expected_ids = [900, 1]
-    deleted_ids = [
-        request.message_id
-        for request in session.requests
-        if isinstance(request, DeleteMessage)
-    ]
+    deleted_ids = [message_id for _, message_id in deleted_messages(session)]
     assert deleted_ids == expected_ids, "the input messages were not deleted"
 
 

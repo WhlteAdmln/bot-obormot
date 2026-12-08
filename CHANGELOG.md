@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#411](https://github.com/WhlteAdmln/bot-obormot/issues/411) Temporary messages and the messages of the prompt input are deleted with one `deleteMessages` request per 100 messages, and one by one only when Telegram rejects the request.
 - [#381](https://github.com/WhlteAdmln/bot-obormot/issues/381) While the model writes, the answer is shown as a formatted Telegram draft from the first text on, and the final answer arrives as a new rich message instead of an edit of a streamed message.
 - [#406](https://github.com/WhlteAdmln/bot-obormot/issues/406) Shutdown waits for the running handlers through the `tasks_shutdown_timeout` of aiogram, and the own `UpdateTaskMiddleware` is removed.
 - [#352](https://github.com/WhlteAdmln/bot-obormot/issues/352) LLM answers arrive as Telegram rich messages of up to 32,768 characters with headings, tables, task lists and formulas, media, buttons and links to files or other schemes are shown as text, and the own MarkdownV2 converter, HTML sanitizer and format detection are removed.

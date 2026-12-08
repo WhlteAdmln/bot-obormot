@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#412](https://github.com/WhlteAdmln/bot-obormot/issues/412) After `/prompt_set` Telegram opens the reply field with a short hint, and the prompt is taken whether or not it is sent as a reply.
 - [#366](https://github.com/WhlteAdmln/bot-obormot/issues/366) Prompt input ends after 10 minutes without input and on `/start` and `/forget_me`, and a later text goes to the LLM with a note that the input expired instead of becoming the prompt.
 - [#410](https://github.com/WhlteAdmln/bot-obormot/issues/410) At every start the bot turns off adding it to groups, since it answers only in private chats, and aiogram 3.34 is the lowest supported version.
 - [#409](https://github.com/WhlteAdmln/bot-obormot/issues/409) A Telegram request rejected by flood control is sent again after the wait Telegram asks for, at most twice and within 30 seconds, so an answer, a command reply or a service message no longer fails on a short limit.

@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 from aiogram import Bot, Dispatcher
-from aiogram.types import MessageEntity
+from aiogram.methods import SendMessage
+from aiogram.types import ForceReply, MessageEntity
 
 from bot_obormot.common.text import utf16_length
 from bot_obormot.services.chat.aggregation import aggregator as aggregator_module
@@ -127,6 +128,46 @@ async def test_prompt_set_starts_the_input_flow(
         )
     ]
     assert sent_texts(session) == expected_texts, "the input flow did not start"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_prompt_set_opens_the_reply_field_with_a_hint(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user_id = 555000041
+    session = await feed_command(dispatcher_runtime, user_id, "/prompt_set")
+    expected_markups = [
+        ForceReply(force_reply=True, input_field_placeholder="Новый системный промпт")
+    ]
+    markups = [
+        request.reply_markup
+        for request in session.requests
+        if isinstance(request, SendMessage)
+    ]
+    assert markups == expected_markups, "the prompt request did not open the field"
+
+
+@pytest.mark.asyncio
+async def test_prompt_save_persists_a_prompt_sent_as_a_reply(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    dispatcher, bot, _ = dispatcher_runtime
+    user_id = 555000043
+    new_prompt = "Отвечай коротко, как штурман на вахте"
+    instruction = make_message(message_id=17, user_id=user_id, text="Жду промпт")
+    await feed_command(dispatcher_runtime, user_id, "/prompt_set")
+    await dispatcher.feed_update(
+        bot,
+        make_update(
+            message=make_message(
+                message_id=18, user_id=user_id, text=new_prompt
+            ).model_copy(update={"reply_to_message": instruction})
+        ),
+    )
+    stored_prompt = access_database.user_prompts.get(user_id)
+    assert stored_prompt == new_prompt, "a prompt sent as a reply was not stored"
 
 
 @pytest.mark.asyncio

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#415](https://github.com/WhlteAdmln/bot-obormot/issues/415) At every start the bot sets its Telegram description and short description from the enabled capabilities, unless the owner wrote another text in BotFather.
 - [#414](https://github.com/WhlteAdmln/bot-obormot/issues/414) An animated or video sticker reaches the LLM by its thumbnail when its decoder is missing, and `/start` always lists stickers.
 - [#413](https://github.com/WhlteAdmln/bot-obormot/issues/413) A Telegram video over 20 MB is analyzed through the largest of its other qualities that fits the limit, preferring the h264 codec.
 - [#412](https://github.com/WhlteAdmln/bot-obormot/issues/412) After `/prompt_set` Telegram opens the reply field with a short hint, and the prompt is taken whether or not it is sent as a reply.

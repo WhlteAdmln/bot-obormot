@@ -17,7 +17,7 @@ from bot_obormot.handlers.start import texts
 from bot_obormot.services.capabilities import Capabilities
 from bot_obormot.services.chat.pipeline import MAX_CONTEXT_EXCHANGES
 from bot_obormot.services.database import Database
-from bot_obormot.services.telegram import menu
+from bot_obormot.services.telegram import description, menu
 from bot_obormot.settings import Settings
 
 if TYPE_CHECKING:
@@ -39,25 +39,6 @@ async def _is_admin(user_id: int, settings: Settings, database: Database) -> boo
         logger.exception("Could not load administrators for the /start menu")
         return False
     return user_id in admin_ids
-
-
-def _build_capabilities_text(capabilities: Capabilities) -> str:
-    """List what the bot can handle with the enabled capabilities."""
-    lines = (
-        (True, texts.CHAT_CAPABILITY),
-        (capabilities.audio, texts.AUDIO_CAPABILITY),
-        (True, texts.IMAGE_CAPABILITY),
-        (capabilities.video, texts.VIDEO_CAPABILITY),
-        (capabilities.video, texts.ANIMATION_CAPABILITY),
-        (True, texts.ANIMATED_STICKER_CAPABILITY),
-        (capabilities.documents, texts.DOCUMENT_CAPABILITY),
-        (capabilities.documents, texts.SCAN_CAPABILITY),
-    )
-    return (
-        texts.CAPABILITIES_TITLE
-        + "".join(line for enabled, line in lines if enabled)
-        + texts.CAPABILITIES_ENDING
-    )
 
 
 def _build_admin_help(settings: Settings) -> str:
@@ -90,7 +71,7 @@ def _build_welcome_text(
     if is_supervisor:
         text += texts.SUPERVISOR_HELP_MESSAGE
 
-    return text + _build_capabilities_text(capabilities)
+    return text + description.listing(capabilities) + texts.CAPABILITIES_ENDING
 
 
 async def cmd_start(

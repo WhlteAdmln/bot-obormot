@@ -9,8 +9,14 @@ from datetime import UTC, datetime
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.enums import ChatType
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import GetMe, SetMySettings
+from aiogram.methods import (
+    GetMe,
+    GetMyDescription,
+    GetMyShortDescription,
+    SetMySettings,
+)
 from aiogram.types import Chat, Message, MessageGenerationStopped, Update, User
 
 from bot_obormot.app.routers import configure_dispatcher
@@ -127,7 +133,13 @@ async def test_configured_dispatcher_forbids_groups_at_startup(
     dispatcher: Dispatcher,
 ) -> None:
     session = FakeTelegramSession(
-        {GetMe: make_bot_info(can_join_groups=True), SetMySettings: True}
+        {GetMe: make_bot_info(can_join_groups=True), SetMySettings: True},
+        failures={
+            GetMyDescription: TelegramNetworkError(GetMyDescription(), "Timeout"),
+            GetMyShortDescription: TelegramNetworkError(
+                GetMyShortDescription(), "Timeout"
+            ),
+        },
     )
     expected = [False]
     await dispatcher.emit_startup(

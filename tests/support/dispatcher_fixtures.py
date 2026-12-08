@@ -10,7 +10,7 @@ import pytest_asyncio
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.methods import (
-    DeleteMessage,
+    DeleteMessages,
     EditMessageText,
     GetMe,
     SendMessage,
@@ -58,7 +58,7 @@ async def fixture_dispatcher_runtime(
     assert dispatcher.workflow_data["settings"] is SETTINGS
     session = FakeTelegramSession(
         {
-            DeleteMessage: True,
+            DeleteMessages: True,
             EditMessageText: True,
             GetMe: User(id=900, is_bot=True, first_name="Test Bot"),
             SendMessage: make_message(message_id=900),

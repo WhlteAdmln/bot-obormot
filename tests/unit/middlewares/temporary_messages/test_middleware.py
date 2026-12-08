@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Mapping
 import pytest
 import pytest_asyncio
 from aiogram import Bot
-from aiogram.methods import DeleteMessage
+from aiogram.methods import DeleteMessages
 from aiogram.types import Message, Update
 
 from bot_obormot.fsm.keys import PROMPT_FLOW_KEY, TEMPORARY_MESSAGES_KEY
@@ -25,7 +25,7 @@ from tests.support.telegram import FakeTelegramSession, deleted_messages, make_m
 @pytest_asyncio.fixture(name="telegram")
 async def fixture_telegram() -> AsyncIterator[tuple[Bot, FakeTelegramSession]]:
     """Create a bot whose fake Telegram session accepts message deletions."""
-    session = FakeTelegramSession({DeleteMessage: True})
+    session = FakeTelegramSession({DeleteMessages: True})
     bot = Bot(token=make_settings().BOT_TOKEN, session=session)
     try:
         yield bot, session
@@ -91,6 +91,20 @@ async def test_deletes_pending_temporary_messages(
 
     deleted_ids = [message_id for _, message_id in deleted_messages(session)]
     assert deleted_ids == expected_ids, "wrong temporary messages were deleted"
+
+
+@pytest.mark.asyncio
+async def test_deletes_temporary_and_prompt_flow_messages_with_one_request(
+    telegram: tuple[Bot, FakeTelegramSession],
+) -> None:
+    bot, session = telegram
+
+    await _run(bot, {TEMPORARY_MESSAGES_KEY: [622, 640], PROMPT_FLOW_KEY: [587, 593]})
+
+    expected = [DeleteMessages]
+    assert [type(request) for request in session.requests] == expected, (
+        "temporary messages were not deleted with one request"
+    )
 
 
 @pytest.mark.asyncio

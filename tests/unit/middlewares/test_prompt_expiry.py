@@ -12,7 +12,7 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import DeleteMessage, SendMessage
+from aiogram.methods import DeleteMessages, SendMessage
 from aiogram.types import Message, MessageEntity, Update
 
 from bot_obormot.fsm.prompt_dialog import PromptDialog, PromptPhase
@@ -28,7 +28,7 @@ from tests.support.telegram import FakeTelegramSession, deleted_messages, make_m
 async def fixture_telegram() -> AsyncIterator[tuple[Bot, FakeTelegramSession]]:
     """Create a bot whose fake Telegram session deletes and sends messages."""
     session = FakeTelegramSession(
-        {DeleteMessage: True, SendMessage: make_message(message_id=977)}
+        {DeleteMessages: True, SendMessage: make_message(message_id=977)}
     )
     async with Bot(token=make_settings().BOT_TOKEN, session=session) as bot:
         yield bot, session

@@ -13,7 +13,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
-from aiogram.methods import DeleteMessage
+from aiogram.methods import DeleteMessage, DeleteMessages
 from aiogram.types import Message
 
 from bot_obormot.fsm.prompt_dialog import PromptDialog, PromptPhase, awaiting
@@ -25,7 +25,7 @@ from tests.support.telegram import FakeTelegramSession, deleted_messages, make_m
 @pytest_asyncio.fixture(name="telegram")
 async def fixture_telegram() -> AsyncIterator[tuple[Bot, FakeTelegramSession]]:
     """Create a bot whose fake Telegram session accepts message deletions."""
-    session = FakeTelegramSession({DeleteMessage: True})
+    session = FakeTelegramSession({DeleteMessages: True})
     async with Bot(token=make_settings().BOT_TOKEN, session=session) as bot:
         yield bot, session
 
@@ -138,15 +138,32 @@ async def test_close_deletes_the_tracked_and_the_given_messages(
 
 
 @pytest.mark.asyncio
+async def test_close_deletes_the_dialog_messages_with_one_request(
+    telegram: tuple[Bot, FakeTelegramSession], state: FSMContext
+) -> None:
+    bot, session = telegram
+    date = datetime(2026, 10, 17, 6, 52, tzinfo=UTC)
+    dialog = PromptDialog(state, _message(bot, 263, date))
+    await dialog.open()
+    await dialog.track(_message(bot, 270, date))
+    await dialog.close(_message(bot, 274, date))
+    expected = [DeleteMessages]
+    assert [type(request) for request in session.requests] == expected, (
+        "the dialog messages were not deleted with one request"
+    )
+
+
+@pytest.mark.asyncio
 async def test_close_returns_to_idle_when_a_deletion_fails(
     state: FSMContext,
 ) -> None:
     session = FakeTelegramSession(
         failures={
-            DeleteMessage: TelegramBadRequest(
+            method: TelegramBadRequest(
                 DeleteMessage(chat_id=318264507, message_id=86),
                 "message to delete not found",
             )
+            for method in (DeleteMessage, DeleteMessages)
         }
     )
     async with Bot(token=make_settings().BOT_TOKEN, session=session) as bot:

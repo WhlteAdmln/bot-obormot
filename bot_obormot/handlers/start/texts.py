@@ -41,13 +41,4 @@ CONTEXT_LIMIT_NOTE = (
     "; модели отправляются только последние {max_context_exchanges} обменов"
 )
 
-CAPABILITIES_TITLE = "✨ Что я умею:\n"
-CHAT_CAPABILITY = "💬 Общаться с помощью локальной языковой модели.\n"
-AUDIO_CAPABILITY = "🎤 Распознавать голосовые сообщения и аудио.\n"
-IMAGE_CAPABILITY = "🖼 Анализировать фотографии и изображения.\n"
-VIDEO_CAPABILITY = "🎬 Анализировать видео.\n"
-ANIMATION_CAPABILITY = "🎞 Обрабатывать GIF-анимации.\n"
-ANIMATED_STICKER_CAPABILITY = "🎞 Обрабатывать анимированные стикеры и видеостикеры.\n"
-DOCUMENT_CAPABILITY = "📄 Читать документы PDF, DOCX, XLSX, PPTX и другие форматы.\n"
-SCAN_CAPABILITY = "🔍 Распознавать текст в сканированных документах.\n"
 CAPABILITIES_ENDING = "\nЧтобы начать, просто напиши мне 😉"

@@ -7,6 +7,7 @@ from aiogram import Dispatcher, F
 from aiogram.enums import ChatType
 
 from bot_obormot.app.dependencies import check_dependencies
+from bot_obormot.app.description import describe_bot
 from bot_obormot.app.groups import forbid_groups
 from bot_obormot.handlers import admin, errors, routers, start
 from bot_obormot.handlers.chat import handler as chat
@@ -98,5 +99,6 @@ def configure_dispatcher(
 
     dispatcher.startup.register(check_dependencies)
     dispatcher.startup.register(forbid_groups)
+    dispatcher.startup.register(describe_bot)
 
     return dispatcher

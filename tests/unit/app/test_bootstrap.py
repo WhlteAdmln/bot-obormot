@@ -12,13 +12,15 @@ from types import SimpleNamespace
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
-from aiogram.methods import GetMe
+from aiogram.exceptions import TelegramNetworkError
+from aiogram.methods import GetMe, GetMyDescription, GetMyShortDescription
 
 import bot_obormot.app.routers as app_routers
 import bot_obormot.main as main_module
 from bot_obormot.app import bootstrap
 from bot_obormot.app.background import image_cleanup
 from bot_obormot.app.dependencies import check_dependencies
+from bot_obormot.app.description import describe_bot
 from bot_obormot.app.groups import forbid_groups
 from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.middlewares.access import AccessMiddleware
@@ -169,7 +171,7 @@ def test_configure_dispatcher_includes_routers_once_in_original_order(
 def test_configure_dispatcher_registers_the_startup_callbacks(
     configured: SimpleNamespace,
 ) -> None:
-    expected_callbacks = [check_dependencies, forbid_groups]
+    expected_callbacks = [check_dependencies, forbid_groups, describe_bot]
     callbacks = configured.dispatcher.startup_callbacks
     assert callbacks == expected_callbacks, "a startup callback is not registered"
 
@@ -198,7 +200,15 @@ def test_configured_dispatcher_continues_startup_with_every_dependency(
     dispatcher.startup.register(lambda: started.append("после проверки"))
     expected = ["после проверки"]
 
-    session = FakeTelegramSession({GetMe: make_bot_info(can_join_groups=False)})
+    session = FakeTelegramSession(
+        {GetMe: make_bot_info(can_join_groups=False)},
+        failures={
+            GetMyDescription: TelegramNetworkError(GetMyDescription(), "Offline"),
+            GetMyShortDescription: TelegramNetworkError(
+                GetMyShortDescription(), "Offline"
+            ),
+        },
+    )
 
     asyncio.run(
         dispatcher.emit_startup(

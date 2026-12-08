@@ -32,6 +32,7 @@ async def test_create_schema_is_idempotent() -> None:
         "app_migrations",
         "message_media",
         "blocked_users",
+        "bot_texts",
     }
     async with aiosqlite.connect(":memory:") as connection:
         await create_schema(connection)

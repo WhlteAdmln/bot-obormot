@@ -79,3 +79,11 @@ async def create_schema(connection: aiosqlite.Connection) -> None:
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
+
+    # The last texts the bot set in Telegram, such as its description.
+    await connection.execute("""
+        CREATE TABLE IF NOT EXISTS bot_texts (
+            kind TEXT PRIMARY KEY,
+            text TEXT NOT NULL
+        )
+    """)

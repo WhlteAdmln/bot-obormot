@@ -395,8 +395,7 @@ async def _start_with(
     [
         ("audio", "🎤 Распознавать голосовые сообщения и аудио."),
         ("video", "🎬 Анализировать видео."),
-        ("video", "🎞 Обрабатывать GIF и видеостикеры."),
-        ("animated_stickers", "🎞 Обрабатывать анимированные стикеры."),
+        ("video", "🎞 Обрабатывать GIF-анимации."),
         ("documents", "📄 Читать документы PDF, DOCX, XLSX, PPTX и другие форматы."),
         ("documents", "🔍 Распознавать текст в сканированных документах."),
     ],
@@ -422,7 +421,6 @@ async def test_start_lists_a_capability_that_is_enabled(
         ("audio", "голосовые сообщения"),
         ("video", "Анализировать видео"),
         ("video", "GIF"),
-        ("animated_stickers", "анимированные стикеры"),
         ("documents", "Читать документы"),
         ("documents", "сканированных документах"),
     ],
@@ -447,17 +445,16 @@ async def test_start_omits_a_capability_that_is_disabled(
     [
         "💬 Общаться с помощью локальной языковой модели.",
         "🖼 Анализировать фотографии и изображения.",
+        "🎞 Обрабатывать анимированные стикеры и видеостикеры.",
     ],
 )
-async def test_start_lists_chat_and_images_without_optional_capabilities(
+async def test_start_lists_the_capabilities_that_need_no_option(
     access_database: AccessDatabase,
     dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
     line: str,
 ) -> None:
     access_database.admin_ids = set()
-    capabilities = Capabilities(
-        audio=False, documents=False, video=False, animated_stickers=False
-    )
+    capabilities = Capabilities(audio=False, documents=False, video=False)
     text = await _start_with(dispatcher_runtime, capabilities, USER_ID + 33)
     assert line in text, "start hides a capability that needs no option"
 
@@ -474,9 +471,7 @@ async def test_start_admin_help_mentions_the_context_cap_below_the_maximum(
     dispatcher.workflow_data["settings"] = make_settings(
         SUPERVISOR_ID=SUPERVISOR_ID, ALLOW_ALL_USERS=True, MAX_HISTORY_EXCHANGES=maximum
     )
-    capabilities = Capabilities(
-        audio=True, documents=False, video=True, animated_stickers=False
-    )
+    capabilities = Capabilities(audio=True, documents=False, video=True)
     text = await _start_with(dispatcher_runtime, capabilities, ADMIN_ID + 34)
     note = f"(до {maximum}; модели отправляются только последние 100 обменов)"
     assert note in text, "the admin help hides the context cap"
@@ -494,9 +489,7 @@ async def test_start_admin_help_omits_the_context_cap_above_the_maximum(
     dispatcher.workflow_data["settings"] = make_settings(
         SUPERVISOR_ID=SUPERVISOR_ID, ALLOW_ALL_USERS=True, MAX_HISTORY_EXCHANGES=maximum
     )
-    capabilities = Capabilities(
-        audio=False, documents=True, video=False, animated_stickers=True
-    )
+    capabilities = Capabilities(audio=False, documents=True, video=False)
     text = await _start_with(dispatcher_runtime, capabilities, ADMIN_ID + 35)
     note = f"изменить свой лимит (до {maximum})\n"
     assert note in text, "the admin help mentions a cap that does not apply"

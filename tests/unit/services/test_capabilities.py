@@ -18,7 +18,7 @@ def test_detects_audio_from_the_transcription_url(
 ) -> None:
     settings = make_settings(TRANSCRIPTION_BASE_URL=base_url)
     capabilities = detect_capabilities(
-        settings, which=lambda name: f"/opt/media/{name}", tgs_available=lambda: True
+        settings, which=lambda name: f"/opt/media/{name}"
     )
     assert capabilities.audio is expected, "audio does not follow its base URL"
 
@@ -34,16 +34,13 @@ def test_detects_documents_from_the_document_url(
     capabilities = detect_capabilities(
         settings,
         which=lambda name: f"/usr/local/bin/{name}",
-        tgs_available=lambda: True,
     )
     assert capabilities.documents is expected, "documents do not follow their base URL"
 
 
 def test_detects_video_when_ffmpeg_and_ffprobe_exist() -> None:
     settings = make_settings(TRANSCRIPTION_BASE_URL="http://172.16.4.2:7000")
-    capabilities = detect_capabilities(
-        settings, which=lambda name: f"/snap/bin/{name}", tgs_available=lambda: False
-    )
+    capabilities = detect_capabilities(settings, which=lambda name: f"/snap/bin/{name}")
     assert capabilities.video is True, "video is off although both programs exist"
 
 
@@ -53,17 +50,5 @@ def test_disables_video_without_one_of_its_programs(missing: str) -> None:
     capabilities = detect_capabilities(
         settings,
         which=lambda name: None if name == missing else f"/opt/ff7/{name}",
-        tgs_available=lambda: True,
     )
     assert capabilities.video is False, f"video is on without {missing}"
-
-
-@pytest.mark.parametrize("available", [True, False])
-def test_detects_animated_stickers_from_the_decoder(*, available: bool) -> None:
-    settings = make_settings(LLM_MODEL="qwen3-vl-8b")
-    capabilities = detect_capabilities(
-        settings, which=lambda _name: None, tgs_available=lambda: available
-    )
-    assert capabilities.animated_stickers is available, (
-        "animated stickers do not follow the decoder"
-    )

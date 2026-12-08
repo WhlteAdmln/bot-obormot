@@ -52,6 +52,7 @@ def test_get_media_info_classifies_an_animated_sticker_as_tgs() -> None:
             file_id="tgs-id",
             is_animated=True,
             is_video=False,
+            thumbnail=None,
         ),
     )
     expected = ("tgs-id", "tgs")
@@ -64,10 +65,81 @@ def test_get_media_info_classifies_a_video_sticker_as_webm() -> None:
             file_id="webm-id",
             is_animated=False,
             is_video=True,
+            thumbnail=None,
         ),
     )
     expected = ("webm-id", "webm")
     assert media.get_media_info(message) == expected, "a video sticker is not webm"
+
+
+def test_get_media_info_takes_an_animated_sticker_thumbnail_without_rlottie() -> None:
+    message = make_message(
+        sticker=SimpleNamespace(
+            file_id="lottie-cat-52",
+            is_animated=True,
+            is_video=False,
+            thumbnail=SimpleNamespace(file_id="lottie-cat-thumb-52"),
+        ),
+    )
+    expected = ("lottie-cat-thumb-52", "image")
+    actual = get_media_info(message, tgs_available=lambda: False)
+    assert actual == expected, "the thumbnail of an animated sticker was not taken"
+
+
+def test_get_media_info_takes_the_thumbnail_of_a_video_sticker_without_ffmpeg() -> None:
+    message = make_message(
+        sticker=SimpleNamespace(
+            file_id="webm-duck-18",
+            is_animated=False,
+            is_video=True,
+            thumbnail=SimpleNamespace(file_id="webm-duck-thumb-18"),
+        ),
+    )
+    expected = ("webm-duck-thumb-18", "image")
+    actual = get_media_info(message, video_available=lambda: False)
+    assert actual == expected, "the thumbnail of a video sticker was not taken"
+
+
+def test_get_media_info_keeps_an_animated_sticker_when_rlottie_is_installed() -> None:
+    message = make_message(
+        sticker=SimpleNamespace(
+            file_id="lottie-owl-7",
+            is_animated=True,
+            is_video=False,
+            thumbnail=SimpleNamespace(file_id="lottie-owl-thumb-7"),
+        ),
+    )
+    expected = ("lottie-owl-7", "tgs")
+    actual = get_media_info(message, tgs_available=lambda: True)
+    assert actual == expected, "an animated sticker was replaced by its thumbnail"
+
+
+def test_get_media_info_keeps_a_video_sticker_when_ffmpeg_is_installed() -> None:
+    message = make_message(
+        sticker=SimpleNamespace(
+            file_id="webm-fox-305",
+            is_animated=False,
+            is_video=True,
+            thumbnail=SimpleNamespace(file_id="webm-fox-thumb-305"),
+        ),
+    )
+    expected = ("webm-fox-305", "webm")
+    actual = get_media_info(message, video_available=lambda: True)
+    assert actual == expected, "a video sticker was replaced by its thumbnail"
+
+
+def test_get_media_info_keeps_an_animated_sticker_without_a_thumbnail() -> None:
+    message = make_message(
+        sticker=SimpleNamespace(
+            file_id="lottie-bare-930",
+            is_animated=True,
+            is_video=False,
+            thumbnail=None,
+        ),
+    )
+    expected = ("lottie-bare-930", "tgs")
+    actual = get_media_info(message, tgs_available=lambda: False)
+    assert actual == expected, "an animated sticker without a thumbnail lost its file"
 
 
 def test_get_media_info_classifies_a_gif_document_by_its_name() -> None:
@@ -139,6 +211,7 @@ def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
                     file_id="animated-id",
                     is_animated=True,
                     is_video=False,
+                    thumbnail=None,
                 ),
             ),
             ("animated-id", "tgs"),
@@ -149,6 +222,7 @@ def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
                     file_id="video-sticker-id",
                     is_animated=False,
                     is_video=True,
+                    thumbnail=None,
                 ),
             ),
             ("video-sticker-id", "webm"),

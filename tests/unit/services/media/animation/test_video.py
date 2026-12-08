@@ -4,6 +4,7 @@
 """Tests for animation video."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -282,3 +283,22 @@ def test_extract_video_truncates_the_output_of_a_failed_tool(
         video.extract_video(WEBM_HEAD + b"truncated-moov")
     limit = 400
     assert len(str(error.value)) < limit, "the tool output is not truncated"
+
+
+@pytest.mark.parametrize(
+    ("programs", "expected"),
+    [(("ffmpeg", "ffprobe"), True), (("ffmpeg",), False), (("ffprobe",), False)],
+)
+def test_video_support_available_needs_both_ffmpeg_and_ffprobe(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    programs: tuple[str, ...],
+    *,
+    expected: bool,
+) -> None:
+    for program in programs:
+        executable = tmp_path / program
+        executable.write_text("#!/bin/sh\n", encoding="utf-8")
+        executable.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert video.video_support_available() is expected, "video support was misread"

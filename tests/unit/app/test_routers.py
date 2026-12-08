@@ -209,9 +209,7 @@ async def test_configured_dispatcher_ignores_a_stopped_generation_outside_privat
 
 
 def test_configured_dispatcher_keeps_the_given_capabilities() -> None:
-    capabilities = Capabilities(
-        audio=True, documents=False, video=True, animated_stickers=False
-    )
+    capabilities = Capabilities(audio=True, documents=False, video=True)
     dispatcher = configure_dispatcher(
         Dispatcher(storage=MemoryStorage(), capabilities=capabilities), SETTINGS
     )

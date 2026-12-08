@@ -4,6 +4,7 @@
 """Frame extraction from WEBM and MP4 videos through ffmpeg."""
 
 import math
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -32,6 +33,12 @@ _MIN_MP4_HEAD_LENGTH = 8
 _UNKNOWN_DURATION = "N/A"
 # The name of the input video inside the working directory.
 _INPUT_NAME = "animation.webm"
+_PROGRAMS = ("ffmpeg", "ffprobe")
+
+
+def video_support_available() -> bool:
+    """Return whether the programs that extract video frames are on PATH."""
+    return all(shutil.which(program) is not None for program in _PROGRAMS)
 
 
 def _check_container(data: bytes) -> None:

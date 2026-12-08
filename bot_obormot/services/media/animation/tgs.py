@@ -45,7 +45,7 @@ def log_tgs_support() -> None:
     """Warn at startup when the optional animated-sticker decoder is missing."""
     if not tgs_support_available():
         logger.warning(
-            "Animated stickers are disabled: install the optional extra "
+            "Animated stickers use only their thumbnail: install the optional extra "
             '`pip install "bot-obormot[tgs]"` (needs a C compiler and CMake).'
         )
 

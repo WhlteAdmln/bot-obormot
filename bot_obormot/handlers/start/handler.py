@@ -49,7 +49,7 @@ def _build_capabilities_text(capabilities: Capabilities) -> str:
         (True, texts.IMAGE_CAPABILITY),
         (capabilities.video, texts.VIDEO_CAPABILITY),
         (capabilities.video, texts.ANIMATION_CAPABILITY),
-        (capabilities.animated_stickers, texts.ANIMATED_STICKER_CAPABILITY),
+        (True, texts.ANIMATED_STICKER_CAPABILITY),
         (capabilities.documents, texts.DOCUMENT_CAPABILITY),
         (capabilities.documents, texts.SCAN_CAPABILITY),
     )

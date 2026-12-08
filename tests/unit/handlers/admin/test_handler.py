@@ -48,14 +48,11 @@ def test_registers_each_admin_handler_for_its_command_only(
     assert _commands_of(callback) == expected, "an admin handler has the wrong command"
 
 
-def test_registers_no_admin_handler_without_a_command_filter() -> None:
+def test_registers_no_admin_handler_without_a_filter() -> None:
     unfiltered = [
         registered.callback.__name__
         for registered in handler.create_router().message.handlers
-        if not any(
-            isinstance(registered_filter.callback, Command)
-            for registered_filter in registered.filters or []
-        )
+        if not registered.filters
     ]
     expected_empty: list[str] = []
     assert unfiltered == expected_empty, "an admin handler accepts any message"

@@ -11,7 +11,15 @@ from typing import TYPE_CHECKING, Any, cast
 from aiogram.client.session.base import BaseSession
 from aiogram.exceptions import TelegramRetryAfter
 from aiogram.methods import DeleteMessage, DeleteMessages
-from aiogram.types import BotFullInfo, Chat, Message, MessageEntity, Update, User
+from aiogram.types import (
+    BotFullInfo,
+    Chat,
+    Message,
+    MessageEntity,
+    Update,
+    User,
+    UsersShared,
+)
 from typing_extensions import override
 
 if TYPE_CHECKING:
@@ -116,6 +124,17 @@ def make_message(
         from_user=User(id=user_id, is_bot=False, first_name="Test"),
         text=text,
         entities=entities,
+    )
+
+
+def make_users_shared_message(*, user_id: int, users_shared: UsersShared) -> Message:
+    """Create a deterministic message that shares users chosen with a button."""
+    return Message(
+        message_id=1,
+        date=_DEFAULT_MESSAGE_DATE,
+        chat=Chat(id=1, type="private"),
+        from_user=User(id=user_id, is_bot=False, first_name="Test"),
+        users_shared=users_shared,
     )
 
 

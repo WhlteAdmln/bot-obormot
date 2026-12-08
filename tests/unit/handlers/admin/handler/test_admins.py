@@ -10,15 +10,17 @@ import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.methods import SetMyCommands
-from aiogram.types import BotCommandScopeChat
+from aiogram.types import BotCommandScopeChat, ReplyKeyboardRemove, SharedUser
 
-from bot_obormot.handlers.admin.handler import admins
+from bot_obormot.handlers.admin.handler import admins, picker
 from bot_obormot.services.chat.errors.texts import DATABASE_ERROR
 from tests.support.dispatcher import (
     HISTORY_USER_ID,
     SUPERVISOR_ID,
     AccessDatabase,
     feed_command,
+    feed_shared_user,
+    sent_markups,
     sent_texts,
 )
 from tests.support.handler_messages import SETTINGS, FakeMessage
@@ -597,3 +599,135 @@ async def test_admin_remove_answers_when_telegram_rejects_the_menu_of_the_target
     )
     expected_texts = [f"✅ Пользователь {target_id} удалён из списка администраторов."]
     assert sent_texts(session) == expected_texts, "a rejected menu hid the answer"
+
+
+@pytest.mark.asyncio
+async def test_admin_add_without_an_id_offers_a_user_button(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_add")
+    expected = [picker.keyboard(picker.UserRequest.ADMIN_ADD)]
+    assert sent_markups(session) == expected, "the hint offers no user button"
+
+
+@pytest.mark.asyncio
+async def test_admin_add_without_an_id_keeps_the_hint(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_add")
+    expected = ["Укажи Telegram ID пользователя.\nПример: /admin_add 123456789"]
+    assert sent_texts(session) == expected, "the hint text changed"
+
+
+@pytest.mark.asyncio
+async def test_admin_add_with_an_invalid_id_offers_no_button(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    session = await feed_command(dispatcher_runtime, SUPERVISOR_ID, "/admin_add x7")
+    expected = [None]
+    assert sent_markups(session) == expected, "an invalid ID got a user button"
+
+
+@pytest.mark.asyncio
+async def test_shared_user_becomes_an_administrator(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=73311, first_name="Ада")
+    await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected = [(73311,)]
+    added = access_database.log.arguments("add_admin")
+    assert added == expected, "the shared user was not added"
+
+
+@pytest.mark.asyncio
+async def test_shared_administrator_reply_names_the_user(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=64220, first_name="Ада", last_name="Лавлейс")
+    session = await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected = [
+        "✅ Пользователь Ада Лавлейс (64220) добавлен в список администраторов."
+    ]
+    assert sent_texts(session) == expected, "the reply does not name the shared user"
+
+
+@pytest.mark.asyncio
+async def test_shared_administrator_reply_removes_the_keyboard(
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=51007, first_name="Борис")
+    session = await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected = [ReplyKeyboardRemove()]
+    assert sent_markups(session) == expected, "the reply kept the user keyboard"
+
+
+@pytest.mark.asyncio
+async def test_shared_administrator_is_audited(
+    caplog: pytest.LogCaptureFixture,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    user = SharedUser(user_id=48113, first_name="Вера")
+    with caplog.at_level(logging.INFO, logger="bot_obormot.audit"):
+        await feed_shared_user(
+            dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.ADMIN_ADD, user
+        )
+    expected = f"AUDIT action=admin_add actor={SUPERVISOR_ID} target=48113 result=added"
+    assert expected in caplog.text, "the shared administrator was not audited"
+
+
+@pytest.mark.asyncio
+async def test_shared_blocked_user_reply_keeps_the_unban_id(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    access_database.blocked_user_ids = {39021}
+    user = SharedUser(user_id=39021, first_name="Глеб")
+    session = await feed_shared_user(
+        dispatcher_runtime, SUPERVISOR_ID, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected = [
+        (
+            "⛔ Пользователь Глеб (39021) заблокирован. "
+            "Сначала сними блокировку: /unban 39021"
+        )
+    ]
+    assert sent_texts(session) == expected, "the blocked reply lost the unban ID"
+
+
+@pytest.mark.asyncio
+async def test_shared_user_from_an_administrator_adds_nobody(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    actor_id = 27104
+    access_database.admin_ids = {actor_id}
+    user = SharedUser(user_id=27105, first_name="Дина")
+    await feed_shared_user(
+        dispatcher_runtime, actor_id, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected_empty: list[tuple[int, ...]] = []
+    added = access_database.log.arguments("add_admin")
+    assert added == expected_empty, "a non-supervisor added an administrator"
+
+
+@pytest.mark.asyncio
+async def test_shared_user_from_an_administrator_is_refused_without_the_keyboard(
+    access_database: AccessDatabase,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    actor_id = 18306
+    access_database.admin_ids = {actor_id}
+    user = SharedUser(user_id=18307, first_name="Ефим")
+    session = await feed_shared_user(
+        dispatcher_runtime, actor_id, picker.UserRequest.ADMIN_ADD, user
+    )
+    expected = [("⛔ Доступ запрещён.", ReplyKeyboardRemove())]
+    replies = list(zip(sent_texts(session), sent_markups(session), strict=True))
+    assert replies == expected, "a non-supervisor was not refused"

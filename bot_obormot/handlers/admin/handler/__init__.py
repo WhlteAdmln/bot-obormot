@@ -3,7 +3,7 @@
 
 """Administrator commands: health checks, admin management, and user bans."""
 
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 
 from bot_obormot.handlers.admin.handler.admins import (
@@ -11,9 +11,11 @@ from bot_obormot.handlers.admin.handler.admins import (
     cmd_admin_add,
     cmd_admin_remove,
     cmd_admins,
+    shared_admin_add,
 )
-from bot_obormot.handlers.admin.handler.bans import cmd_ban, cmd_unban
+from bot_obormot.handlers.admin.handler.bans import cmd_ban, cmd_unban, shared_ban
 from bot_obormot.handlers.admin.handler.health import cmd_health
+from bot_obormot.handlers.admin.handler.picker import UserRequest
 
 
 def create_router() -> Router:
@@ -26,6 +28,16 @@ def create_router() -> Router:
     router.message.register(cmd_admin_remove, Command("admin_remove"))
     router.message.register(cmd_ban, Command("ban"))
     router.message.register(cmd_unban, Command("unban"))
+    router.message.register(
+        shared_admin_add,
+        F.users_shared.request_id == UserRequest.ADMIN_ADD,
+        F.users_shared.as_("shared"),
+    )
+    router.message.register(
+        shared_ban,
+        F.users_shared.request_id == UserRequest.BAN,
+        F.users_shared.as_("shared"),
+    )
     return router
 
 

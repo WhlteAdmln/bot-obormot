@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#376](https://github.com/WhlteAdmln/bot-obormot/issues/376) The contributing guide says that Renovate updates Python and the image base only through image digests, the changelog dates of 0.2.0, 0.2.1 and 0.2.2 are their release dates, and the nightly apt cache no longer fails when every package is already installed.
 - [#375](https://github.com/WhlteAdmln/bot-obormot/issues/375) The history saves a document name without square brackets and line breaks, as the LLM request sends it, and `doctor` sends no `Authorization` header to the LLM server for `LLM_API_KEY=not-needed`, as the bot does.
 - [#374](https://github.com/WhlteAdmln/bot-obormot/issues/374) A GIF sent as a Telegram animation is no longer refused as a type mismatch, a video whose frames grow mid-stream can no longer make ffmpeg take gigabytes of memory, upload file names reach the backends as UTF-8 text without a path, and reading old animation history and the orphan image cleanup no longer block other users.
 - [#373](https://github.com/WhlteAdmln/bot-obormot/issues/373) `/prompt` fits a prompt of emoji into one Telegram message, `/admin_add` and `/admin_remove` update the command menu of the target user, and commands sent almost at once no longer leave their replies in the chat.
@@ -252,7 +253,7 @@ Deprecated functionality is not supported starting with 0.3.0.
 - The unused `bot_obormot/services/chat/formatting/roleplay.py`.
 - The 0.1.x migration in `install.sh`, its CI job and the old-schema database fixture.
 
-## [0.2.2] - 2026-11-19
+## [0.2.2] - 2026-11-20
 
 ### Added (0.2.2)
 
@@ -262,7 +263,7 @@ Deprecated functionality is not supported starting with 0.3.0.
 
 - A response that a reasoning model cut off at `LLM_MAX_TOKENS` before it wrote any answer no longer ends with a traceback and an "unexpected error" message. The bot now says that the model used the whole token limit, logs a warning that suggests raising `LLM_MAX_TOKENS`, and also warns when a non-empty answer is truncated by the limit. An empty answer in general raises the dedicated `LLMEmptyResponseError` instead of `RuntimeError`.
 
-## [0.2.1] - 2026-11-19
+## [0.2.1] - 2026-11-20
 
 ### Added (0.2.1)
 
@@ -286,7 +287,7 @@ Deprecated functionality is not supported starting with 0.3.0.
 
 - `format_roleplay`; use `prepare_response` from `bot_obormot.services.chat.formatting`.
 
-## [0.2.0] - 2026-11-18
+## [0.2.0] - 2026-11-19
 
 ### Added (0.2.0)
 

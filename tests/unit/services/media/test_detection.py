@@ -3,13 +3,39 @@
 
 """Tests for media detection."""
 
+import logging
 from types import SimpleNamespace
 
 import pytest
+from aiogram.types import Video, VideoQuality
 
 from bot_obormot.services import media
+from bot_obormot.services.media import detection
 from bot_obormot.services.media.detection import get_media_info
 from tests.support.media import make_message
+
+
+def _video(file_size: int | None, qualities: list[VideoQuality] | None) -> Video:
+    return Video(
+        file_id="original-video-4k",
+        file_unique_id="unique-original-91",
+        width=3840,
+        height=2160,
+        duration=95,
+        file_size=file_size,
+        qualities=qualities,
+    )
+
+
+def _quality(file_id: str, codec: str, file_size: int | None) -> VideoQuality:
+    return VideoQuality(
+        file_id=file_id,
+        file_unique_id=f"unique-{file_id}",
+        width=1280,
+        height=720,
+        codec=codec,
+        file_size=file_size,
+    )
 
 
 def test_get_media_info_prefers_photo_and_uses_largest_photo() -> None:
@@ -98,7 +124,13 @@ def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
             ("animation-id", "mp4"),
         ),
         (
-            make_message(video=SimpleNamespace(file_id="video-id")),
+            make_message(
+                video=SimpleNamespace(
+                    file_id="video-id",
+                    file_size=1_250_000,
+                    qualities=None,
+                ),
+            ),
             ("video-id", "mp4"),
         ),
         (
@@ -209,3 +241,68 @@ def test_get_media_info_detects_message_media(
     expected: tuple[str | None, str | None],
 ) -> None:
     assert get_media_info(message) == expected, "the media was misdetected"
+
+
+def test_get_media_info_takes_the_largest_quality_that_fits_the_limit() -> None:
+    qualities = [
+        _quality("h264-480p", "h264", 4_812_337),
+        _quality("h264-720p", "h264", media.MAX_MEDIA_SIZE - 1_024),
+        _quality("h264-1080p", "h264", media.MAX_MEDIA_SIZE + 77),
+    ]
+    message = make_message(video=_video(48_000_000, qualities))
+    expected = ("h264-720p", "mp4")
+    assert get_media_info(message) == expected, "the best fitting quality was missed"
+
+
+def test_get_media_info_prefers_an_h264_quality_over_a_larger_one() -> None:
+    qualities = [
+        _quality("hevc-1080p", "h265", 15_000_000),
+        _quality("avc-720p", "h264", 9_300_421),
+    ]
+    message = make_message(video=_video(61_440_000, qualities))
+    expected = ("avc-720p", "mp4")
+    assert get_media_info(message) == expected, "the h264 quality was not preferred"
+
+
+def test_get_media_info_skips_a_quality_of_unknown_size() -> None:
+    qualities = [
+        _quality("mystery-1080p", "h264", None),
+        _quality("known-360p", "h264", 3_100_000),
+    ]
+    message = make_message(video=_video(33_554_432, qualities))
+    expected = ("known-360p", "mp4")
+    assert get_media_info(message) == expected, "a quality of unknown size was taken"
+
+
+@pytest.mark.parametrize(
+    "qualities",
+    [None, [_quality("too-big-720p", "h264", 20 * 1024 * 1024 + 5)]],
+)
+def test_get_media_info_keeps_a_large_video_without_a_fitting_quality(
+    qualities: list[VideoQuality] | None,
+) -> None:
+    message = make_message(video=_video(27_000_000, qualities))
+    expected = ("original-video-4k", "mp4")
+    assert get_media_info(message) == expected, "a large video lost its own file"
+
+
+@pytest.mark.parametrize("file_size", [20 * 1024 * 1024, None])
+def test_get_media_info_keeps_a_video_that_is_not_known_to_exceed_the_limit(
+    file_size: int | None,
+) -> None:
+    qualities = [_quality("small-240p", "h264", 812_000)]
+    message = make_message(video=_video(file_size, qualities))
+    expected = ("original-video-4k", "mp4")
+    assert get_media_info(message) == expected, "a fitting video was replaced"
+
+
+def test_get_media_info_logs_the_smaller_quality_it_takes(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    qualities = [_quality("lite-540p", "h264", 7_654_321)]
+    message = make_message(video=_video(52_428_800, qualities))
+    with caplog.at_level(logging.INFO, logger=detection.logger.name):
+        get_media_info(message)
+    expected = ["INFO"]
+    actual = [record.levelname for record in caplog.records]
+    assert actual == expected, "the smaller quality was not logged"

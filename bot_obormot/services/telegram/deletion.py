@@ -44,6 +44,7 @@ async def delete_messages(bot: Bot, chat: int, messages: Mapping[int, str]) -> N
 
 
 async def _delete_message(bot: Bot, chat: int, message: int, description: str) -> None:
+    """Delete one message of a chat and log a failure with its description."""
     try:
         await bot.delete_message(chat_id=chat, message_id=message)
     except TelegramAPIError:

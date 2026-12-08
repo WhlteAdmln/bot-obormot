@@ -22,6 +22,7 @@ PROMPT_INPUT_TEMPLATE = """✍️ Отправь следующим сообще
 
 Максимальная длина — {max_length} символов.
 Для отмены используй /cancel."""
+PROMPT_INPUT_PLACEHOLDER = "Новый системный промпт"
 
 PROMPT_EMPTY_ERROR = "Промпт не может быть пустым. Попробуй ещё раз."
 PROMPT_TOO_LONG_ERROR = "Промпт слишком длинный. Максимум {max_length} символов."

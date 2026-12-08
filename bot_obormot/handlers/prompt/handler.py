@@ -6,7 +6,7 @@
 from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
-from aiogram.types import Message
+from aiogram.types import ForceReply, Message
 
 from bot_obormot.common.text import utf16_length
 from bot_obormot.fsm.prompt_dialog import PromptDialog, awaiting
@@ -82,7 +82,10 @@ async def cmd_prompt_set(message: Message, state: FSMContext) -> None:
     dialog = PromptDialog(state, message)
     await dialog.open()
     response = await message.answer(
-        texts.PROMPT_INPUT_TEMPLATE.format(max_length=MAX_SYSTEM_PROMPT_LENGTH)
+        texts.PROMPT_INPUT_TEMPLATE.format(max_length=MAX_SYSTEM_PROMPT_LENGTH),
+        reply_markup=ForceReply(
+            force_reply=True, input_field_placeholder=texts.PROMPT_INPUT_PLACEHOLDER
+        ),
     )
     await dialog.track(response)
 

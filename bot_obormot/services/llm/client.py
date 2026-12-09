@@ -61,9 +61,6 @@ class LLMClient:
         self.session: aiohttp.ClientSession | None = None
         self._settings = settings
         self._semaphore: asyncio.Semaphore | None = None
-        self._context_size: int | None = None
-        self._token_counting_mode: str | None = None
-        self._token_counting_lock = asyncio.Lock()
 
     def configure(self, settings: Settings) -> None:
         """Apply application settings before starting the client."""
@@ -73,8 +70,6 @@ class LLMClient:
 
         self._settings = settings
         self._semaphore = None
-        self._context_size = None
-        self._token_counting_mode = None
 
     @property
     def settings(self) -> Settings:
@@ -124,13 +119,9 @@ class LLMClient:
         """Normalize messages for the LLM API."""
         return self._normalize_messages(messages)
 
-    async def get_context_size(self) -> int:
-        """Get the context size of the active model."""
-        context_size = self._context_size
-        if context_size is None:
-            context_size = await fetch_context_size(self)
-            self._context_size = context_size
-        return context_size
+    async def get_context_size(self) -> int | None:
+        """Read the context size of the active model, or None when it is unknown."""
+        return await fetch_context_size(self)
 
     @staticmethod
     def prepare_messages_for_count(
@@ -145,28 +136,19 @@ class LLMClient:
         return count_message_images(messages)
 
     async def get_token_counting_mode(self) -> str:
-        """Return the selected token counting mode."""
+        """Return the configured token counting mode, or probe the server in auto."""
         configured_mode = self.settings.LLM_TOKEN_COUNTING
         if configured_mode != COUNTING_MODE_AUTO:
             return configured_mode
-
-        mode = self._token_counting_mode
-        if mode is not None:
-            return mode
-
-        async with self._token_counting_lock:
-            mode = self._token_counting_mode
-            if mode is None:
-                mode = await resolve_token_counting_mode(self)
-                self._token_counting_mode = mode
-        return mode
+        return await resolve_token_counting_mode(self)
 
     async def count_tokens(
         self,
         messages: list[ChatMessage],
+        mode: str,
     ) -> int:
-        """Count tokens using llama.cpp or a conservative estimate."""
-        return await tokenize_messages(self, messages)
+        """Count tokens using llama.cpp or a conservative estimate, as mode says."""
+        return await tokenize_messages(self, messages, mode)
 
     async def fit_messages_to_context(
         self,

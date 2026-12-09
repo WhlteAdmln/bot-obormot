@@ -10,21 +10,25 @@ without requiring a running Telegram/LLM service.
 
 import asyncio
 import contextlib
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 from aiogram.types import Chat, InputRichMessage, MessageGenerationStopped
 
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
 from bot_obormot.handlers.chat import handler as handler_module
+from bot_obormot.handlers.chat.texts import CONTEXT_UNKNOWN_NOTICE
 from bot_obormot.services.arrival import ArrivalOrder
 from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
-from bot_obormot.services.chat.pipeline import Generation
+from bot_obormot.services.chat.pipeline import ChatAnswer, Generation
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
 from bot_obormot.settings import Settings
 from tests.support.chat_handler import RecordingAggregator, RecordingUserLocks
 from tests.support.chat_streaming import FakeDraftBot, bad_request, single_answer
+from tests.support.fsm import FakeFSMContext
 from tests.support.settings import make_settings
 
 
@@ -49,13 +53,14 @@ def _create_chat_handler_state() -> SimpleNamespace:
             user_locks=user_locks,
             downloader=TelegramDownloader(),
             media_slots=MediaSlots(),
+            settings=make_settings(),
         ),
         llm_client=object(),
         database=object(),
-        settings=make_settings(),
         prepare_args=[],
         album_items=[],
         process_kwargs=[],
+        fsm=FakeFSMContext(),
     )
 
 
@@ -190,7 +195,7 @@ class Message:
     async def answer(self, text: str, **kwargs: object) -> SimpleNamespace:
         """Answer."""
         self.answers.append((text, kwargs))
-        return SimpleNamespace(text=text)
+        return SimpleNamespace(text=text, message_id=4200 + len(self.answers))
 
     async def answer_rich(
         self, rich_message: InputRichMessage, **kwargs: object
@@ -209,16 +214,16 @@ async def _handle(state: SimpleNamespace, message: Message) -> None:
         llm_client=state.llm_client,
         database=state.database,
         chat_runtime=state.chat_runtime,
-        settings=state.settings,
         arrival=state.arrival_order.enter(message.from_user.id),
+        state=state.fsm,
     )
 
 
 async def _answer_short(state: SimpleNamespace, message: Message, answer: str) -> None:
     """Handle a message whose pipeline returns a short answer without streaming."""
 
-    async def process(_kwargs: object) -> str:
-        return answer
+    async def process(_kwargs: object) -> ChatAnswer:
+        return ChatAnswer(answer, context_unknown=False)
 
     state.pipeline.process = process
     await _handle(state, message)
@@ -229,11 +234,23 @@ async def _answer_streamed(
 ) -> None:
     """Handle a message whose pipeline streams two updates, then answers."""
 
-    async def process(kwargs: dict[str, Generation]) -> str:
+    async def process(kwargs: dict[str, Generation]) -> ChatAnswer:
         state.typing_stopped_in_processing = state.typing_stopped.is_set()
         kwargs["generation"].on_update("A" * 300)
         kwargs["generation"].on_update("B" * 300)
-        return final
+        return ChatAnswer(final, context_unknown=False)
+
+    state.pipeline.process = process
+    await _handle(state, message)
+
+
+async def _answer_without_history(
+    state: SimpleNamespace, message: Message, answer: str
+) -> None:
+    """Handle a message whose pipeline answers without a known context size."""
+
+    async def process(_kwargs: object) -> ChatAnswer:
+        return ChatAnswer(answer, context_unknown=True)
 
     state.pipeline.process = process
     await _handle(state, message)
@@ -256,7 +273,7 @@ async def _answer_stopped(
 ) -> None:
     """Handle a message whose draft the user stops while the model writes."""
 
-    async def process(kwargs: dict[str, Generation]) -> str:
+    async def process(kwargs: dict[str, Generation]) -> ChatAnswer:
         async with kwargs["generation"].stop.guard():
             await handler_module.handle_stop(
                 MessageGenerationStopped(
@@ -266,7 +283,7 @@ async def _answer_stopped(
                 chat_runtime=state.chat_runtime,
             )
             await asyncio.Future()
-        return generated
+        return ChatAnswer(generated, context_unknown=False)
 
     state.pipeline.process = process
     await asyncio.wait_for(_handle(state, message), timeout=2)
@@ -341,7 +358,7 @@ async def test_handler_passes_runtime_and_settings_to_prepare_message(
     state: SimpleNamespace,
 ) -> None:
     runtime = state.chat_runtime
-    expected = [id(runtime.downloader), id(runtime.media_slots), id(state.settings)]
+    expected = [id(runtime.downloader), id(runtime.media_slots), id(runtime.settings)]
     await _answer_short(state, Message(text="подготовка"), "ответ о подготовке")
     received = [id(argument) for argument in state.prepare_args]
     assert received == expected, "prepare_message got other collaborators"
@@ -359,8 +376,8 @@ async def test_router_handler_passes_given_runtime_to_prepare_message(
         Message(text="через роутер", user_id=58),
         llm_client=state.llm_client,
         database=state.database,
-        settings=state.settings,
         arrival=state.arrival_order.enter(58),
+        state=state.fsm,
     )
     received = [id(argument) for argument in state.prepare_args[:2]]
     assert received == expected, "the router handler got another runtime"
@@ -833,8 +850,8 @@ async def test_handler_sends_no_cancellation_text_when_delivery_is_cancelled(
 async def _answer_album(state: SimpleNamespace, message_ids: list[int]) -> Message:
     """Handle the items of one album together and return the first that arrived."""
 
-    async def process(_kwargs: object) -> str:
-        return "ответ на альбом"
+    async def process(_kwargs: object) -> ChatAnswer:
+        return ChatAnswer("ответ на альбом", context_unknown=False)
 
     state.pipeline.process = process
     items = [
@@ -904,7 +921,51 @@ async def test_handler_answers_a_single_photo_without_collecting_it(
 async def test_handler_follows_the_reasoning_only_when_it_is_shown(
     state: SimpleNamespace, *, shown: bool, expected: bool
 ) -> None:
-    state.settings = make_settings(LLM_SHOW_REASONING=shown)
+    state.chat_runtime = replace(
+        state.chat_runtime, settings=make_settings(LLM_SHOW_REASONING=shown)
+    )
     await _answer_short(state, Message(user_id=318), "Готово, 3 шага")
     followed = state.process_kwargs[0]["generation"].on_reasoning is not None
     assert followed is expected, "the reasoning setting was ignored"
+
+
+@pytest.mark.asyncio
+async def test_handler_sends_the_unknown_context_notice_after_the_answer(
+    state: SimpleNamespace,
+) -> None:
+    message = Message(text="сколько лап у паука?", user_id=8123)
+    await _answer_without_history(state, message, "Восемь лап")
+    texts = [text for text, _kwargs in message.answers]
+    expected = ["Восемь лап", CONTEXT_UNKNOWN_NOTICE]
+    assert texts == expected, "the notice did not follow the answer"
+
+
+@pytest.mark.asyncio
+async def test_handler_keeps_the_unknown_context_notice_for_deletion(
+    state: SimpleNamespace,
+) -> None:
+    message = Message(text="какой сегодня день?", user_id=8124)
+    await _answer_without_history(state, message, "Вторник")
+    expected_ids = [4202]
+    ids = await TemporaryMessages(state.fsm).take()
+    assert ids == expected_ids, "the next message would not delete the notice"
+
+
+@pytest.mark.asyncio
+async def test_handler_sends_no_notice_for_a_known_context_size(
+    state: SimpleNamespace,
+) -> None:
+    message = Message(text="столица Перу?", user_id=8125)
+    await _answer_short(state, message, "Лима")
+    texts = [text for text, _kwargs in message.answers]
+    assert CONTEXT_UNKNOWN_NOTICE not in texts, "a known size got the notice"
+
+
+@pytest.mark.asyncio
+async def test_handler_sends_no_notice_for_an_empty_answer(
+    state: SimpleNamespace,
+) -> None:
+    message = Message(text="остановлено сразу", user_id=8126)
+    await _answer_without_history(state, message, "")
+    expected_empty: list[tuple[str, dict[str, object]]] = []
+    assert message.answers == expected_empty, "an empty answer got the notice"

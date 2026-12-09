@@ -158,10 +158,11 @@ async def _run_llamacpp_scenario() -> tuple[dict[str, object], list[tuple[str, s
         settings = replace(settings, LLM_BASE_URL=f"{base_url}/v1")
         async with open_llm_client(settings) as client:
             results["context_size"] = await client.get_context_size()
+            mode = await client.get_token_counting_mode()
+            results["mode"] = mode
             results["tokens"] = await client.count_tokens(
-                [{"role": "user", "content": "hi"}]
+                [{"role": "user", "content": "hi"}], mode
             )
-            results["mode"] = await client.get_token_counting_mode()
             results["health"] = await client.health_check()
     return results, requests
 

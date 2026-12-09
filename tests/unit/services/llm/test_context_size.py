@@ -8,7 +8,6 @@ from dataclasses import replace
 
 import pytest
 
-from bot_obormot.errors import LLMUnavailableError
 from bot_obormot.services.llm import LLMClient
 from bot_obormot.settings import Settings
 from tests.support.llm_context_tokenizer import (
@@ -20,15 +19,18 @@ from tests.support.llm_context_tokenizer import (
 
 
 async def _read_twice(
-    monkeypatch: pytest.MonkeyPatch, size: int
-) -> tuple[LLMClient, FakeSession, int, int]:
+    monkeypatch: pytest.MonkeyPatch, size: int, later_size: int | None = None
+) -> tuple[LLMClient, FakeSession, int | None, int | None]:
     fake_session = FakeSession(
-        [FakeResponse({"default_generation_settings": {"n_ctx": size}})]
+        [
+            FakeResponse({"default_generation_settings": {"n_ctx": size}}),
+            FakeResponse({"n_ctx": size if later_size is None else later_size}),
+        ]
     )
     client = make_client(monkeypatch, fake_session)
     result = await client.get_context_size()
-    cached_result = await client.get_context_size()
-    return client, fake_session, result, cached_result
+    later_result = await client.get_context_size()
+    return client, fake_session, result, later_result
 
 
 def _fallback_session(model: str, size: int) -> FakeSession:
@@ -68,10 +70,7 @@ async def _fail_with_private_detail(
     )
     client = make_client(monkeypatch, fake_session)
 
-    with (
-        caplog.at_level(logging.DEBUG, logger="bot_obormot.services.llm.context_size"),
-        pytest.raises(LLMUnavailableError, match="LLM_CONTEXT_SIZE"),
-    ):
+    with caplog.at_level(logging.DEBUG, logger="bot_obormot.services.llm.context_size"):
         await client.get_context_size()
 
 
@@ -80,27 +79,29 @@ async def test_context_size_reads_nested_setting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     expected_size = 8192
-    _client, _session, result, _cached = await _read_twice(monkeypatch, expected_size)
+    _client, _session, result, _later = await _read_twice(monkeypatch, expected_size)
     assert result == expected_size, "the nested n_ctx was not read"
 
 
 @pytest.mark.asyncio
-async def test_context_size_returns_the_cached_result(
+async def test_context_size_reads_the_changed_size_on_the_next_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    expected_size = 12288
-    _client, _session, _result, cached = await _read_twice(monkeypatch, expected_size)
-    assert cached == expected_size, "the cached size is wrong"
+    expected_size = 4096
+    _client, _session, _result, later = await _read_twice(
+        monkeypatch, 16384, expected_size
+    )
+    assert later == expected_size, "the size of an earlier answer was kept"
 
 
 @pytest.mark.asyncio
-async def test_context_size_requests_the_server_once(
+async def test_context_size_requests_the_server_on_every_call(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     size = 6144
-    expected_count = 1
-    _client, fake_session, _result, _cached = await _read_twice(monkeypatch, size)
-    assert len(fake_session.get_calls) == expected_count, "the result was not cached"
+    expected_count = 2
+    _client, fake_session, _result, _later = await _read_twice(monkeypatch, size)
+    assert len(fake_session.get_calls) == expected_count, "a call skipped the server"
 
 
 @pytest.mark.asyncio
@@ -109,7 +110,7 @@ async def test_context_size_requests_the_props_endpoint(
 ) -> None:
     size = 2048
     expected_url = "http://llm.test/props"
-    _client, fake_session, _result, _cached = await _read_twice(monkeypatch, size)
+    _client, fake_session, _result, _later = await _read_twice(monkeypatch, size)
     url = fake_session.get_calls[0][0]
     assert url == expected_url, "the props endpoint was not requested"
 
@@ -119,27 +120,85 @@ async def test_context_size_sends_the_model_as_a_parameter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     size = 30000
-    client, fake_session, _result, _cached = await _read_twice(monkeypatch, size)
+    client, fake_session, _result, _later = await _read_twice(monkeypatch, size)
     expected_params = {"model": client.settings.LLM_MODEL}
     params = fake_session.get_calls[0][1]["params"]
     assert params == expected_params, "the model parameter is wrong"
 
 
 @pytest.mark.asyncio
-async def test_context_size_rejects_boolean_value(
+async def test_context_size_is_unknown_for_a_boolean_value(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_session = FakeSession([FakeResponse({"n_ctx": True})])
     client = make_client(monkeypatch, fake_session)
-
     fake_session.responses.append(
         FakeResponse({"data": [{"id": client.settings.LLM_MODEL}]})
     )
-    with pytest.raises(LLMUnavailableError, match="LLM_CONTEXT_SIZE"):
+    size = await client.get_context_size()
+    assert size is None, "a boolean was taken for a context size"
+
+
+@pytest.mark.asyncio
+async def test_context_size_is_unknown_when_no_endpoint_reports_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_session = FakeSession(
+        [
+            FakeResponse({}, status=404, body="Not Found"),
+            FakeResponse({"data": [{"id": "qwen3-8b"}, {"id": "gemma-3-4b"}]}),
+        ]
+    )
+    client = make_client(monkeypatch, fake_session, settings=_fallback_settings())
+    size = await client.get_context_size()
+    assert size is None, "a size was invented when no endpoint reports one"
+
+
+@pytest.mark.asyncio
+async def test_context_size_waits_for_props_up_to_the_request_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(_fallback_settings(), LLM_TIMEOUT=240)
+    fake_session = _fallback_session(settings.LLM_MODEL, 8192)
+    client = make_client(monkeypatch, fake_session, settings=settings)
+    expected_total = 240
+    await client.get_context_size()
+    total = fake_session.get_calls[0][1]["timeout"].total
+    assert total == expected_total, "props does not wait for a loading model"
+
+
+@pytest.mark.asyncio
+async def test_context_size_limits_the_models_request_to_five_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = replace(_fallback_settings(), LLM_TIMEOUT=180)
+    fake_session = _fallback_session(settings.LLM_MODEL, 24576)
+    client = make_client(monkeypatch, fake_session, settings=settings)
+    expected_total = 5
+    await client.get_context_size()
+    total = fake_session.get_calls[1][1]["timeout"].total
+    assert total == expected_total, "the models request waits too long"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "settings",
+    [
+        with_token_counting(Settings(), "llamacpp"),
+        _configured_settings(12000),
+    ],
+)
+async def test_context_size_logs_nothing_above_debug_level(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    settings: Settings,
+) -> None:
+    fake_session = FakeSession([FakeResponse({"n_ctx": 10240})])
+    client = make_client(monkeypatch, fake_session, settings=settings)
+    with caplog.at_level(logging.INFO, logger="bot_obormot.services.llm.context_size"):
         await client.get_context_size()
-    expected = 16384
-    fake_session.responses.append(FakeResponse({"n_ctx": expected}))
-    assert await client.get_context_size() == expected, "a failure must not be cached"
+    expected_empty: list[str] = []
+    assert caplog.messages == expected_empty, "the size is logged on every answer"
 
 
 @pytest.mark.asyncio

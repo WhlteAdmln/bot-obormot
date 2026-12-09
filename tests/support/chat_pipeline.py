@@ -67,21 +67,23 @@ class FakePipelineLLM:
         *,
         endless: bool = False,
         reasoning: Sequence[str] = (),
+        context_size: int | None = 8192,
     ) -> None:
-        """Store the chunks, the reasoning and whether the stream ends."""
+        """Store the chunks, the reasoning, whether the stream ends and the size."""
         self.chunks = tuple(chunks)
+        self.context_size = context_size
         self.endless = endless
         self.reasoning = tuple(reasoning)
         self.streamed: list[object] = []
         self.closed = False
 
-    @staticmethod
-    async def fit_messages_to_context(**kwargs: object) -> ContextFit:
-        """Return the fitted messages as one marker."""
+    async def fit_messages_to_context(self, **kwargs: object) -> ContextFit:
+        """Return the fitted messages as one marker with the configured size."""
         return ContextFit(
             messages=[kwargs["history"]],
             prompt_tokens=0,
             dropped_history_messages=0,
+            context_size=self.context_size,
         )
 
     async def stream(

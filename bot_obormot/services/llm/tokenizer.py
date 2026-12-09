@@ -55,10 +55,6 @@ class TokenizerClient(Protocol):
         """Prepare messages for server-side token counting."""
         ...
 
-    async def get_token_counting_mode(self) -> str:
-        """Return the selected token counting backend."""
-        ...
-
 
 async def _json_object(
     response: aiohttp.ClientResponse,
@@ -153,12 +149,12 @@ async def get_token_counting_mode(client: TokenizerClient) -> str:
         mode = COUNTING_MODE_ESTIMATE
 
     if mode == COUNTING_MODE_ESTIMATE:
-        logger.warning(
+        logger.debug(
             "LLM server does not expose the llama.cpp tokenizer and chat template; "
             "using approximate token counting"
         )
     else:
-        logger.info("Using llama.cpp tokenizer")
+        logger.debug("Using llama.cpp tokenizer")
 
     return mode
 
@@ -248,9 +244,9 @@ async def _count_tokens_llamacpp(
 async def count_tokens(
     client: TokenizerClient,
     messages: list[ChatMessage],
+    mode: str,
 ) -> int:
-    """Count message tokens using the selected backend."""
-    mode = await client.get_token_counting_mode()
+    """Count message tokens with the backend of the given counting mode."""
     if mode == COUNTING_MODE_ESTIMATE:
         normalized_messages = client.normalize_messages(messages)
         return estimate_message_tokens(normalized_messages)

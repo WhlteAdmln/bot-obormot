@@ -6,6 +6,7 @@
 from types import SimpleNamespace
 
 import pytest
+from aiogram.types import MessageEntity
 
 from bot_obormot.services.media.prompts import get_media_prompt
 from bot_obormot.services.media.texts import (
@@ -70,3 +71,12 @@ def test_get_media_prompt_gives_the_animation_prompt_for_a_gif() -> None:
     )
     actual = get_media_prompt(message, "gif")
     assert actual == ANIMATION_MEDIA_PROMPT, "a gif got another prompt"
+
+
+def test_get_media_prompt_writes_address_of_caption_link() -> None:
+    entity = MessageEntity(
+        type="text_link", offset=7, length=5, url="https://shop.ru/9"
+    )
+    message = make_message(caption="Что за товар?", caption_entities=[entity])
+    expected = "Что за товар (https://shop.ru/9)?"
+    assert get_media_prompt(message, "image") == expected, "the caption lost its link"

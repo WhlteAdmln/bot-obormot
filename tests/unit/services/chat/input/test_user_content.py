@@ -5,9 +5,17 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
+from aiogram.types import (
+    MessageEntity,
+    MessageOriginHiddenUser,
+    RichBlockParagraph,
+    RichMessage,
+)
 
 from bot_obormot.common.validation import MAX_INPUT_TEXT_LENGTH
 from bot_obormot.errors import InputTooLongError
@@ -271,3 +279,81 @@ def test_build_album_content_rejects_an_album_over_the_text_limit() -> None:
     error = _album_error(items)
     expected = "InputTooLongError"
     assert error == expected, "an album over the text limit was accepted"
+
+
+def test_build_user_content_returns_text_of_rich_message() -> None:
+    rich = RichMessage(blocks=[RichBlockParagraph(text="Сводка: всё спокойно.")])
+    content = content_module.build_user_content(
+        make_message(text=None, rich_message=rich),
+        make_info(has_rich_text=True),
+        text_override=None,
+        transcribed_text=None,
+        image_urls=None,
+        document_text=None,
+    )
+    expected = "Сводка: всё спокойно."
+    assert content == expected, "the rich message text did not reach the LLM"
+
+
+def test_build_user_content_puts_origin_before_document() -> None:
+    origin = MessageOriginHiddenUser(
+        date=datetime(2026, 6, 1, tzinfo=UTC), sender_user_name="Лиса"
+    )
+    document = SimpleNamespace(file_name="plan.txt")
+    content = content_module.build_user_content(
+        make_message(text=None, caption="Глянь", forward_origin=origin),
+        make_info(document=document, has_document=True),
+        text_override=None,
+        transcribed_text=None,
+        image_urls=None,
+        document_text="Пункт 1",
+    )
+    expected = (
+        "[Пересланное сообщение от: Лиса]\nГлянь\n\n"
+        "[Содержимое документа: plan.txt]\n\nПункт 1"
+    )
+    assert content == expected, "the forwarded document lost its origin"
+
+
+def test_build_user_content_puts_origin_part_before_images() -> None:
+    origin = MessageOriginHiddenUser(
+        date=datetime(2025, 12, 31, tzinfo=UTC), sender_user_name="Вера"
+    )
+    content = content_module.build_user_content(
+        make_message(text=None, forward_origin=origin),
+        make_info(file_id="photo-5", media_type="image", has_media=True),
+        text_override=None,
+        transcribed_text=None,
+        image_urls=["data:image/png;base64,QUJD"],
+        document_text=None,
+    )
+    expected = {"type": "text", "text": "[Пересланное сообщение от: Вера]"}
+    assert cast("list[object]", content)[0] == expected, "the images lost their origin"
+
+
+def test_build_user_content_writes_address_of_caption_link() -> None:
+    entity = MessageEntity(type="text_link", offset=9, length=4, url="https://e.com/v")
+    content = content_module.build_user_content(
+        make_message(text=None, caption="Сравни с этим", caption_entities=[entity]),
+        make_info(audio_file_id="voice-8", audio_filename="v.ogg", has_audio=True),
+        text_override=None,
+        transcribed_text="Да",
+        image_urls=None,
+        document_text=None,
+    )
+    expected = "Сравни с этим (https://e.com/v)\n\n[Распознанная речь]: Да"
+    assert content == expected, "the caption link lost its address"
+
+
+def test_build_album_content_puts_origin_before_forwarded_item() -> None:
+    origin = MessageOriginHiddenUser(
+        date=datetime(2026, 7, 7, tzinfo=UTC), sender_user_name="Тимур"
+    )
+    item = ConvertedMessage(
+        message=make_message(text=None, caption="Отпуск", forward_origin=origin),
+        info=make_info(file_id="photo-31", media_type="image", has_media=True),
+        image_urls=["data:image/jpeg;base64,WFla"],
+    )
+    content = content_module.build_album_content([item])
+    expected = {"type": "text", "text": "[Пересланное сообщение от: Тимур]"}
+    assert content[0] == expected, "the album item lost its origin"

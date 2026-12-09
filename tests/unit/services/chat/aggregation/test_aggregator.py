@@ -5,6 +5,7 @@
 
 import asyncio
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
@@ -318,8 +319,31 @@ async def test_register_leaves_a_long_text_pending(
     monkeypatch.setattr(aggregator_module, "MESSAGE_LENGTH_THRESHOLD", 2)
     monkeypatch.setattr(aggregator_module, "MESSAGE_AGGREGATION_WINDOW", 0.02)
     aggregator = MessageAggregator()
-    pending = await aggregator.register(_message("ожидающий текст", 3131), 3131)
+    pending = await aggregator.register(
+        _message("ожидающий текст", 3131), 3131, "ожидающий текст"
+    )
     done = pending is None or pending.done()
     if pending is not None:
         await asyncio.wait_for(pending, timeout=1)
     assert not done, "a long text was finished before its window ended"
+
+
+@pytest.mark.asyncio
+async def test_register_collects_the_given_text() -> None:
+    aggregator = MessageAggregator()
+    text = "[Пересланное сообщение от: Рита]\nкороткий вопрос"
+    pending = await aggregator.register(_message("короткий вопрос", 4142), 4142, text)
+    result = await asyncio.wait_for(cast("asyncio.Future[str]", pending), timeout=1)
+    assert result == text, "the aggregator did not collect the given text"
+
+
+@pytest.mark.asyncio
+async def test_register_measures_the_telegram_text_against_the_threshold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(aggregator_module, "MESSAGE_LENGTH_THRESHOLD", 40)
+    aggregator = MessageAggregator()
+    text = "Глянь (https://example.org/very/long/path/to/an/article)"
+    pending = await aggregator.register(_message("Глянь", 5253), 5253, text)
+    done = pending is not None and pending.done()
+    assert done, "a short text waited because of the address of its link"

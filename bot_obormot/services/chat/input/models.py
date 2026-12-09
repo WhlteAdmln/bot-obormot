@@ -26,11 +26,18 @@ class MessageInfo:
     has_audio: bool
     has_document: bool
     has_text: bool
+    has_rich_text: bool
 
     @property
     def has_content(self) -> bool:
         """Returns True when the message carries anything the bot can process."""
-        return self.has_media or self.has_audio or self.has_document or self.has_text
+        return (
+            self.has_media
+            or self.has_audio
+            or self.has_document
+            or self.has_text
+            or self.has_rich_text
+        )
 
 
 @dataclass

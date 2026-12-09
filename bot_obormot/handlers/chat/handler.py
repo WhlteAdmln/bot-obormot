@@ -23,6 +23,7 @@ from bot_obormot.services.chat.input import (
     prepare_album,
     prepare_message,
 )
+from bot_obormot.services.chat.input.origin import framed_text
 from bot_obormot.services.chat.pipeline import (
     ChatPipelineDependencies,
     Generation,
@@ -217,7 +218,7 @@ async def _register_in_turn(
     """Register the text once the earlier messages of the user are registered."""
     await arrival.wait()
     try:
-        return await aggregator.register(message, user_id)
+        return await aggregator.register(message, user_id, framed_text(message) or "")
     finally:
         arrival.release()
 

@@ -12,6 +12,7 @@ Russian version: [README.ru.md](README.ru.md).
 - Per-user history with adjustable limits and per-user system prompts.
 - Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install, and video stickers need `ffmpeg`; without them the LLM sees only the sticker thumbnail.
 - Voice messages, audio files and documents through a transcription and document backend (optional).
+- Forwarded messages reach the LLM with the name of their author or chat, hidden links keep their addresses, and a forwarded rich message, such as an answer of another AI bot, is read as text.
 - Supervisor, administrators and an allowlist control who can use the bot.
 - At every start the bot sets its Telegram description and short description from the enabled capabilities and keeps a text the owner wrote in BotFather.
 - `bot-obormot doctor` checks the installation; the installer upgrades it safely.

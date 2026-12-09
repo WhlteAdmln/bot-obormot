@@ -166,6 +166,10 @@ def fixture_state(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 class Message:
     """Message."""
 
+    entities = None
+    rich_message = None
+    forward_origin = None
+
     def __init__(
         self,
         text: str = "Как дела, бот?",

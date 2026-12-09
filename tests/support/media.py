@@ -15,6 +15,7 @@ def make_message(**values: object) -> SimpleNamespace:
         "sticker": None,
         "document": None,
         "caption": None,
+        "caption_entities": None,
         "text": None,
     }
     defaults.update(values)

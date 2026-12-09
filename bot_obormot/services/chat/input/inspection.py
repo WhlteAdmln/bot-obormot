@@ -75,4 +75,5 @@ def inspect_message(
         has_audio=has_audio,
         has_document=has_document,
         has_text=has_text,
+        has_rich_text=message.rich_message is not None,
     )

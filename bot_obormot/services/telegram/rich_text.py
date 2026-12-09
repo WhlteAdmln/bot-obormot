@@ -54,7 +54,8 @@ def hyperlink(text: str, url: str) -> str:
 @singledispatch
 def _plain(value: object) -> str:
     """Return the words of a formatted span, or nothing for a span without them."""
-    return _plain(getattr(value, "text", ""))
+    text = getattr(value, "text", None)
+    return "" if text is None else _plain(text)
 
 
 @_plain.register(str)
@@ -123,13 +124,17 @@ def _blocks(blocks: Iterable[RichBlockUnion], separator: str = "\n\n") -> str:
     return _joined((_block(block) for block in blocks), separator)
 
 
+def _mark(item: RichBlockListItem) -> str:
+    """Return the label of a list item with its checkbox, if it has one."""
+    if not item.has_checkbox:
+        return item.label
+    box = "x" if item.is_checked else " "
+    return f"{item.label} [{box}]"
+
+
 def _item(item: RichBlockListItem) -> str:
     """Write a list item after its label, indenting its further lines under it."""
-    mark = (
-        f"{item.label} [{'x' if item.is_checked else ' '}]"
-        if item.has_checkbox
-        else item.label
-    )
+    mark = _mark(item)
     pad = " " * (len(mark) + 1)
     body = textwrap.indent(_blocks(item.blocks, "\n"), pad)
     return f"{mark} {body.removeprefix(pad)}"

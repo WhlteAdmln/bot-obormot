@@ -22,6 +22,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- [#506](https://github.com/WhlteAdmln/bot-obormot/issues/506) `bot_obormot/doctor.py` is split into the package `bot_obormot/doctor/` with modules for the probes, the installation checks and the server checks, and its tests mirror the new modules.
 - [#411](https://github.com/WhlteAdmln/bot-obormot/issues/411) Temporary messages and the messages of the prompt input are deleted with one `deleteMessages` request per 100 messages, and one by one only when Telegram rejects the request.
 - [#381](https://github.com/WhlteAdmln/bot-obormot/issues/381) While the model writes, the answer is shown as a formatted Telegram draft from the first text on, and the final answer arrives as a new rich message instead of an edit of a streamed message.
 - [#406](https://github.com/WhlteAdmln/bot-obormot/issues/406) Shutdown waits for the running handlers through the `tasks_shutdown_timeout` of aiogram, and the own `UpdateTaskMiddleware` is removed.

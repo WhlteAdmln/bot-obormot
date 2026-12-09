@@ -3,16 +3,24 @@
 
 """Diagnostics of the servers the bot talks to: Telegram, the LLM and the backends."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
+from urllib.parse import quote, urlencode
 
 from bot_obormot.doctor import probes
 from bot_obormot.doctor.result import CheckStatus, DiagnosticCheck
+from bot_obormot.services.llm.context_size import (
+    extract_context_size,
+    models_context_size,
+)
+from bot_obormot.services.llm.endpoints import server_url
 from bot_obormot.services.llm.session import auth_headers
 from bot_obormot.settings import Settings
 
 TRANSCRIPTION_BACKEND = "Transcription backend"
 DOCUMENT_BACKEND = "Document backend"
 LLM_SERVER = "LLM server"
+CONTEXT_SIZE = "LLM context size"
 TELEGRAM_SERVER = "Telegram Bot API server"
 _SKIPPED_OFFLINE = "Skipped (--offline)."
 
@@ -64,6 +72,61 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
         failure="FAIL",
         missing="WARN",
     )
+
+
+def _reported_size(
+    url: str,
+    headers: Mapping[str, str],
+    extract: Callable[[dict[str, object]], int | None],
+) -> int | None:
+    """Return the context size that one endpoint reports, or None."""
+    try:
+        data = probes.fetch_json(url, headers, probes.HTTP_TIMEOUT_SECONDS)
+    except (OSError, ValueError):
+        return None
+    return extract(data) if isinstance(data, dict) else None
+
+
+def _ask_context_size(settings: Settings) -> DiagnosticCheck:
+    """Ask /props and then /models for the context size without loading a model."""
+    headers = auth_headers(settings)
+    query = urlencode(
+        {"model": settings.LLM_MODEL, "autoload": "false"}, quote_via=quote
+    )
+    lookups = (
+        ("/props", f"{server_url(settings)}/props?{query}", extract_context_size),
+        (
+            "/models",
+            f"{settings.LLM_BASE_URL}/models",
+            partial(models_context_size, model_name=settings.LLM_MODEL),
+        ),
+    )
+    for endpoint, url, extract in lookups:
+        size = _reported_size(url, headers, extract)
+        if size is not None:
+            return DiagnosticCheck(
+                CONTEXT_SIZE, "OK", f"{endpoint} reports {size} tokens."
+            )
+    return DiagnosticCheck(
+        CONTEXT_SIZE,
+        "WARN",
+        "Neither /props nor /models reports the context size, so the bot answers "
+        "without history; set LLM_CONTEXT_SIZE, or load the model first when the "
+        "server loads models on demand.",
+    )
+
+
+def check_context_size(settings: Settings, *, offline: bool) -> DiagnosticCheck:
+    """Check that the bot knows the context size it needs to send the history."""
+    if settings.LLM_CONTEXT_SIZE is not None:
+        return DiagnosticCheck(
+            CONTEXT_SIZE,
+            "OK",
+            f"LLM_CONTEXT_SIZE sets {settings.LLM_CONTEXT_SIZE} tokens.",
+        )
+    if offline:
+        return DiagnosticCheck(CONTEXT_SIZE, "OK", _SKIPPED_OFFLINE)
+    return _ask_context_size(settings)
 
 
 def _get_me(settings: Settings, shown: str) -> DiagnosticCheck:

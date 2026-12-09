@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Real-wire HTTP server that answers every GET with one fixed status."""
+"""Real-wire HTTP server that answers every GET with one fixed status and body."""
 
 from __future__ import annotations
 
@@ -36,20 +36,24 @@ class _StatusHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(self._owner.status)
         if self._owner.location is not None:
             self.send_header("Location", self._owner.location)
-        self.send_header("Content-Length", "0")
+        self.send_header("Content-Length", str(len(self._owner.body)))
         self.end_headers()
+        self.wfile.write(self._owner.body)
 
     def log_message(self, *_args: object) -> None:
         """Keep the test output free of access logs."""
 
 
 class StatusServer:
-    """Serve a fixed status, and an optional Location header, on 127.0.0.1."""
+    """Serve a fixed status, an optional Location header and a body on 127.0.0.1."""
 
-    def __init__(self, status: HTTPStatus, location: str | None = None) -> None:
+    def __init__(
+        self, status: HTTPStatus, location: str | None = None, *, body: bytes = b""
+    ) -> None:
         """Bind the server to a free port; it serves inside the with block."""
         self.status = status
         self.location = location
+        self.body = body
         self.paths: list[str] = []
         self._server = http.server.ThreadingHTTPServer(
             ("127.0.0.1", 0), functools.partial(_StatusHandler, owner=self)

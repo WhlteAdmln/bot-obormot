@@ -55,3 +55,4 @@ After the probe of `auto` chose exact counting, a failed `/apply-template` or `/
 | Other OpenAI-compatible servers | Set `LLM_CONTEXT_SIZE` and use `estimate`. |
 
 Run `bot-obormot doctor` to check that the server answers on `/models`; a server without `/models` gets a warning, since the endpoint is optional.
+The `LLM context size` line of `doctor` shows `LLM_CONTEXT_SIZE` when it is set, and otherwise the size that `/props` or `/models` reports, waiting up to 3 seconds for each. It asks `/props` with `autoload=false`, so llama.cpp router mode does not load a model for the check; a model that is not loaded yet reports no size. When neither endpoint reports a size, the line is a warning, since the bot then answers without history.

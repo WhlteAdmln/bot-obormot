@@ -10,6 +10,7 @@ import pytest
 
 from bot_obormot.doctor import probes, servers
 from bot_obormot.settings import Settings
+from tests.support.json_probe import FakeJsonProbe
 from tests.support.status_server import StatusServer
 
 
@@ -419,3 +420,162 @@ def test_check_llm_server_explains_the_missing_models_endpoint(
     )
     result = servers.check_llm_server(settings, offline=False)
     assert result.message == expected, "the missing endpoint was not explained"
+
+
+def test_check_context_size_passes_with_the_configured_size() -> None:
+    settings = Settings(LLM_CONTEXT_SIZE=12_288)
+    expected_status = "OK"
+    result = servers.check_context_size(settings, offline=False)
+    assert result.status == expected_status, "a configured size was not accepted"
+
+
+def test_check_context_size_reports_the_configured_size() -> None:
+    settings = Settings(LLM_CONTEXT_SIZE=24_576)
+    expected = "LLM_CONTEXT_SIZE sets 24576 tokens."
+    result = servers.check_context_size(settings, offline=True)
+    assert result.message == expected, "the configured size is not reported"
+
+
+def test_check_context_size_makes_no_request_with_the_configured_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({"n_ctx": 1_024})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1", LLM_CONTEXT_SIZE=4_000)
+    expected_empty: list[str] = []
+    servers.check_context_size(settings, offline=False)
+    assert probe.urls == expected_empty, "a configured size was requested"
+
+
+def test_check_context_size_reports_the_offline_skip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(probes, "fetch_json", FakeJsonProbe({"n_ctx": 2_048}))
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1")
+    expected = "Skipped (--offline)."
+    result = servers.check_context_size(settings, offline=True)
+    assert result.message == expected, "the offline skip is not reported"
+
+
+def test_check_context_size_makes_no_request_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({"n_ctx": 3_072})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://10.1.2.3:8000/v1")
+    expected_empty: list[str] = []
+    servers.check_context_size(settings, offline=True)
+    assert probe.urls == expected_empty, "the offline check made a request"
+
+
+def test_check_context_size_reports_the_size_of_props(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    props_url = "http://llm.test:8080/props?model=local-model&autoload=false"
+    probe = FakeJsonProbe(
+        {"default_generation_settings": {"n_ctx": 16_384}}, only=props_url
+    )
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1")
+    expected = "/props reports 16384 tokens."
+    result = servers.check_context_size(settings, offline=False)
+    assert result.message == expected, "the size of /props is not reported"
+
+
+def test_check_context_size_asks_props_without_loading_the_model(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({"n_ctx": 8_192})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(
+        LLM_BASE_URL="http://llm.test:8080/v1", LLM_MODEL="qwen/Qwen3 8B:Q4"
+    )
+    expected_urls = [
+        "http://llm.test:8080/props?model=qwen%2FQwen3%208B%3AQ4&autoload=false"
+    ]
+    servers.check_context_size(settings, offline=False)
+    assert probe.urls == expected_urls, "/props was not asked without loading"
+
+
+def test_check_context_size_sends_the_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({"n_ctx": 6_144})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1", LLM_API_KEY="sk-ctx-Ж9")
+    expected_headers = [{"Authorization": "Bearer sk-ctx-Ж9"}]
+    servers.check_context_size(settings, offline=False)
+    assert probe.headers == expected_headers, "the API key was not sent"
+
+
+def test_check_context_size_asks_models_after_props(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="https://llm.example:9443/v1", LLM_MODEL="m-7")
+    expected_urls = [
+        "https://llm.example:9443/props?model=m-7&autoload=false",
+        "https://llm.example:9443/v1/models",
+    ]
+    servers.check_context_size(settings, offline=False)
+    assert probe.urls == expected_urls, "/models was not asked after /props"
+
+
+def test_check_context_size_reports_the_size_of_models(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe(
+        {"data": [{"id": "vllm-model", "max_model_len": 32_768}]},
+        only="http://vllm.test:8000/v1/models",
+    )
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://vllm.test:8000/v1", LLM_MODEL="vllm-model")
+    expected = "/models reports 32768 tokens."
+    result = servers.check_context_size(settings, offline=False)
+    assert result.message == expected, "the size of /models is not reported"
+
+
+def test_check_context_size_warns_when_no_endpoint_reports_a_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    probe = FakeJsonProbe({"object": "list", "data": []})
+    monkeypatch.setattr(probes, "fetch_json", probe)
+    settings = Settings(LLM_BASE_URL="http://ollama.test:11434/v1")
+    expected_status = "WARN"
+    result = servers.check_context_size(settings, offline=False)
+    assert result.status == expected_status, "an unknown size was not a warning"
+
+
+def test_check_context_size_advises_to_set_the_context_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(probes, "fetch_json", FakeJsonProbe(None))
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1")
+    setting_name = "LLM_CONTEXT_SIZE"
+    result = servers.check_context_size(settings, offline=False)
+    assert setting_name in result.message, "the setting to fix is not named"
+
+
+def test_check_context_size_warns_when_the_server_is_unreachable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def unreachable(*_args: object) -> object:
+        message = "connection reset"
+        raise OSError(message)
+
+    monkeypatch.setattr(probes, "fetch_json", unreachable)
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1")
+    expected_status = "WARN"
+    result = servers.check_context_size(settings, offline=False)
+    assert result.status == expected_status, "an unreachable server was not a warning"
+
+
+def test_check_context_size_ignores_a_body_that_is_not_an_object(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(probes, "fetch_json", FakeJsonProbe([8_192]))
+    settings = Settings(LLM_BASE_URL="http://llm.test:8080/v1")
+    expected_status = "WARN"
+    result = servers.check_context_size(settings, offline=False)
+    assert result.status == expected_status, "a list body was read as a size"

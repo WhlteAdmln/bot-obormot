@@ -95,6 +95,14 @@ class _SettingsLoader:
             default=self.defaults.LLM_SHOW_REASONING,
         )
 
+    def _read_telegram_api_url(self) -> str:
+        """Return the base URL of the Bot API server; empty means the cloud API."""
+        return self.reader.read_url(
+            "TELEGRAM_API_URL",
+            self.defaults.TELEGRAM_API_URL,
+            strip=True,
+        )
+
     def _read_telegram_api_local(self) -> bool:
         """Return whether the Bot API server is local, which needs its URL."""
         local = self.reader.read_bool(
@@ -131,11 +139,7 @@ class _SettingsLoader:
                 "ALLOW_ALL_USERS",
                 default=defaults.ALLOW_ALL_USERS,
             ),
-            TELEGRAM_API_URL=self.reader.read_url(
-                "TELEGRAM_API_URL",
-                defaults.TELEGRAM_API_URL,
-                strip=True,
-            ),
+            TELEGRAM_API_URL=self._read_telegram_api_url(),
             TELEGRAM_API_LOCAL=self._read_telegram_api_local(),
             LLM_BASE_URL=self.reader.read_url(
                 "LLM_BASE_URL",

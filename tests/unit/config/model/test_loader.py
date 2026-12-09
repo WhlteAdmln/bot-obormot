@@ -141,7 +141,7 @@ def test_load_settings_reports_one_error_for_an_invalid_url_of_a_local_server() 
     with pytest.raises(ConfigError) as error:
         load_settings(environ)
 
-    assert len(error.value.errors) == expected_count, (
+    assert expected_count == len(error.value.errors), (
         "the invalid URL was reported twice"
     )
 

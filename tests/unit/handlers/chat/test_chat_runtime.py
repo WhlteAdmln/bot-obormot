@@ -29,10 +29,11 @@ def _runtime(limit: FileLimit) -> ChatRuntime:
 
 @pytest.mark.asyncio
 async def test_downloader_refuses_a_file_over_the_runtime_limit() -> None:
-    bot = FakeDownloadBot(file_size=7 * 1024 * 1024 + 3)
+    downloader = _runtime(FileLimit(7)).downloader
+    message = make_message(FakeDownloadBot(file_size=7 * 1024 * 1024 + 3))
     expected = "Файл слишком большой (максимум 7 МБ)."
     with pytest.raises(MediaError) as error:
-        await _runtime(FileLimit(7)).downloader(make_message(bot), "over-the-limit")
+        await downloader(message, "over-the-limit")
     assert str(error.value) == expected, "the downloader ignored the runtime limit"
 
 

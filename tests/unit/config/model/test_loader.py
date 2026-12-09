@@ -172,14 +172,14 @@ def test_load_settings_accepts_a_file_limit_of_2000_mb_from_a_local_server() -> 
     }
     expected = 2000
     actual = load_settings(environ).TELEGRAM_MAX_FILE_MB
-    assert actual == expected, "the highest file limit is lost"
+    assert expected == actual, "the highest file limit is lost"
 
 
 def test_load_settings_accepts_a_file_limit_under_20_mb_from_the_cloud_api() -> None:
     environ = {"SUPERVISOR_ID": "17", "TELEGRAM_MAX_FILE_MB": "7"}
     expected = 7
     actual = load_settings(environ).TELEGRAM_MAX_FILE_MB
-    assert actual == expected, "a small file limit is lost"
+    assert expected == actual, "a small file limit is lost"
 
 
 def test_load_settings_reports_one_error_for_an_invalid_url_of_a_local_server() -> None:

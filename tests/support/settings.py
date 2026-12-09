@@ -4,6 +4,7 @@
 """Factories for isolated application settings in tests."""
 
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from bot_obormot.settings import Settings
@@ -38,3 +39,15 @@ def make_backend_settings(
         DOCUMENT_API_KEY=document_key,
         **overrides,
     )
+
+
+def make_environ(home: Path, **overrides: str) -> dict[str, str]:
+    """Build a valid environment rooted in a temporary home."""
+    values = {
+        "BOT_OBORMOT_HOME": str(home),
+        "HOME": str(home),
+        "BOT_TOKEN": "123456789:" + "A" * 35,
+        "SUPERVISOR_ID": "42",
+    }
+    values.update(overrides)
+    return values

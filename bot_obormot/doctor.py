@@ -38,6 +38,7 @@ _DOCUMENT_BACKEND = "Document backend"
 _ENVIRONMENT_FILE = "Environment file"
 _TELEGRAM_CHECK_NAME = "Telegram token"
 _LLM_SERVER = "LLM server"
+_TELEGRAM_SERVER = "Telegram Bot API server"
 
 
 @dataclass(frozen=True, slots=True)
@@ -348,6 +349,47 @@ def check_llm_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
     )
 
 
+def _get_me(settings: Settings, shown: str) -> DiagnosticCheck:
+    """Request getMe through the server and report the result without the token."""
+    try:
+        status = fetch_status(
+            f"{settings.TELEGRAM_API_URL}/bot{settings.BOT_TOKEN}/getMe",
+            {},
+            HTTP_TIMEOUT_SECONDS,
+        )
+    except (OSError, ValueError) as error:
+        return DiagnosticCheck(
+            _TELEGRAM_SERVER, "FAIL", f"{shown} is unreachable: {error}."
+        )
+    if status >= HTTP_OK_LIMIT:
+        return DiagnosticCheck(
+            _TELEGRAM_SERVER, "FAIL", f"{shown} rejected getMe with HTTP {status}."
+        )
+    return DiagnosticCheck(
+        _TELEGRAM_SERVER, "OK", f"{shown} answers getMe (HTTP {status})."
+    )
+
+
+def _ask_telegram_server(settings: Settings) -> DiagnosticCheck:
+    """Request getMe from a server whose URL is valid; an invalid URL fails."""
+    try:
+        shown = _display_url(settings.TELEGRAM_API_URL)
+    except ValueError as error:
+        return DiagnosticCheck(_TELEGRAM_SERVER, "FAIL", f"The URL is invalid: {error}")
+    return _get_me(settings, shown)
+
+
+def check_telegram_server(settings: Settings, *, offline: bool) -> DiagnosticCheck:
+    """Check that the configured Bot API server answers getMe for this bot."""
+    if not settings.TELEGRAM_API_URL:
+        return DiagnosticCheck(
+            _TELEGRAM_SERVER, "OK", "Not configured; the bot uses the cloud Bot API."
+        )
+    if offline:
+        return DiagnosticCheck(_TELEGRAM_SERVER, "OK", _SKIPPED_OFFLINE)
+    return _ask_telegram_server(settings)
+
+
 def _check_backend(
     name: str, base_url: str, feature: str, *, offline: bool
 ) -> DiagnosticCheck:
@@ -402,6 +444,7 @@ def collect_doctor_checks(
             DiagnosticCheck(name, "WARN", _SKIPPED_INVALID)
             for name in (
                 "Database",
+                _TELEGRAM_SERVER,
                 _LLM_SERVER,
                 _TRANSCRIPTION_BACKEND,
                 _DOCUMENT_BACKEND,
@@ -412,6 +455,7 @@ def collect_doctor_checks(
     checks.extend(
         (
             check_database_path(settings),
+            check_telegram_server(settings, offline=offline),
             check_llm_server(settings, offline=offline),
             check_transcription_backend(settings, offline=offline),
             check_document_backend(settings, offline=offline),

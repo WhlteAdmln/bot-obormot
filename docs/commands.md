@@ -46,7 +46,7 @@ An unknown command gets "Access denied". Text that only starts with a slash, suc
 | `bot-obormot version` | Show the installed version. |
 | `bot-obormot init` | Create a protected `.env` file. Options: `--token`, `--supervisor`, `--force`. |
 | `bot-obormot config check` | Validate the settings and warn about settings that are no longer read, such as `ADMIN_IDS`. Use `--env-file PATH` to load an extra file. Secret values are never printed. |
-| `bot-obormot doctor` | Check Python, every environment file the bot loads and its permissions, the settings, the Telegram token format, ffmpeg, animated sticker support, the database and the servers. Use `--env-file PATH` to load and check an extra file, `--offline` to skip network checks and `--quiet` to print only warnings and failures. |
+| `bot-obormot doctor` | Check Python, every environment file the bot loads and its permissions, the settings, the Telegram token format, ffmpeg, animated sticker support, the database, the Telegram Bot API server set by `TELEGRAM_API_URL` (with `getMe`) and the other servers. Use `--env-file PATH` to load and check an extra file, `--offline` to skip network checks and `--quiet` to print only warnings and failures. |
 | `bot-obormot service install` | Install a systemd unit without starting it; the unit runs the `bot-obormot` next to the Python of the command, which must exist. Options: `--user` (default), `--system`, `--print`, `--force`. |
 | `bot-obormot service uninstall` | Remove the unit file without stopping the service; an enabled unit is refused until `systemctl disable --now bot-obormot.service` runs. Options: `--user` (default), `--system`. |
 | `bot-obormot service status` | Show the systemd status of the service. Options: `--user` (default), `--system`. |

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#499](https://github.com/WhlteAdmln/bot-obormot/issues/499) `TELEGRAM_API_URL` and `TELEGRAM_API_LOCAL` connect the bot to a self-hosted Telegram Bot API server, and `bot-obormot doctor` checks it with `getMe`.
 - [#417](https://github.com/WhlteAdmln/bot-obormot/issues/417) The LLM gets the addresses of text links, the origin of forwarded messages and the text of rich messages, such as a forwarded answer of another AI bot.
 - [#416](https://github.com/WhlteAdmln/bot-obormot/issues/416) `/admin_add` and `/ban` without an ID show a button that chooses the user from the chats of the administrator, and the reply names the chosen user.
 - [#415](https://github.com/WhlteAdmln/bot-obormot/issues/415) At every start the bot sets its Telegram description and short description from the enabled capabilities, unless the owner wrote another text in BotFather.

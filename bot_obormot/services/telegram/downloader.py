@@ -26,6 +26,7 @@ from bot_obormot.services.telegram.texts import (
 )
 
 _FILE_TOO_BIG_DESCRIPTION = "file is too big"
+_DOWNLOAD_FAILED = "Could not download file from Telegram"
 
 # Preserve the previous logger name to avoid changing log routing.
 logger = logging.getLogger("bot_obormot.services.media")
@@ -71,13 +72,18 @@ class TelegramDownloader:
                 raise TelegramFileTooBigError(msg) from error
 
             logger.exception("Telegram rejected file download")
-            msg = "Could not download file from Telegram"
-            raise TelegramError(msg) from error
+            raise TelegramError(_DOWNLOAD_FAILED) from error
 
         except (TelegramAPIError, aiohttp.ClientError, TimeoutError) as error:
             logger.exception("Failed to download file from Telegram")
-            msg = "Could not download file from Telegram"
-            raise TelegramError(msg) from error
+            raise TelegramError(_DOWNLOAD_FAILED) from error
+
+        except OSError as error:
+            logger.exception(
+                "Could not read the file of the local Bot API server at %s",
+                error.filename,
+            )
+            raise TelegramError(_DOWNLOAD_FAILED) from error
 
         if len(data) > MAX_MEDIA_SIZE:
             msg = TELEGRAM_FILE_TOO_LARGE

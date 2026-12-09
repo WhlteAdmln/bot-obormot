@@ -10,6 +10,7 @@ from pathlib import Path
 
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import PRODUCTION, TelegramAPIServer
 
 from bot_obormot.app.lifecycle import run_application
 from bot_obormot.app.logging_setup import configure_logging
@@ -59,11 +60,20 @@ def log_deprecated_settings(environ: Mapping[str, str]) -> None:
         logger.warning(warning)
 
 
+def _telegram_server(settings: Settings) -> TelegramAPIServer:
+    """Return the cloud Bot API or the configured Bot API server."""
+    if not settings.TELEGRAM_API_URL:
+        return PRODUCTION
+    return TelegramAPIServer.from_base(
+        settings.TELEGRAM_API_URL, is_local=settings.TELEGRAM_API_LOCAL
+    )
+
+
 def create_bot(settings: Settings) -> Bot:
     """Create a Telegram Bot that waits out flood control after validating its token."""
     if not is_valid_bot_token(settings.BOT_TOKEN):
         raise ConfigError(["BOT_TOKEN has an invalid format. Check .env"])
-    session = AiohttpSession()
+    session = AiohttpSession(api=_telegram_server(settings))
     session.middleware(FloodControlMiddleware())
     return Bot(token=settings.BOT_TOKEN, session=session)
 

@@ -20,6 +20,8 @@ class Settings:
     SUPERVISOR_ID: int = 1
     ALLOWED_USERS: set[int] = field(default_factory=set)
     ALLOW_ALL_USERS: bool = False
+    TELEGRAM_API_URL: str = ""
+    TELEGRAM_API_LOCAL: bool = False
     LLM_BASE_URL: str = "http://127.0.0.1:8080/v1"
     LLM_API_KEY: str = "not-needed"
     LLM_MODEL: str = "local-model"

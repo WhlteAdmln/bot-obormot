@@ -616,6 +616,127 @@ def test_check_document_backend_passes_offline(
     assert result.status == expected_status, "the offline check did not pass"
 
 
+def test_check_telegram_server_explains_the_cloud_bot_api() -> None:
+    settings = Settings(BOT_TOKEN="314159265:" + "Pi-q" * 9)
+    expected = "Not configured; the bot uses the cloud Bot API."
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert result.message == expected, "an empty server URL was not explained"
+
+
+def test_check_telegram_server_requests_get_me_with_the_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def fake_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+        _ = headers, timeout
+        calls.append(url)
+        return 200
+
+    monkeypatch.setattr(doctor, "fetch_status", fake_status)
+    token = "271828182:" + "eUler_7" * 5
+    settings = Settings(BOT_TOKEN=token, TELEGRAM_API_URL="http://bot-api.lan:8081")
+    expected_calls = [f"http://bot-api.lan:8081/bot{token}/getMe"]
+    doctor.check_telegram_server(settings, offline=False)
+    assert calls == expected_calls, "getMe was not requested through the server"
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"), [(200, "OK"), (401, "FAIL"), (404, "FAIL"), (502, "FAIL")]
+)
+def test_check_telegram_server_judges_the_server_by_its_get_me_status(
+    monkeypatch: pytest.MonkeyPatch, status: int, expected: str
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: status)
+    settings = Settings(
+        BOT_TOKEN="141421356:" + "Sqrt2-" * 6,
+        TELEGRAM_API_URL="https://tg.example:8443",
+    )
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert result.status == expected, f"HTTP {status} from getMe was misjudged"
+
+
+def test_check_telegram_server_names_the_rejected_method(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 401)
+    settings = Settings(
+        BOT_TOKEN="173205080:" + "Sqrt3_" * 6, TELEGRAM_API_URL="http://bot-api:8081"
+    )
+    expected = "http://bot-api:8081 rejected getMe with HTTP 401."
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert result.message == expected, "the rejected getMe is not reported"
+
+
+def test_check_telegram_server_fails_when_unreachable() -> None:
+    with StatusServer(HTTPStatus.OK) as server:
+        url = server.url
+    settings = Settings(BOT_TOKEN="223606797:" + "Sqrt5-" * 6, TELEGRAM_API_URL=url)
+    expected_status = "FAIL"
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert result.status == expected_status, "an unreachable server was accepted"
+
+
+@pytest.mark.parametrize("status", [200, 401])
+def test_check_telegram_server_hides_the_token(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: status)
+    token = "264575131:" + "Sqrt7_" * 6
+    settings = Settings(BOT_TOKEN=token, TELEGRAM_API_URL="http://bot-api.lan:8081")
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert token not in result.message, "the token leaked into the report"
+
+
+def test_check_telegram_server_hides_the_token_when_unreachable() -> None:
+    with StatusServer(HTTPStatus.OK) as server:
+        url = server.url
+    token = "282842712:" + "Sqrt8-" * 6
+    settings = Settings(BOT_TOKEN=token, TELEGRAM_API_URL=url)
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert token not in result.message, "the token leaked into the report"
+
+
+def test_check_telegram_server_fails_for_an_invalid_port() -> None:
+    settings = Settings(
+        BOT_TOKEN="300000000:" + "Port-z" * 6, TELEGRAM_API_URL="http://bot-api:99999"
+    )
+    expected_status = "FAIL"
+    result = doctor.check_telegram_server(settings, offline=False)
+    assert result.status == expected_status, "an invalid port was accepted"
+
+
+def test_check_telegram_server_passes_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(doctor, "fetch_status", lambda *_args: 500)
+    settings = Settings(
+        BOT_TOKEN="111111111:" + "Off-ln" * 6, TELEGRAM_API_URL="http://bot-api:8081"
+    )
+    expected_status = "OK"
+    result = doctor.check_telegram_server(settings, offline=True)
+    assert result.status == expected_status, "the offline check did not pass"
+
+
+def test_check_telegram_server_makes_no_request_offline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def fake_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+        _ = headers, timeout
+        calls.append(url)
+        return 200
+
+    monkeypatch.setattr(doctor, "fetch_status", fake_status)
+    settings = Settings(
+        BOT_TOKEN="222222222:" + "No-net" * 6, TELEGRAM_API_URL="http://bot-api:8081"
+    )
+    expected_empty: list[str] = []
+    doctor.check_telegram_server(settings, offline=True)
+    assert calls == expected_empty, "the offline check made a request"
+
+
 def test_fetch_status_rejects_other_schemes() -> None:
     expected = "Only http and https URLs are supported."
     with pytest.raises(ValueError, match="https") as caught:
@@ -680,6 +801,7 @@ def test_collect_runs_every_check_in_order(
         "ffmpeg",
         "Animated stickers",
         "Database",
+        "Telegram Bot API server",
         "LLM server",
         "Transcription backend",
         "Document backend",
@@ -747,7 +869,14 @@ def test_collect_fails_the_settings_check_for_invalid_settings(tmp_path: Path) -
 
 
 @pytest.mark.parametrize(
-    "name", ["Database", "LLM server", "Transcription backend", "Document backend"]
+    "name",
+    [
+        "Database",
+        "Telegram Bot API server",
+        "LLM server",
+        "Transcription backend",
+        "Document backend",
+    ],
 )
 def test_collect_warns_on_dependent_checks_for_invalid_settings(
     tmp_path: Path, name: str
@@ -760,7 +889,14 @@ def test_collect_warns_on_dependent_checks_for_invalid_settings(
 
 
 @pytest.mark.parametrize(
-    "name", ["Database", "LLM server", "Transcription backend", "Document backend"]
+    "name",
+    [
+        "Database",
+        "Telegram Bot API server",
+        "LLM server",
+        "Transcription backend",
+        "Document backend",
+    ],
 )
 def test_collect_explains_skipped_checks_for_invalid_settings(
     tmp_path: Path, name: str

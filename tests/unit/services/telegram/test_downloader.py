@@ -4,6 +4,7 @@
 """Tests for telegram downloader."""
 
 import asyncio
+import logging
 
 import aiohttp
 import pytest
@@ -161,6 +162,42 @@ async def test_translates_a_network_failure_of_the_download(error: Exception) ->
     bot = FakeDownloadBot(file_size=7, download_error=error)
     expected = ("telegram_error", "Could not download file from Telegram")
     assert await _failure(bot, "slow-link") == expected, "the failure is not translated"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError(
+            2,
+            "No such file or directory",
+            "/var/lib/telegram-bot-api/files/documents/file_3.pdf",
+        ),
+        PermissionError(13, "Permission denied", "/srv/bot-api/videos/file_0.mp4"),
+    ],
+    ids=["missing", "denied"],
+)
+async def test_translates_an_unreadable_file_of_a_local_server(
+    error: Exception,
+) -> None:
+    bot = FakeDownloadBot(file_size=11, download_error=error)
+    expected = ("telegram_error", "Could not download file from Telegram")
+    assert await _failure(bot, "local-disk") == expected, (
+        "the failure is not translated"
+    )
+
+
+@pytest.mark.asyncio
+async def test_logs_the_path_of_an_unreadable_file_of_a_local_server(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    path = "/var/lib/telegram-bot-api/files/documents/отчёт 1.pdf"
+    error = FileNotFoundError(2, "No such file or directory", path)
+    bot = FakeDownloadBot(file_size=5, download_error=error)
+    with caplog.at_level(logging.ERROR, logger="bot_obormot.services.media"):
+        await _failure(bot, "lost-on-disk")
+    logged = any(path in record.getMessage() for record in caplog.records)
+    assert logged, "the unreadable path was not logged"
 
 
 @pytest.mark.asyncio

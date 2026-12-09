@@ -95,6 +95,19 @@ class _SettingsLoader:
             default=self.defaults.LLM_SHOW_REASONING,
         )
 
+    def _read_telegram_api_local(self) -> bool:
+        """Return whether the Bot API server is local, which needs its URL."""
+        local = self.reader.read_bool(
+            "TELEGRAM_API_LOCAL",
+            default=self.defaults.TELEGRAM_API_LOCAL,
+        )
+        if local and not self.reader.read_str("TELEGRAM_API_URL", "", strip=True):
+            self.reader.errors.append(
+                "TELEGRAM_API_LOCAL=true requires TELEGRAM_API_URL"
+            )
+            return self.defaults.TELEGRAM_API_LOCAL
+        return local
+
     def load(self) -> Settings:
         """Build settings and raise one error containing all invalid values."""
         defaults = self.defaults
@@ -118,6 +131,12 @@ class _SettingsLoader:
                 "ALLOW_ALL_USERS",
                 default=defaults.ALLOW_ALL_USERS,
             ),
+            TELEGRAM_API_URL=self.reader.read_url(
+                "TELEGRAM_API_URL",
+                defaults.TELEGRAM_API_URL,
+                strip=True,
+            ),
+            TELEGRAM_API_LOCAL=self._read_telegram_api_local(),
             LLM_BASE_URL=self.reader.read_url(
                 "LLM_BASE_URL",
                 defaults.LLM_BASE_URL,

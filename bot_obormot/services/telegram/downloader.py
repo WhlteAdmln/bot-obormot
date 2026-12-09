@@ -79,6 +79,14 @@ class TelegramDownloader:
             msg = "Could not download file from Telegram"
             raise TelegramError(msg) from error
 
+        except OSError as error:
+            logger.exception(
+                "Could not read the file of the local Bot API server at %s",
+                error.filename,
+            )
+            msg = "Could not download file from Telegram"
+            raise TelegramError(msg) from error
+
         if len(data) > MAX_MEDIA_SIZE:
             msg = TELEGRAM_FILE_TOO_LARGE
             raise MediaError(msg)

@@ -17,6 +17,8 @@ def _full_environ() -> dict[str, str]:
         "SUPERVISOR_ID": "42",
         "ALLOWED_USERS": "30",
         "ALLOW_ALL_USERS": "yes",
+        "TELEGRAM_API_URL": " http://bot-api.lan:8081/ ",
+        "TELEGRAM_API_LOCAL": "on",
         "LLM_BASE_URL": "http://llm.test/v1///",
         "LLM_TEMPERATURE": "0.2",
         "LLM_TOP_P": "1",
@@ -59,6 +61,8 @@ def _write_prompt(prompt_file: Path, content: bytes | None) -> None:
         ("SUPERVISOR_ID", 42),
         ("ALLOWED_USERS", {30}),
         ("ALLOW_ALL_USERS", True),
+        ("TELEGRAM_API_URL", "http://bot-api.lan:8081"),
+        ("TELEGRAM_API_LOCAL", True),
         ("LLM_BASE_URL", "http://llm.test/v1"),
         ("LLM_TEMPERATURE", 0.2),
         ("LLM_TOP_P", 1.0),
@@ -100,6 +104,46 @@ def test_load_settings_disables_the_backends_when_no_url_is_configured(
     settings = load_settings(environ)
     actual = getattr(settings, attribute)
     assert actual == expected, f"{attribute} is not the disabled default"
+
+
+@pytest.mark.parametrize(
+    ("attribute", "expected"),
+    [("TELEGRAM_API_URL", ""), ("TELEGRAM_API_LOCAL", False)],
+)
+def test_load_settings_uses_the_cloud_bot_api_when_no_server_is_configured(
+    attribute: str, expected: object
+) -> None:
+    environ = {"SUPERVISOR_ID": "3"}
+    settings = load_settings(environ)
+    actual = getattr(settings, attribute)
+    assert actual == expected, f"{attribute} is not the cloud Bot API default"
+
+
+def test_load_settings_rejects_a_local_server_without_its_url() -> None:
+    environ = {"SUPERVISOR_ID": "4", "TELEGRAM_API_LOCAL": "true"}
+    setting_name = "TELEGRAM_API_URL"
+
+    with pytest.raises(ConfigError) as error:
+        load_settings(environ)
+
+    named = any(setting_name in message for message in error.value.errors)
+    assert named, "no error names the missing server URL"
+
+
+def test_load_settings_reports_one_error_for_an_invalid_url_of_a_local_server() -> None:
+    environ = {
+        "SUPERVISOR_ID": "6",
+        "TELEGRAM_API_URL": "tg-api.internal:8081",
+        "TELEGRAM_API_LOCAL": "yes",
+    }
+    expected_count = 1
+
+    with pytest.raises(ConfigError) as error:
+        load_settings(environ)
+
+    assert len(error.value.errors) == expected_count, (
+        "the invalid URL was reported twice"
+    )
 
 
 @pytest.mark.parametrize(
@@ -217,6 +261,8 @@ def test_load_settings_prefers_a_set_new_name_over_the_deprecated_one(
         ("SUPERVISOR_ID", "invalid"),
         ("ALLOWED_USERS", "0"),
         ("ALLOW_ALL_USERS", "maybe"),
+        ("TELEGRAM_API_URL", "bot-api.lan:8081"),
+        ("TELEGRAM_API_LOCAL", "пожалуй"),
         ("LLM_TEMPERATURE", "-0.1"),
         ("LLM_TOP_P", "1.1"),
         ("LLM_MAX_TOKENS", "invalid"),

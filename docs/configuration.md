@@ -27,6 +27,8 @@ Required settings are `BOT_TOKEN` and `SUPERVISOR_ID`. Every other setting has a
 | `SUPERVISOR_ID` | none | Numeric Telegram ID of the owner. Required. The supervisor is always allowed and manages the administrators with `/admin_add` and `/admin_remove`; they are stored in SQLite. |
 | `ALLOWED_USERS` | empty | Comma-separated positive IDs of a static allowlist. An empty value does not make the bot public. |
 | `ALLOW_ALL_USERS` | `false` | Set to `true` only to allow every user who is not blocked. |
+| `TELEGRAM_API_URL` | empty | Base URL of a self-hosted Telegram Bot API server, such as `http://telegram-bot-api:8081`. Empty means the cloud Bot API at `https://api.telegram.org`. `bot-obormot doctor` checks that the server answers `getMe` for the bot. |
+| `TELEGRAM_API_LOCAL` | `false` | Set to `true` when the server runs with `--local`; it requires `TELEGRAM_API_URL`. The server then returns the absolute path of a file instead of sending it, so the bot must read the files directory of the server at the same path. A file the bot cannot read is logged with its path, and the user gets the Telegram download error. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL`; any other value is a configuration error. Audit records of administrator actions are written at every level. |
 | `DATABASE_PATH` | `data/bot.db` | SQLite database path, relative to the home directory. The Docker image sets it to `/data/bot.db`. With Compose, the `environment` of `compose.yaml` sets the same value and wins over `env_file`, so the value in `.env` has no effect. With `docker run --env-file .env`, the value in `.env` wins over the image, and the `data/bot.db` of the template becomes `/data/data/bot.db`. |
 

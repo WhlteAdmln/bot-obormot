@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import PRODUCTION, TelegramAPIServer
 from aiogram.exceptions import TelegramNetworkError
 from aiogram.methods import GetMe, GetMyDescription, GetMyShortDescription
 
@@ -736,6 +737,37 @@ def test_create_bot_returns_bot_with_the_configured_token(
     bot = bootstrap.create_bot(settings)
 
     assert bot.token == token, f"the bot got another token; created {created_tokens}"
+
+
+def test_create_bot_uses_the_cloud_bot_api_without_a_server(
+    created_tokens: list[str],
+) -> None:
+    settings = make_settings(BOT_TOKEN="246813579:" + "Cl0ud-x" * 5)
+
+    bot = bootstrap.create_bot(settings)
+
+    assert bot.session.api == PRODUCTION, (
+        f"the bot does not use the cloud Bot API; created {created_tokens}"
+    )
+
+
+def test_create_bot_uses_the_configured_bot_api_server(
+    created_tokens: list[str],
+) -> None:
+    settings = make_settings(
+        BOT_TOKEN="135792468:" + "L0cal-y" * 5,
+        TELEGRAM_API_URL="http://telegram-bot-api:8081",
+        TELEGRAM_API_LOCAL=True,
+    )
+    expected = TelegramAPIServer.from_base(
+        "http://telegram-bot-api:8081", is_local=True
+    )
+
+    bot = bootstrap.create_bot(settings)
+
+    assert bot.session.api == expected, (
+        f"the bot does not use the configured server; created {created_tokens}"
+    )
 
 
 def test_create_bot_creates_exactly_one_bot_for_valid_token(

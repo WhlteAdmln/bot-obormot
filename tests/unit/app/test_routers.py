@@ -5,9 +5,10 @@
 
 import asyncio
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
-from aiogram import Bot, Dispatcher
+from aiogram import Bot, Dispatcher, Router
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramNetworkError
 from aiogram.fsm.storage.memory import MemoryStorage
@@ -26,8 +27,11 @@ from aiogram.types import (
     User,
 )
 
+from bot_obormot.app import routers as app_routers
 from bot_obormot.app.routers import configure_dispatcher
+from bot_obormot.handlers.chat.handler import ChatRuntime
 from bot_obormot.services.capabilities import Capabilities, detect_capabilities
+from bot_obormot.services.telegram.limit import FileLimit
 from tests.support.chat_handler import RecordingAggregator
 from tests.support.dispatcher import SETTINGS, USER_ID, AccessDatabase
 from tests.support.settings import make_settings
@@ -68,6 +72,35 @@ def fixture_dispatcher(aggregator: RecordingAggregator) -> Dispatcher:
         SETTINGS,
         message_aggregator=aggregator,
     )
+
+
+@pytest.fixture(name="chat_runtimes")
+def fixture_chat_runtimes(monkeypatch: pytest.MonkeyPatch) -> list[ChatRuntime]:
+    """Record the runtime that the configured dispatcher gives the chat router."""
+    runtimes: list[ChatRuntime] = []
+
+    def create_router(runtime: ChatRuntime) -> Router:
+        runtimes.append(runtime)
+        return Router()
+
+    monkeypatch.setattr(
+        app_routers, "chat", SimpleNamespace(create_router=create_router)
+    )
+    return runtimes
+
+
+def test_configure_dispatcher_gives_the_chat_the_configured_file_limit(
+    chat_runtimes: list[ChatRuntime],
+) -> None:
+    settings = make_settings(
+        TELEGRAM_API_URL="http://172.18.0.5:8081",
+        TELEGRAM_API_LOCAL=True,
+        TELEGRAM_MAX_FILE_MB=640,
+    )
+    configure_dispatcher(Dispatcher(storage=MemoryStorage()), settings)
+    expected = [FileLimit(640)]
+    actual = [runtime.limit for runtime in chat_runtimes]
+    assert actual == expected, "the chat did not get the configured file limit"
 
 
 def test_configured_dispatcher_receives_stopped_generations(

@@ -22,6 +22,7 @@ class Settings:
     ALLOW_ALL_USERS: bool = False
     TELEGRAM_API_URL: str = ""
     TELEGRAM_API_LOCAL: bool = False
+    TELEGRAM_MAX_FILE_MB: int = 20
     LLM_BASE_URL: str = "http://127.0.0.1:8080/v1"
     LLM_API_KEY: str = "not-needed"
     LLM_MODEL: str = "local-model"

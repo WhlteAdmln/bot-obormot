@@ -20,10 +20,12 @@ from bot_obormot.services.chat.input.prepare import (
 if TYPE_CHECKING:
     from aiogram.types import Message
 
+    from bot_obormot.services.telegram.limit import FileLimit
 
-def inspect_message(message: Message) -> MessageInfo:
-    """Public message inspection function with the original signature."""
-    return _inspect_message(message)
+
+def inspect_message(message: Message, *, limit: FileLimit) -> MessageInfo:
+    """Public message inspection function without the content getter seams."""
+    return _inspect_message(message, limit=limit)
 
 
 __all__ = [

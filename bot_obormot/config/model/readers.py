@@ -91,6 +91,7 @@ class EnvironmentReader:
         default: int,
         *,
         minimum: int = 1,
+        maximum: int | None = None,
         required: bool = False,
     ) -> int:
         """Return an integer value or the default after recording an error."""
@@ -100,6 +101,7 @@ class EnvironmentReader:
                 name,
                 raw_default,
                 minimum,
+                maximum=maximum,
                 environ=self.environ,
             )
         except ValueError as error:

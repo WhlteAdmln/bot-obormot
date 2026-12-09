@@ -4,7 +4,7 @@
 """User-facing Telegram texts: errors, command menu and bot descriptions."""
 
 TELEGRAM_FILE_SIZE_UNKNOWN = "Не удалось определить размер файла."
-TELEGRAM_FILE_TOO_LARGE = "Файл слишком большой (максимум 20 МБ)."
+TELEGRAM_FILE_TOO_LARGE = "Файл слишком большой (максимум {megabytes} МБ)."
 START_COMMAND_DESCRIPTION = "Показать справку"
 HISTORY_COMMAND_DESCRIPTION = "Показать лимит истории"
 HISTORY_LIMIT_COMMAND_DESCRIPTION = "Изменить лимит истории"

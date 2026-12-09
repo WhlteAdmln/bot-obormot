@@ -336,6 +336,16 @@ def test_get_int_rejects_a_value_below_the_minimum() -> None:
     assert expected_text in str(excinfo.value), "the error does not name the minimum"
 
 
+def test_get_int_rejects_a_value_above_the_maximum() -> None:
+    environ = {"PARTS": "2001"}
+    expected_text = "at most 2000"
+
+    with pytest.raises(ValueError, match=re.escape(expected_text)) as excinfo:
+        env_readers.get_int("PARTS", "20", maximum=2000, environ=environ)
+
+    assert expected_text in str(excinfo.value), "the error does not name the maximum"
+
+
 def test_parse_ids_rejects_a_non_positive_identifier() -> None:
     environ = {"IDS": "0"}
     expected_text = "must be positive"

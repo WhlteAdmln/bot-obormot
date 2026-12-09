@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from bot_obormot.services.audio import get_audio_info
@@ -16,6 +17,8 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from aiogram.types import Document, Message
+
+    from bot_obormot.services.telegram.limit import FileLimit
 
 
 _IMAGE_EXTENSIONS = (
@@ -39,12 +42,13 @@ def _is_image_document(document: Document) -> bool:
 def inspect_message(
     message: Message,
     *,
+    limit: FileLimit,
     media_info_getter: Callable[[Message], tuple[str | None, str | None]] | None = None,
     audio_info_getter: Callable[[Message], tuple[str | None, str | None]] | None = None,
 ) -> MessageInfo:
-    """Detect the content types of an incoming message."""
+    """Detect the content types of an incoming message within the file limit."""
     if media_info_getter is None:
-        media_info_getter = get_media_info
+        media_info_getter = partial(get_media_info, limit=limit)
 
     if audio_info_getter is None:
         audio_info_getter = get_audio_info

@@ -124,6 +124,26 @@ def test_records_an_error_for_an_invalid_integer() -> None:
     assert len(reader.errors) == expected_count, "the invalid integer is not recorded"
 
 
+def test_records_an_error_for_an_integer_above_the_maximum() -> None:
+    environ = {"TELEGRAM_MAX_FILE_MB": "4096"}
+    reader = EnvironmentReader(environ)
+
+    reader.read_int("TELEGRAM_MAX_FILE_MB", 20, maximum=2000)
+
+    expected_count = 1
+    assert len(reader.errors) == expected_count, "the large integer is not recorded"
+
+
+def test_returns_the_default_for_an_integer_above_the_maximum() -> None:
+    environ = {"LLM_MAX_TOKENS": "90001"}
+    reader = EnvironmentReader(environ)
+    default = 2048
+
+    value = reader.read_int("LLM_MAX_TOKENS", default, maximum=8192)
+
+    assert value == default, "a large integer does not fall back to the default"
+
+
 def test_returns_none_for_an_invalid_optional_integer() -> None:
     environ = {"LLM_CONTEXT_SIZE": "4k"}
     reader = EnvironmentReader(environ)

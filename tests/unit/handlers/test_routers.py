@@ -20,7 +20,7 @@ from bot_obormot.services.chat.aggregation import MessageAggregator
 from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
 from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.media import MediaSlots
-from bot_obormot.services.telegram import TelegramDownloader
+from bot_obormot.services.telegram.limit import FileLimit
 from bot_obormot.settings import Settings
 
 
@@ -30,7 +30,7 @@ def _create_chat_router() -> Router:
         message_aggregator=MessageAggregator(),
         media_groups=MediaGroupCollector(),
         user_locks=UserLocks(),
-        downloader=TelegramDownloader(),
+        limit=FileLimit(20),
         media_slots=MediaSlots(),
         settings=Settings(),
     )

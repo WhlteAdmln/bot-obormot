@@ -31,7 +31,7 @@ from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.database import Database
 from bot_obormot.services.llm.client import LLMClient
 from bot_obormot.services.media import MediaSlots
-from bot_obormot.services.telegram import TelegramDownloader
+from bot_obormot.services.telegram.limit import FileLimit
 from bot_obormot.settings import Settings, get_settings
 
 
@@ -65,7 +65,7 @@ def configure_dispatcher(
         message_aggregator=message_aggregator,
         media_groups=MediaGroupCollector(),
         user_locks=user_locks,
-        downloader=TelegramDownloader(),
+        limit=FileLimit(settings.TELEGRAM_MAX_FILE_MB),
         media_slots=MediaSlots(),
         settings=settings,
     )

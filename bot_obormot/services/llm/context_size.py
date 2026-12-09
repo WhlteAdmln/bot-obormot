@@ -56,7 +56,7 @@ def _positive_int(value: object) -> int | None:
     return value
 
 
-def _extract_context_size(data: dict[str, object]) -> int | None:
+def extract_context_size(data: dict[str, object]) -> int | None:
     """Extract known context fields from the server response."""
     for field in _CONTEXT_FIELDS:
         value = _positive_int(data.get(field))
@@ -66,14 +66,15 @@ def _extract_context_size(data: dict[str, object]) -> int | None:
     for nested_name in "default_generation_settings", "metadata", "meta", "config":
         nested = data.get(nested_name)
         if isinstance(nested, dict):
-            value = _extract_context_size(nested)
+            value = extract_context_size(nested)
             if value is not None:
                 return value
 
     return None
 
 
-def _models_payload_context(data: dict[str, object], model_name: str) -> int | None:
+def models_context_size(data: dict[str, object], model_name: str) -> int | None:
+    """Extract the context size of the configured model from a /models payload."""
     models = data.get("data") or data.get("models")
     if not isinstance(models, list) or not models:
         return None
@@ -88,7 +89,7 @@ def _models_payload_context(data: dict[str, object], model_name: str) -> int | N
     )
     if model is None and len(models) == 1 and isinstance(models[0], dict):
         model = models[0]
-    return _extract_context_size(model) if isinstance(model, dict) else None
+    return extract_context_size(model) if isinstance(model, dict) else None
 
 
 async def _context_size_from_props(
@@ -115,7 +116,7 @@ async def _context_size_from_props(
             )
             return None
         data = await _read_json(response)
-        context_size = _extract_context_size(data or {})
+        context_size = extract_context_size(data or {})
         if context_size is not None:
             logger.debug(
                 "LLM context size detected via /props: %s",
@@ -140,7 +141,7 @@ async def _context_size_from_models(
             )
             return None
         data = await _read_json(response)
-        context_size = _models_payload_context(data or {}, settings.LLM_MODEL)
+        context_size = models_context_size(data or {}, settings.LLM_MODEL)
         if context_size is not None:
             logger.debug(
                 "LLM context size detected via /models: %s",

@@ -3,6 +3,7 @@
 
 """HTTP probes of the diagnostics that never follow redirects or show credentials."""
 
+import json
 import urllib.error
 import urllib.request
 from collections.abc import Mapping
@@ -47,12 +48,24 @@ def _open_status(request: urllib.request.Request, timeout: float) -> int:
         return int(response.status)
 
 
-def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
-    """Return the HTTP status of a GET request; raise OSError when unreachable."""
+def _open_json(request: urllib.request.Request, timeout: float) -> object:
+    """Open the request without following redirects and decode its JSON body."""
+    opener = urllib.request.build_opener(_NoRedirectHandler)
+    with opener.open(request, timeout=timeout) as response:
+        return json.loads(response.read())
+
+
+def _get_request(url: str, headers: Mapping[str, str]) -> urllib.request.Request:
+    """Build a GET request; raise ValueError unless the URL is http or https."""
     _require_http(urlsplit(url).scheme)
-    request = urllib.request.Request(  # noqa: S310 - scheme checked above.
+    return urllib.request.Request(  # noqa: S310 - scheme checked above.
         url, headers=dict(headers), method="GET"
     )
+
+
+def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+    """Return the HTTP status of a GET request; raise OSError when unreachable."""
+    request = _get_request(url, headers)
     try:
         return _open_status(request, timeout)
     except urllib.error.HTTPError as error:
@@ -61,6 +74,24 @@ def fetch_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
     except urllib.error.URLError as error:
         message = str(error.reason)
         raise OSError(message) from error
+
+
+def fetch_json(url: str, headers: Mapping[str, str], timeout: float) -> object:
+    """Return the JSON body of a successful GET request; raise OSError when unreachable.
+
+    An HTTP error or a body that is not JSON gives None.
+    """
+    request = _get_request(url, headers)
+    try:
+        return _open_json(request, timeout)
+    except urllib.error.HTTPError as error:
+        error.close()
+        return None
+    except urllib.error.URLError as error:
+        message = str(error.reason)
+        raise OSError(message) from error
+    except ValueError:
+        return None
 
 
 def status_check(

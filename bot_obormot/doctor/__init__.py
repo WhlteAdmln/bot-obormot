@@ -17,10 +17,12 @@ from bot_obormot.doctor.installation import (
 )
 from bot_obormot.doctor.result import FAIL_STATUS, OK_STATUS, DiagnosticCheck
 from bot_obormot.doctor.servers import (
+    CONTEXT_SIZE,
     DOCUMENT_BACKEND,
     LLM_SERVER,
     TELEGRAM_SERVER,
     TRANSCRIPTION_BACKEND,
+    check_context_size,
     check_document_backend,
     check_llm_server,
     check_telegram_server,
@@ -61,6 +63,7 @@ def collect_doctor_checks(
                 "Database",
                 TELEGRAM_SERVER,
                 LLM_SERVER,
+                CONTEXT_SIZE,
                 TRANSCRIPTION_BACKEND,
                 DOCUMENT_BACKEND,
             )
@@ -72,6 +75,7 @@ def collect_doctor_checks(
             check_database_path(settings),
             check_telegram_server(settings, offline=offline),
             check_llm_server(settings, offline=offline),
+            check_context_size(settings, offline=offline),
             check_transcription_backend(settings, offline=offline),
             check_document_backend(settings, offline=offline),
         )

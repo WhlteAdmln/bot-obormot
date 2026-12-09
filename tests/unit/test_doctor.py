@@ -28,6 +28,7 @@ def test_collect_runs_every_check_in_order(
         "Database",
         "Telegram Bot API server",
         "LLM server",
+        "LLM context size",
         "Transcription backend",
         "Document backend",
     ]
@@ -93,6 +94,7 @@ def test_collect_fails_the_settings_check_for_invalid_settings(tmp_path: Path) -
         "Database",
         "Telegram Bot API server",
         "LLM server",
+        "LLM context size",
         "Transcription backend",
         "Document backend",
     ],
@@ -113,6 +115,7 @@ def test_collect_warns_on_dependent_checks_for_invalid_settings(
         "Database",
         "Telegram Bot API server",
         "LLM server",
+        "LLM context size",
         "Transcription backend",
         "Document backend",
     ],

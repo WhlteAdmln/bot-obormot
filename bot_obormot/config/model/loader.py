@@ -5,12 +5,23 @@
 
 from collections.abc import Mapping
 from pathlib import Path
+from typing import TypedDict
 
 from bot_obormot.config.model.deprecated import effective_setting_name
 from bot_obormot.config.model.readers import EnvironmentReader
 from bot_obormot.config.model.schema import Settings
 from bot_obormot.config.prompts import load_system_prompt_file
 from bot_obormot.env_readers import get_home_dir, resolve_home_path
+
+_LOCAL_SERVER_FILE_MB = 2000
+
+
+class _TelegramSettings(TypedDict):
+    """The Bot API server settings, read together since the file limit needs both."""
+
+    TELEGRAM_API_URL: str
+    TELEGRAM_API_LOCAL: bool
+    TELEGRAM_MAX_FILE_MB: int
 
 
 class ConfigError(ValueError):
@@ -116,6 +127,31 @@ class _SettingsLoader:
             return self.defaults.TELEGRAM_API_LOCAL
         return local
 
+    def _read_telegram_max_file_mb(self, *, local: bool) -> int:
+        """Return the download limit in MiB; above the cloud limit it needs --local."""
+        cloud = self.defaults.TELEGRAM_MAX_FILE_MB
+        value = self.reader.read_int(
+            "TELEGRAM_MAX_FILE_MB",
+            cloud,
+            maximum=_LOCAL_SERVER_FILE_MB,
+        )
+        if value > cloud and not local:
+            self.reader.errors.append(
+                f"TELEGRAM_MAX_FILE_MB above {cloud} requires TELEGRAM_API_LOCAL=true"
+            )
+            return cloud
+        return value
+
+    def _read_telegram(self) -> _TelegramSettings:
+        """Return the Bot API server settings and the file limit they allow."""
+        url = self._read_telegram_api_url()
+        local = self._read_telegram_api_local()
+        return _TelegramSettings(
+            TELEGRAM_API_URL=url,
+            TELEGRAM_API_LOCAL=local,
+            TELEGRAM_MAX_FILE_MB=self._read_telegram_max_file_mb(local=local),
+        )
+
     def load(self) -> Settings:
         """Build settings and raise one error containing all invalid values."""
         defaults = self.defaults
@@ -139,8 +175,7 @@ class _SettingsLoader:
                 "ALLOW_ALL_USERS",
                 default=defaults.ALLOW_ALL_USERS,
             ),
-            TELEGRAM_API_URL=self._read_telegram_api_url(),
-            TELEGRAM_API_LOCAL=self._read_telegram_api_local(),
+            **self._read_telegram(),
             LLM_BASE_URL=self.reader.read_url(
                 "LLM_BASE_URL",
                 defaults.LLM_BASE_URL,

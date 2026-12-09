@@ -116,7 +116,7 @@ All application errors derive from `AppError` in `bot_obormot/errors/`. Every co
 
 ### Telegram downloads and local media processing
 
-`bot_obormot/services/telegram/downloader.py` requires a known positive Telegram file size, limits each file to 20 MiB, writes through a size-limited buffer, and allows at most 3 simultaneous downloads. With a local Bot API server (`TELEGRAM_API_LOCAL=true`) aiogram reads the file from the absolute path that the server returns; a file that cannot be read is logged with its path and becomes a Telegram download error.
+`bot_obormot/services/telegram/downloader.py` requires a known positive Telegram file size, limits each file to `TELEGRAM_MAX_FILE_MB` (20 MiB by default), writes through a size-limited buffer, and allows at most 3 simultaneous downloads, so up to three files of the limit are held in memory at once. `bot_obormot/app/routers.py` builds the `FileLimit` of `bot_obormot/services/telegram/limit.py` once from the settings; `ChatRuntime` creates the downloader from it and gives the same limit to the video quality choice, and the size error names the limit. With a local Bot API server (`TELEGRAM_API_LOCAL=true`) aiogram reads the file from the absolute path that the server returns; a file that cannot be read is logged with its path and becomes a Telegram download error.
 
 For a Telegram video over the limit, `bot_obormot/services/media/detection.py` takes the largest of its other qualities (`Video.qualities`) whose known size fits the limit, preferring the `h264` codec, and logs it; without such a quality the size error stays. Animations, video notes and documents have no other qualities and keep the limit.
 

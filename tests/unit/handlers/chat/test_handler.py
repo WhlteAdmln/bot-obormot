@@ -24,7 +24,7 @@ from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollector
 from bot_obormot.services.chat.pipeline import ChatAnswer, Generation
 from bot_obormot.services.media import MediaSlots
-from bot_obormot.services.telegram import TelegramDownloader
+from bot_obormot.services.telegram.limit import FileLimit
 from bot_obormot.settings import Settings
 from tests.support.chat_handler import RecordingAggregator, RecordingUserLocks
 from tests.support.chat_streaming import FakeDraftBot, bad_request, single_answer
@@ -51,7 +51,7 @@ def _create_chat_handler_state() -> SimpleNamespace:
             message_aggregator=aggregator,
             media_groups=MediaGroupCollector(window=0.05),
             user_locks=user_locks,
-            downloader=TelegramDownloader(),
+            limit=FileLimit(20),
             media_slots=MediaSlots(),
             settings=make_settings(),
         ),
@@ -59,6 +59,8 @@ def _create_chat_handler_state() -> SimpleNamespace:
         database=object(),
         prepare_args=[],
         album_items=[],
+        album_limits=[],
+        inspected_limits=[],
         process_kwargs=[],
         fsm=FakeFSMContext(),
     )
@@ -73,8 +75,9 @@ def _patch_input_stubs(
     def log_incoming(_message: object) -> None:
         calls.append("log")
 
-    def inspect(_message: object) -> SimpleNamespace:
+    def inspect(_message: object, *, limit: FileLimit) -> SimpleNamespace:
         calls.append("inspect")
+        state.inspected_limits.append(limit)
         return SimpleNamespace(
             has_content=True,
             has_text=True,
@@ -102,9 +105,10 @@ def _patch_input_stubs(
         )
 
     async def prepare_album(
-        messages: tuple[Message, ...], **_kwargs: object
+        messages: tuple[Message, ...], *, limit: FileLimit, **_kwargs: object
     ) -> SimpleNamespace:
         state.album_items.append([message.message_id for message in messages])
+        state.album_limits.append(limit)
         return SimpleNamespace(
             user_content="prepared album content",
             saved_user_text="saved album text",
@@ -362,6 +366,16 @@ async def test_handler_passes_runtime_and_settings_to_prepare_message(
     await _answer_short(state, Message(text="подготовка"), "ответ о подготовке")
     received = [id(argument) for argument in state.prepare_args]
     assert received == expected, "prepare_message got other collaborators"
+
+
+@pytest.mark.asyncio
+async def test_handler_inspects_the_message_within_the_runtime_limit(
+    state: SimpleNamespace,
+) -> None:
+    await _answer_short(state, Message(text="лимит файла"), "ответ о лимите")
+    expected = [id(state.chat_runtime.limit)]
+    actual = [id(limit) for limit in state.inspected_limits]
+    assert actual == expected, "the message was inspected with another file limit"
 
 
 @pytest.mark.asyncio
@@ -882,6 +896,16 @@ async def test_handler_prepares_the_album_items_in_album_order(
 
 
 @pytest.mark.asyncio
+async def test_handler_prepares_the_album_within_the_runtime_limit(
+    state: SimpleNamespace,
+) -> None:
+    await _answer_album(state, [63, 62])
+    expected = [id(state.chat_runtime.limit)]
+    actual = [id(limit) for limit in state.album_limits]
+    assert actual == expected, "the album was prepared with another file limit"
+
+
+@pytest.mark.asyncio
 async def test_handler_replies_to_the_first_album_item(
     state: SimpleNamespace,
 ) -> None:
@@ -897,7 +921,7 @@ async def test_handler_answers_a_single_photo_without_collecting_it(
     state: SimpleNamespace,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def inspect(_message: object) -> SimpleNamespace:
+    def inspect(_message: object, **_kwargs: object) -> SimpleNamespace:
         return SimpleNamespace(
             has_content=True,
             has_text=False,

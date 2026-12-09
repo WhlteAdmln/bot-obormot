@@ -40,7 +40,7 @@ def test_reexports_the_public_functions(name: str) -> None:
 @pytest.mark.parametrize(
     ("function", "expected"),
     [
-        (inspect_message, ["message"]),
+        (inspect_message, ["message", "limit"]),
         (
             prepare_message,
             [

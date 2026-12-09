@@ -12,6 +12,7 @@ from aiogram.types import Video, VideoQuality
 from bot_obormot.services import media
 from bot_obormot.services.media import detection
 from bot_obormot.services.media.detection import get_media_info
+from bot_obormot.services.telegram.limit import FileLimit
 from tests.support.media import make_message
 
 
@@ -43,7 +44,9 @@ def test_get_media_info_prefers_photo_and_uses_largest_photo() -> None:
         photo=[SimpleNamespace(file_id="thumb-81"), SimpleNamespace(file_id="full-4k")],
     )
     expected = ("full-4k", "image")
-    assert media.get_media_info(message) == expected, "the largest photo was not used"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "the largest photo was not used"
+    )
 
 
 def test_get_media_info_classifies_an_animated_sticker_as_tgs() -> None:
@@ -56,7 +59,9 @@ def test_get_media_info_classifies_an_animated_sticker_as_tgs() -> None:
         ),
     )
     expected = ("tgs-id", "tgs")
-    assert media.get_media_info(message) == expected, "an animated sticker is not tgs"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "an animated sticker is not tgs"
+    )
 
 
 def test_get_media_info_classifies_a_video_sticker_as_webm() -> None:
@@ -69,7 +74,9 @@ def test_get_media_info_classifies_a_video_sticker_as_webm() -> None:
         ),
     )
     expected = ("webm-id", "webm")
-    assert media.get_media_info(message) == expected, "a video sticker is not webm"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a video sticker is not webm"
+    )
 
 
 def test_get_media_info_takes_an_animated_sticker_thumbnail_without_rlottie() -> None:
@@ -82,7 +89,7 @@ def test_get_media_info_takes_an_animated_sticker_thumbnail_without_rlottie() ->
         ),
     )
     expected = ("lottie-cat-thumb-52", "image")
-    actual = get_media_info(message, tgs_available=lambda: False)
+    actual = get_media_info(message, limit=FileLimit(20), tgs_available=lambda: False)
     assert actual == expected, "the thumbnail of an animated sticker was not taken"
 
 
@@ -96,7 +103,7 @@ def test_get_media_info_takes_the_thumbnail_of_a_video_sticker_without_ffmpeg() 
         ),
     )
     expected = ("webm-duck-thumb-18", "image")
-    actual = get_media_info(message, video_available=lambda: False)
+    actual = get_media_info(message, limit=FileLimit(20), video_available=lambda: False)
     assert actual == expected, "the thumbnail of a video sticker was not taken"
 
 
@@ -110,7 +117,7 @@ def test_get_media_info_keeps_an_animated_sticker_when_rlottie_is_installed() ->
         ),
     )
     expected = ("lottie-owl-7", "tgs")
-    actual = get_media_info(message, tgs_available=lambda: True)
+    actual = get_media_info(message, limit=FileLimit(20), tgs_available=lambda: True)
     assert actual == expected, "an animated sticker was replaced by its thumbnail"
 
 
@@ -124,7 +131,7 @@ def test_get_media_info_keeps_a_video_sticker_when_ffmpeg_is_installed() -> None
         ),
     )
     expected = ("webm-fox-305", "webm")
-    actual = get_media_info(message, video_available=lambda: True)
+    actual = get_media_info(message, limit=FileLimit(20), video_available=lambda: True)
     assert actual == expected, "a video sticker was replaced by its thumbnail"
 
 
@@ -138,7 +145,7 @@ def test_get_media_info_keeps_an_animated_sticker_without_a_thumbnail() -> None:
         ),
     )
     expected = ("lottie-bare-930", "tgs")
-    actual = get_media_info(message, tgs_available=lambda: False)
+    actual = get_media_info(message, limit=FileLimit(20), tgs_available=lambda: False)
     assert actual == expected, "an animated sticker without a thumbnail lost its file"
 
 
@@ -151,7 +158,9 @@ def test_get_media_info_classifies_a_gif_document_by_its_name() -> None:
         ),
     )
     expected = ("gif-id", "gif")
-    assert media.get_media_info(message) == expected, "a gif document is not gif"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a gif document is not gif"
+    )
 
 
 def test_get_media_info_classifies_video_documents_by_mime_type() -> None:
@@ -163,7 +172,9 @@ def test_get_media_info_classifies_video_documents_by_mime_type() -> None:
         ),
     )
     expected = ("video-id", "mp4")
-    assert media.get_media_info(message) == expected, "a video mime type is not mp4"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a video mime type is not mp4"
+    )
 
 
 def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
@@ -175,7 +186,9 @@ def test_get_media_info_classifies_a_gif_animation_as_gif() -> None:
         ),
     )
     expected = ("gif-animation-73", "gif")
-    assert media.get_media_info(message) == expected, "a gif animation is not gif"
+    assert media.get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a gif animation is not gif"
+    )
 
 
 @pytest.mark.parametrize(
@@ -314,18 +327,22 @@ def test_get_media_info_detects_message_media(
     message: SimpleNamespace,
     expected: tuple[str | None, str | None],
 ) -> None:
-    assert get_media_info(message) == expected, "the media was misdetected"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "the media was misdetected"
+    )
 
 
 def test_get_media_info_takes_the_largest_quality_that_fits_the_limit() -> None:
     qualities = [
         _quality("h264-480p", "h264", 4_812_337),
-        _quality("h264-720p", "h264", media.MAX_MEDIA_SIZE - 1_024),
-        _quality("h264-1080p", "h264", media.MAX_MEDIA_SIZE + 77),
+        _quality("h264-720p", "h264", 20 * 1024 * 1024 - 1_024),
+        _quality("h264-1080p", "h264", 20 * 1024 * 1024 + 77),
     ]
     message = make_message(video=_video(48_000_000, qualities))
     expected = ("h264-720p", "mp4")
-    assert get_media_info(message) == expected, "the best fitting quality was missed"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "the best fitting quality was missed"
+    )
 
 
 def test_get_media_info_prefers_an_h264_quality_over_a_larger_one() -> None:
@@ -335,7 +352,9 @@ def test_get_media_info_prefers_an_h264_quality_over_a_larger_one() -> None:
     ]
     message = make_message(video=_video(61_440_000, qualities))
     expected = ("avc-720p", "mp4")
-    assert get_media_info(message) == expected, "the h264 quality was not preferred"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "the h264 quality was not preferred"
+    )
 
 
 def test_get_media_info_skips_a_quality_of_unknown_size() -> None:
@@ -345,7 +364,9 @@ def test_get_media_info_skips_a_quality_of_unknown_size() -> None:
     ]
     message = make_message(video=_video(33_554_432, qualities))
     expected = ("known-360p", "mp4")
-    assert get_media_info(message) == expected, "a quality of unknown size was taken"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a quality of unknown size was taken"
+    )
 
 
 @pytest.mark.parametrize(
@@ -357,7 +378,9 @@ def test_get_media_info_keeps_a_large_video_without_a_fitting_quality(
 ) -> None:
     message = make_message(video=_video(27_000_000, qualities))
     expected = ("original-video-4k", "mp4")
-    assert get_media_info(message) == expected, "a large video lost its own file"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a large video lost its own file"
+    )
 
 
 @pytest.mark.parametrize("file_size", [20 * 1024 * 1024, None])
@@ -367,7 +390,17 @@ def test_get_media_info_keeps_a_video_that_is_not_known_to_exceed_the_limit(
     qualities = [_quality("small-240p", "h264", 812_000)]
     message = make_message(video=_video(file_size, qualities))
     expected = ("original-video-4k", "mp4")
-    assert get_media_info(message) == expected, "a fitting video was replaced"
+    assert get_media_info(message, limit=FileLimit(20)) == expected, (
+        "a fitting video was replaced"
+    )
+
+
+def test_get_media_info_keeps_a_large_video_under_a_larger_limit() -> None:
+    qualities = [_quality("mobile-480p", "h264", 6_118_904)]
+    message = make_message(video=_video(48_000_000, qualities))
+    expected = ("original-video-4k", "mp4")
+    actual = get_media_info(message, limit=FileLimit(100))
+    assert actual == expected, "a video under the configured limit was replaced"
 
 
 def test_get_media_info_logs_the_smaller_quality_it_takes(
@@ -376,7 +409,7 @@ def test_get_media_info_logs_the_smaller_quality_it_takes(
     qualities = [_quality("lite-540p", "h264", 7_654_321)]
     message = make_message(video=_video(52_428_800, qualities))
     with caplog.at_level(logging.INFO, logger=detection.logger.name):
-        get_media_info(message)
+        get_media_info(message, limit=FileLimit(20))
     expected = ["INFO"]
     actual = [record.levelname for record in caplog.records]
     assert actual == expected, "the smaller quality was not logged"

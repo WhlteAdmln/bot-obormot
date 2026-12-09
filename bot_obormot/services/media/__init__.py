@@ -15,7 +15,6 @@ from bot_obormot.services.media.images import prepare_image
 from bot_obormot.services.media.limits import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from bot_obormot.services.media.prompts import get_media_prompt
 from bot_obormot.services.media.slots import MediaSlots
-from bot_obormot.services.telegram.constants import MAX_MEDIA_SIZE
 
 logger = logging.getLogger("bot_obormot.services.media")
 
@@ -45,7 +44,6 @@ async def process_media(
 __all__ = [
     "MAX_IMAGE_DIMENSION",
     "MAX_IMAGE_PIXELS",
-    "MAX_MEDIA_SIZE",
     "MediaSlots",
     "extract_animation_frames",
     "get_media_info",

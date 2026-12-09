@@ -11,7 +11,7 @@ from aiogram.types import Animation, Document, Message, Sticker, Video
 from bot_obormot.services.media.animation.tgs import tgs_support_available
 from bot_obormot.services.media.animation.video import video_support_available
 from bot_obormot.services.media.media_types import MEDIA_TYPE_IMAGE, MEDIA_TYPE_TGS
-from bot_obormot.services.telegram.constants import MAX_MEDIA_SIZE
+from bot_obormot.services.telegram.limit import FileLimit
 
 logger = logging.getLogger("bot_obormot.services.media")
 
@@ -51,15 +51,15 @@ def _document_media_info(document: Animation | Document) -> tuple[str, str] | No
     return None
 
 
-def _video_file_id(video: Video) -> str:
+def _video_file_id(video: Video, limit: FileLimit) -> str:
     """Return the video file or its largest h264-first quality within the limit."""
-    if video.file_size is None or video.file_size <= MAX_MEDIA_SIZE:
+    if video.file_size is None or limit.fits(video.file_size):
         return video.file_id
     quality = max(
         (
             item
             for item in video.qualities or ()
-            if item.file_size is not None and item.file_size <= MAX_MEDIA_SIZE
+            if item.file_size is not None and limit.fits(item.file_size)
         ),
         key=lambda item: (item.codec == _PREFERRED_VIDEO_CODEC, item.file_size),
         default=None,
@@ -79,6 +79,7 @@ def _video_file_id(video: Video) -> str:
 def get_media_info(
     message: Message,
     *,
+    limit: FileLimit,
     tgs_available: Callable[[], bool] = tgs_support_available,
     video_available: Callable[[], bool] = video_support_available,
 ) -> tuple[str | None, str | None]:
@@ -92,7 +93,7 @@ def get_media_info(
             "mp4",
         )
     elif message.video:
-        media_info = _video_file_id(message.video), "mp4"
+        media_info = _video_file_id(message.video, limit), "mp4"
     elif message.sticker:
         media_info = _sticker_media_info(
             message.sticker,

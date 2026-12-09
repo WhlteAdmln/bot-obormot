@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
+from aiogram.types import Video, VideoQuality
 
 from bot_obormot.services.chat.input import (
     MessageInfo,
@@ -19,6 +20,7 @@ from bot_obormot.services.chat.input import (
 )
 from bot_obormot.services.chat.input import prepare as pipeline_module
 from bot_obormot.services.media.slots import MediaSlots
+from bot_obormot.services.telegram.limit import FileLimit
 from tests.support.message_input import make_info, make_message
 from tests.support.settings import make_settings
 
@@ -284,9 +286,15 @@ def _album_photo(file_id: str, caption: str | None) -> SimpleNamespace:
     )
 
 
-async def _prepare_album(photos: list[SimpleNamespace]) -> PreparedMessage:
+async def _prepare_album(
+    photos: list[SimpleNamespace], limit: FileLimit
+) -> PreparedMessage:
     return await prepare_album(
-        photos, settings=make_settings(), downloader=_download, media_slots=MediaSlots()
+        photos,
+        settings=make_settings(),
+        downloader=_download,
+        media_slots=MediaSlots(),
+        limit=limit,
     )
 
 
@@ -294,7 +302,7 @@ async def _prepare_album(photos: list[SimpleNamespace]) -> PreparedMessage:
 @pytest.mark.usefixtures("install_media")
 async def test_prepare_album_sends_every_item_in_one_request() -> None:
     photos = [_album_photo("bW9yZQ", "Сравни эти фото"), _album_photo("c2Vh", None)]
-    prepared = await _prepare_album(photos)
+    prepared = await _prepare_album(photos, FileLimit(20))
     expected = [
         {"type": "text", "text": "Сравни эти фото"},
         {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,bW9yZQ"}},
@@ -307,7 +315,7 @@ async def test_prepare_album_sends_every_item_in_one_request() -> None:
 @pytest.mark.usefixtures("install_media")
 async def test_prepare_album_saves_one_line_per_item() -> None:
     photos = [_album_photo("Zm9n", None), _album_photo("cmFpbg", "Что за погода?")]
-    prepared = await _prepare_album(photos)
+    prepared = await _prepare_album(photos, FileLimit(20))
     expected = (
         "[Пользователь отправил фотографию]\n"
         "[Пользователь отправил фотографию] Что за погода?"
@@ -319,6 +327,33 @@ async def test_prepare_album_saves_one_line_per_item() -> None:
 @pytest.mark.usefixtures("install_media")
 async def test_prepare_album_keeps_the_images_of_every_item() -> None:
     photos = [_album_photo("aGlsbA", None), _album_photo("dmFsZQ", None)]
-    prepared = await _prepare_album(photos)
+    prepared = await _prepare_album(photos, FileLimit(20))
     expected = [b"aGlsbA", b"dmFsZQ"]
     assert prepared.image_bytes == expected, "the album lost an image"
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("install_media")
+async def test_prepare_album_takes_the_video_quality_that_fits_the_limit() -> None:
+    quality = VideoQuality(
+        file_id="dHJhaW4",
+        file_unique_id="unique-train-480p",
+        width=854,
+        height=480,
+        codec="h264",
+        file_size=4_380_019,
+    )
+    video = Video(
+        file_id="original-train",
+        file_unique_id="unique-original-train",
+        width=2560,
+        height=1440,
+        duration=73,
+        file_size=13_631_489,
+        qualities=[quality],
+    )
+    prepared = await _prepare_album(
+        [make_message(text=None, video=video)], FileLimit(5)
+    )
+    expected = [b"dHJhaW4"]
+    assert prepared.image_bytes == expected, "the album took a video over the limit"

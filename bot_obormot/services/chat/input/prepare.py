@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from aiogram.types import Message
 
     from bot_obormot.services.media.slots import MediaSlots
+    from bot_obormot.services.telegram.limit import FileLimit
 
 logger = logging.getLogger("bot_obormot.services.chat.input.prepare")
 
@@ -135,6 +136,7 @@ async def prepare_album(
     *,
     downloader: Callable[[Message, str], Awaitable[bytes]],
     media_slots: MediaSlots,
+    limit: FileLimit,
 ) -> PreparedMessage:
     """Download and process the items of an album as one request."""
     if settings is None:
@@ -143,7 +145,7 @@ async def prepare_album(
     items = [
         await _convert(
             message,
-            inspect_message(message),
+            inspect_message(message, limit=limit),
             settings=settings,
             downloader=downloader,
             media_slots=media_slots,

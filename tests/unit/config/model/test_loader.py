@@ -19,6 +19,7 @@ def _full_environ() -> dict[str, str]:
         "ALLOW_ALL_USERS": "yes",
         "TELEGRAM_API_URL": " http://bot-api.lan:8081/ ",
         "TELEGRAM_API_LOCAL": "on",
+        "TELEGRAM_MAX_FILE_MB": "1536",
         "LLM_BASE_URL": "http://llm.test/v1///",
         "LLM_TEMPERATURE": "0.2",
         "LLM_TOP_P": "1",
@@ -63,6 +64,7 @@ def _write_prompt(prompt_file: Path, content: bytes | None) -> None:
         ("ALLOW_ALL_USERS", True),
         ("TELEGRAM_API_URL", "http://bot-api.lan:8081"),
         ("TELEGRAM_API_LOCAL", True),
+        ("TELEGRAM_MAX_FILE_MB", 1536),
         ("LLM_BASE_URL", "http://llm.test/v1"),
         ("LLM_TEMPERATURE", 0.2),
         ("LLM_TOP_P", 1.0),
@@ -108,7 +110,11 @@ def test_load_settings_disables_the_backends_when_no_url_is_configured(
 
 @pytest.mark.parametrize(
     ("attribute", "expected"),
-    [("TELEGRAM_API_URL", ""), ("TELEGRAM_API_LOCAL", False)],
+    [
+        ("TELEGRAM_API_URL", ""),
+        ("TELEGRAM_API_LOCAL", False),
+        ("TELEGRAM_MAX_FILE_MB", 20),
+    ],
 )
 def test_load_settings_uses_the_cloud_bot_api_when_no_server_is_configured(
     attribute: str, expected: object
@@ -128,6 +134,52 @@ def test_load_settings_rejects_a_local_server_without_its_url() -> None:
 
     named = any(setting_name in message for message in error.value.errors)
     assert named, "no error names the missing server URL"
+
+
+def test_load_settings_rejects_a_file_limit_over_20_mb_from_the_cloud_api() -> None:
+    environ = {"SUPERVISOR_ID": "9", "TELEGRAM_MAX_FILE_MB": "21"}
+    setting_name = "TELEGRAM_API_LOCAL"
+
+    with pytest.raises(ConfigError) as error:
+        load_settings(environ)
+
+    named = any(setting_name in message for message in error.value.errors)
+    assert named, "no error asks for a local server to raise the file limit"
+
+
+def test_load_settings_rejects_a_file_limit_over_2000_mb_from_a_local_server() -> None:
+    environ = {
+        "SUPERVISOR_ID": "12",
+        "TELEGRAM_API_URL": "http://10.0.4.7:8081",
+        "TELEGRAM_API_LOCAL": "true",
+        "TELEGRAM_MAX_FILE_MB": "2001",
+    }
+    expected_text = "at most 2000"
+
+    with pytest.raises(ConfigError) as error:
+        load_settings(environ)
+
+    named = any(expected_text in message for message in error.value.errors)
+    assert named, "no error names the highest file limit"
+
+
+def test_load_settings_accepts_a_file_limit_of_2000_mb_from_a_local_server() -> None:
+    environ = {
+        "SUPERVISOR_ID": "14",
+        "TELEGRAM_API_URL": "https://bot-api.home.arpa",
+        "TELEGRAM_API_LOCAL": "1",
+        "TELEGRAM_MAX_FILE_MB": "2000",
+    }
+    expected = 2000
+    actual = load_settings(environ).TELEGRAM_MAX_FILE_MB
+    assert expected == actual, "the highest file limit is lost"
+
+
+def test_load_settings_accepts_a_file_limit_under_20_mb_from_the_cloud_api() -> None:
+    environ = {"SUPERVISOR_ID": "17", "TELEGRAM_MAX_FILE_MB": "7"}
+    expected = 7
+    actual = load_settings(environ).TELEGRAM_MAX_FILE_MB
+    assert expected == actual, "a small file limit is lost"
 
 
 def test_load_settings_reports_one_error_for_an_invalid_url_of_a_local_server() -> None:
@@ -263,6 +315,7 @@ def test_load_settings_prefers_a_set_new_name_over_the_deprecated_one(
         ("ALLOW_ALL_USERS", "maybe"),
         ("TELEGRAM_API_URL", "bot-api.lan:8081"),
         ("TELEGRAM_API_LOCAL", "пожалуй"),
+        ("TELEGRAM_MAX_FILE_MB", "0"),
         ("LLM_TEMPERATURE", "-0.1"),
         ("LLM_TOP_P", "1.1"),
         ("LLM_MAX_TOKENS", "invalid"),

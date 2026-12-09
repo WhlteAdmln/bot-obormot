@@ -114,9 +114,10 @@ def get_int(
     default: str,
     minimum: int = 1,
     *,
+    maximum: int | None = None,
     environ: Mapping[str, str] | None = None,
 ) -> int:
-    """Read an integer setting and enforce its lower bound.
+    """Read an integer setting and enforce its bounds.
 
     A missing or blank value takes the default text.
     """
@@ -132,6 +133,11 @@ def get_int(
 
     if result < minimum:
         message = f"Setting {name} must be at least {minimum}."
+        message += f" Got: {result}"
+        raise ValueError(message)
+
+    if maximum is not None and result > maximum:
+        message = f"Setting {name} must be at most {maximum}."
         message += f" Got: {result}"
         raise ValueError(message)
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, field
-from functools import partial
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, TypeAlias
 
 from aiogram import Router
@@ -45,6 +45,7 @@ from bot_obormot.services.chat.streaming import (
 from bot_obormot.services.chat.streaming.delivery import DeliveryOptions
 from bot_obormot.services.chat.streaming.sending import answer_plain
 from bot_obormot.services.chat.streaming.texts import ANSWER_STOPPED_TEXT
+from bot_obormot.services.telegram import TelegramDownloader
 from bot_obormot.services.telegram.chat_action import keep_typing
 
 if TYPE_CHECKING:
@@ -63,7 +64,7 @@ if TYPE_CHECKING:
     from bot_obormot.services.database import Database
     from bot_obormot.services.llm.client import LLMClient
     from bot_obormot.services.media import MediaSlots
-    from bot_obormot.services.telegram import TelegramDownloader
+    from bot_obormot.services.telegram.limit import FileLimit
     from bot_obormot.settings import Settings
 
 MAX_PENDING_PER_USER = 3
@@ -75,15 +76,24 @@ logger = logging.getLogger("bot_obormot.handlers.chat")
 
 @dataclass(frozen=True)
 class ChatRuntime:
-    """Objects that live as long as one running bot and serve the chat handler."""
+    """Objects that live as long as one running bot and serve the chat handler.
+
+    The file limit bounds both the downloads and the choice of a video quality,
+    so the downloader is built from it here instead of being given apart.
+    """
 
     message_aggregator: MessageAggregator
     media_groups: MediaGroupCollector
     user_locks: UserLocks
-    downloader: TelegramDownloader
+    limit: FileLimit
     media_slots: MediaSlots
     settings: Settings
     running_answers: RunningAnswers = field(default_factory=RunningAnswers)
+
+    @cached_property
+    def downloader(self) -> TelegramDownloader:
+        """Return the one downloader of this bot, bound to its file limit."""
+        return TelegramDownloader(self.limit)
 
 
 @dataclass(frozen=True)
@@ -107,6 +117,7 @@ async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
             settings=runtime.settings,
             downloader=runtime.downloader,
             media_slots=runtime.media_slots,
+            limit=runtime.limit,
         )
     return await prepare_message(
         turn.message,
@@ -292,7 +303,7 @@ async def handle_message(
     """Processes an incoming chat message and streams the LLM reply."""
     log_incoming_message(message)
 
-    info = inspect_message(message)
+    info = inspect_message(message, limit=chat_runtime.limit)
 
     if not info.has_content or message.from_user is None:
         return

@@ -8,9 +8,16 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from aiogram.types import MessageEntity, RichBlockParagraph, RichMessage
+from aiogram.types import (
+    MessageEntity,
+    RichBlockParagraph,
+    RichMessage,
+    Video,
+    VideoQuality,
+)
 
 from bot_obormot.services.chat.input import inspection as inspection_module
+from bot_obormot.services.telegram.limit import FileLimit
 from tests.support.message_input import make_message
 
 
@@ -38,6 +45,7 @@ def test_inspect_message_marks_plain_text(attribute: str, expected: object) -> N
     text = "Привет, как дела?"
     info = inspection_module.inspect_message(
         make_message(text=text),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
@@ -50,6 +58,7 @@ def test_inspect_message_ignores_commands(attribute: str) -> None:
     entity = MessageEntity(type="bot_command", offset=0, length=6)
     info = inspection_module.inspect_message(
         make_message(text=text, entities=[entity]),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
@@ -60,6 +69,7 @@ def test_inspect_message_counts_slash_text_without_a_command_as_text() -> None:
     text = "/etc/hosts что это?"
     info = inspection_module.inspect_message(
         make_message(text=text),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
@@ -86,6 +96,7 @@ def test_inspect_message_routes_image_documents_to_media(
     )
     info = inspection_module.inspect_message(
         make_message(document=document, text=None),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
@@ -112,6 +123,7 @@ def test_inspect_message_keeps_non_image_documents_as_documents(
     )
     info = inspection_module.inspect_message(
         make_message(document=document, text=None),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
@@ -130,9 +142,37 @@ def test_inspect_message_marks_rich_message_apart_from_text(
     rich = RichMessage(blocks=[RichBlockParagraph(text="Сводка ассистента")])
     info = inspection_module.inspect_message(
         make_message(text=None, rich_message=rich),
+        limit=FileLimit(20),
         media_info_getter=no_media,
         audio_info_getter=no_audio,
     )
     assert getattr(info, attribute) is expected, (
         f"a rich message has a wrong {attribute}"
     )
+
+
+def test_inspect_message_takes_the_video_quality_that_fits_the_limit() -> None:
+    quality = VideoQuality(
+        file_id="phone-360p",
+        file_unique_id="unique-phone-360p",
+        width=640,
+        height=360,
+        codec="h264",
+        file_size=2_904_117,
+    )
+    video = Video(
+        file_id="camera-original",
+        file_unique_id="unique-camera-original",
+        width=1920,
+        height=1080,
+        duration=41,
+        file_size=9_437_185,
+        qualities=[quality],
+    )
+    info = inspection_module.inspect_message(
+        make_message(text=None, video=video),
+        limit=FileLimit(3),
+        audio_info_getter=no_audio,
+    )
+    expected = "phone-360p"
+    assert info.file_id == expected, "the quality within the limit was not taken"

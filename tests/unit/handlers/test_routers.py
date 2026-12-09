@@ -21,6 +21,7 @@ from bot_obormot.services.chat.aggregation.media_group import MediaGroupCollecto
 from bot_obormot.services.chat.locks import UserLocks
 from bot_obormot.services.media import MediaSlots
 from bot_obormot.services.telegram import TelegramDownloader
+from bot_obormot.settings import Settings
 
 
 def _create_chat_router() -> Router:
@@ -31,6 +32,7 @@ def _create_chat_router() -> Router:
         user_locks=UserLocks(),
         downloader=TelegramDownloader(),
         media_slots=MediaSlots(),
+        settings=Settings(),
     )
     return chat_handler.create_router(runtime)
 

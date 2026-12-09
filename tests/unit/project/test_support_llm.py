@@ -154,7 +154,7 @@ async def test_fake_llm_counts_message_tokens() -> None:
         FakeLLM() as server,
         open_llm_client(_configure_client(server)) as client,
     ):
-        count = await client.count_tokens(messages)
+        count = await client.count_tokens(messages, "llamacpp")
     assert count == expected_count, "the fake tokenizer counted messages wrongly"
 
 
@@ -468,7 +468,8 @@ async def test_real_client_estimates_message_tokens_when_tokenizer_is_missing() 
         FakeLLM(options=options) as server,
         open_llm_client(_configure_client(server)) as client,
     ):
-        count = await client.count_tokens(messages)
+        mode = await client.get_token_counting_mode()
+        count = await client.count_tokens(messages, mode)
     assert count == expected_count, "the message token estimate is wrong"
 
 
@@ -488,7 +489,9 @@ async def test_real_client_maps_tokenizer_http_errors(options: FakeLLMOptions) -
         )
         async with open_llm_client(settings) as client:
             with pytest.raises(LLMAPIError) as error:
-                await client.count_tokens([{"role": "user", "content": "hello world"}])
+                await client.count_tokens(
+                    [{"role": "user", "content": "hello world"}], "llamacpp"
+                )
 
     expected_status = 500
     assert error.value.status == expected_status, "the tokenizer error was not mapped"
@@ -507,7 +510,9 @@ async def test_real_client_maps_tokenizer_timeout() -> None:
         )
         async with open_llm_client(settings) as client:
             with pytest.raises(LLMTimeoutError) as error:
-                await client.count_tokens([{"role": "user", "content": "hello world"}])
+                await client.count_tokens(
+                    [{"role": "user", "content": "hello world"}], "llamacpp"
+                )
     assert error.type is LLMTimeoutError, "a slow tokenizer did not time out"
 
 
@@ -535,35 +540,26 @@ async def test_context_size_returns_the_same_value_on_repeated_calls() -> None:
         async with open_llm_client(settings) as client:
             await client.get_context_size()
             size = await client.get_context_size()
-    assert size == expected_size, "the cached context size differs"
+    assert size == expected_size, "the repeated context size differs"
 
 
 @pytest.mark.asyncio
-async def test_context_size_fails_when_server_has_no_context_metadata() -> None:
+async def test_context_size_is_unknown_when_server_has_no_context_metadata() -> None:
     options = FakeLLMOptions(include_context_metadata=False)
-    setting_name = "LLM_CONTEXT_SIZE"
     async with (
         FakeLLM(options=options) as server,
-        open_llm_client(
-            _configure_client(
-                server,
-                context_size=None,
-            )
-        ) as client,
+        open_llm_client(_configure_client(server, context_size=None)) as client,
     ):
-        with pytest.raises(LLMUnavailableError) as error:
-            await client.get_context_size()
-    assert setting_name in str(error.value), "the error does not name the setting"
+        size = await client.get_context_size()
+    assert size is None, "a size was invented for a server without metadata"
 
 
 @pytest.mark.asyncio
-async def test_real_client_asks_for_context_size_when_server_is_unavailable() -> None:
+async def test_real_client_has_no_context_size_when_server_is_unavailable() -> None:
     settings = await _closed_server_settings()
-    setting_name = "LLM_CONTEXT_SIZE"
     async with open_llm_client(settings) as client:
-        with pytest.raises(LLMUnavailableError) as error:
-            await client.get_context_size()
-    assert setting_name in str(error.value), "the error does not name the setting"
+        size = await client.get_context_size()
+    assert size is None, "an unavailable server reported a context size"
 
 
 @pytest.mark.asyncio
@@ -580,7 +576,9 @@ async def test_real_client_reports_unavailable_server_when_counting_messages() -
     settings = _with_token_counting(await _closed_server_settings(), "llamacpp")
     async with open_llm_client(settings) as client:
         with pytest.raises(LLMUnavailableError) as error:
-            await client.count_tokens([{"role": "user", "content": "are you there"}])
+            await client.count_tokens(
+                [{"role": "user", "content": "are you there"}], "llamacpp"
+            )
     assert error.type is LLMUnavailableError, "an unavailable tokenizer was hidden"
 
 

@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#492](https://github.com/WhlteAdmln/bot-obormot/issues/492) The bot reads the context size and the token counting mode before every answer, waits for a model that llama.cpp router mode loads, and answers without history with a notice when the server reports no context size.
 - [#376](https://github.com/WhlteAdmln/bot-obormot/issues/376) The contributing guide says that Renovate updates Python and the image base only through image digests, the changelog dates of 0.2.0, 0.2.1 and 0.2.2 are their release dates, and the nightly apt cache no longer fails when every package is already installed.
 - [#375](https://github.com/WhlteAdmln/bot-obormot/issues/375) The history saves a document name without square brackets and line breaks, as the LLM request sends it, and `doctor` sends no `Authorization` header to the LLM server for `LLM_API_KEY=not-needed`, as the bot does.
 - [#374](https://github.com/WhlteAdmln/bot-obormot/issues/374) A GIF sent as a Telegram animation is no longer refused as a type mismatch, a video whose frames grow mid-stream can no longer make ffmpeg take gigabytes of memory, upload file names reach the backends as UTF-8 text without a path, and reading old animation history and the orphan image cleanup no longer block other users.

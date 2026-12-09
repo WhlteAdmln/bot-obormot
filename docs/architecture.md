@@ -42,7 +42,7 @@ flowchart LR
 - `bot_obormot/middlewares/arrival_order.py` gives each message a turn in the arrival order of its user (`bot_obormot/services/arrival/`) before the filters and the database access run, and releases it once the message is handled. `bot_obormot/middlewares/turn_release.py` releases the turn at once when the chosen handler lacks the `arrival_order` flag, so commands never hold back later messages.
 - `bot_obormot/middlewares/throttle.py` permits up to 10 message events per user in a rolling 10-second window. The items of an album count as one event, so an album that passes the limit reaches the handler whole. It keeps a bounded LRU-like record for at most 5,000 users and silently drops excess events.
 - `bot_obormot/middlewares/access.py` rejects events without a sender and ignores non-private chats. The same instance also checks the stop of an answer (`stopped_message_generation`). Denial notifications are sent at most once per user per 60 seconds; the tracking dictionary is bounded.
-- `bot_obormot/middlewares/temporary_messages/` deletes the temporary messages when the user sends the next message: the status notes and the `/start` greeting of the bot, an unknown command of the user with its reply, and the messages of a finished prompt dialog, the user's commands among them; it keeps the prompt dialog while a new prompt is being entered.
+- `bot_obormot/middlewares/temporary_messages/` deletes the temporary messages when the user sends the next message: the status notes and the `/start` greeting of the bot, the notice that an answer omits the history, an unknown command of the user with its reply, and the messages of a finished prompt dialog, the user's commands among them; it keeps the prompt dialog while a new prompt is being entered.
 - `bot_obormot/middlewares/prompt_expiry.py` closes a prompt dialog that got no input for 10 minutes: it deletes the dialog messages, and a text that would have become the prompt gets a temporary note and goes to the LLM like any other message.
 - `bot_obormot/services/access/roles.py` contains pure Supervisor/admin/allowlist membership helpers.
 - `bot_obormot/services/access/service.py` applies access policy. The Supervisor is always admitted. For other users, persistent SQLite blocks are checked before database-admin, `ALLOW_ALL_USERS`, and `ALLOWED_USERS` admission.
@@ -85,7 +85,7 @@ Telegram delivers an album as separate messages with the same `media_group_id`. 
 1. Loads the user's effective system prompt.
 2. Loads the user's history limit and caps it at `MAX_CONTEXT_EXCHANGES = 100`.
 3. Retrieves recent full exchanges from SQLite.
-4. Calls `llm_client.fit_messages_to_context()` to fit the request to the model's context window.
+4. Calls `llm_client.fit_messages_to_context()` to fit the request to the model's context window. The context size and the token counting mode are read anew for every answer; when no source reports the size, the request holds only the system prompt and the current message, and the chat handler follows the answer with a temporary notice.
 5. Streams the model response and sends partial updates through the callback. A press of the stop button (`GenerationStop` in `bot_obormot/services/chat/stopping.py`) ends the stream, which closes the HTTP connection to the LLM server, and keeps the text generated so far; an answer stopped before any text is neither saved nor sent.
 6. Saves the exchange to SQLite and invokes history pruning. A pruning error is logged but does not discard an otherwise successful response.
 

@@ -3,6 +3,8 @@
 
 """Tests for chat pipeline."""
 
+import logging
+
 import pytest
 
 from bot_obormot.errors import (
@@ -17,7 +19,7 @@ async def _run(
     database: FakePipelineDatabase,
     llm: FakePipelineLLM,
     **options: object,
-) -> str:
+) -> chat_pipeline.ChatAnswer:
     return await chat_pipeline.process_chat(
         user_id=options.pop("user_id", 77),
         user_content="вход",
@@ -40,7 +42,7 @@ async def test_returns_the_joined_streamed_response() -> None:
     chunks = ["ответ", " готов"]
     expected = "ответ готов"
     result = await _run(FakePipelineDatabase(), FakePipelineLLM(chunks))
-    assert result == expected, "the pipeline must join the streamed chunks"
+    assert result.text == expected, "the pipeline must join the streamed chunks"
 
 
 @pytest.mark.asyncio
@@ -133,12 +135,12 @@ async def test_returns_the_response_when_history_pruning_fails() -> None:
     database = FakePipelineDatabase(prune_error=failure)
     expected = "ответ"
     result = await _run(database, FakePipelineLLM([expected]))
-    assert result == expected, "a pruning failure must not lose the response"
+    assert result.text == expected, "a pruning failure must not lose the response"
 
 
 async def _run_stopped(
     database: FakePipelineDatabase, llm: FakePipelineLLM, pressed_at: str
-) -> str:
+) -> chat_pipeline.ChatAnswer:
     stop = GenerationStop()
 
     def on_update(text: str) -> None:
@@ -154,7 +156,7 @@ async def test_returns_the_text_generated_before_a_stop() -> None:
     llm = FakePipelineLLM(chunks, endless=True)
     result = await _run_stopped(FakePipelineDatabase(), llm, "Сначала вот это")
     expected = "Сначала вот это"
-    assert result == expected, "a stopped answer lost its generated text"
+    assert result.text == expected, "a stopped answer lost its generated text"
 
 
 @pytest.mark.asyncio
@@ -193,7 +195,7 @@ async def test_returns_an_empty_answer_when_stopped_before_any_text() -> None:
     llm = FakePipelineLLM([], endless=True)
     result = await _run(FakePipelineDatabase(), llm, stop=stop)
     expected = ""
-    assert result == expected, "an answer stopped without text is not empty"
+    assert result.text == expected, "an answer stopped without text is not empty"
 
 
 @pytest.mark.asyncio
@@ -225,3 +227,50 @@ async def test_saves_the_answer_without_the_reasoning() -> None:
     saved = database.calls_named("save")[0][1][2]
     expected = "Ответ 9"
     assert saved == expected, "the reasoning reached the history"
+
+
+@pytest.mark.asyncio
+async def test_reports_an_unknown_context_size_with_the_answer() -> None:
+    llm = FakePipelineLLM(["Ответ без истории"], context_size=None)
+    result = await _run(FakePipelineDatabase(), llm)
+    assert result.context_unknown is True, "the unknown context size was hidden"
+
+
+@pytest.mark.asyncio
+async def test_reports_a_known_context_size_with_the_answer() -> None:
+    llm = FakePipelineLLM(["Ответ с историей"], context_size=32768)
+    result = await _run(FakePipelineDatabase(), llm)
+    assert result.context_unknown is False, "a known context size was reported unknown"
+
+
+@pytest.mark.asyncio
+async def test_warns_that_the_answer_omits_the_history_for_an_unknown_size(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    user_id = 5150
+    llm = FakePipelineLLM(["Коротко"], context_size=None)
+    with caplog.at_level(logging.WARNING, logger=chat_pipeline.logger.name):
+        await _run(FakePipelineDatabase(), llm, user_id=user_id)
+    expected = [
+        (
+            "LLM context size is unknown for user_id=5150, so the answer omits the "
+            "history; set LLM_CONTEXT_SIZE if the server never reports it"
+        )
+    ]
+    assert caplog.messages == expected, "the unknown context size was not logged"
+
+
+@pytest.mark.asyncio
+async def test_saves_the_exchange_when_the_context_size_is_unknown() -> None:
+    user_id = 3388
+    database = FakePipelineDatabase()
+    llm = FakePipelineLLM(["Сохранить всё равно"], context_size=None)
+    await _run(database, llm, user_id=user_id, saved_user_text="вопрос без истории")
+    expected = [
+        (
+            "save",
+            (user_id, "вопрос без истории", "Сохранить всё равно"),
+            {"media": None},
+        )
+    ]
+    assert database.calls_named("save") == expected, "the exchange was not saved"

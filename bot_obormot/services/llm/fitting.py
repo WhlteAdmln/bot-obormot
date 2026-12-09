@@ -29,11 +29,16 @@ _PINNED_MESSAGES = 2
 
 @dataclass(frozen=True, slots=True)
 class ContextFit:
-    """Messages that fit into the model context and how they were fitted."""
+    """Messages that fit into the model context and how they were fitted.
+
+    Without a known context size the messages hold no history, and neither
+    the size nor the prompt tokens are known.
+    """
 
     messages: list[ChatMessage]
-    prompt_tokens: int
+    prompt_tokens: int | None
     dropped_history_messages: int
+    context_size: int | None
 
 
 class FittingClient(Protocol):
@@ -44,8 +49,8 @@ class FittingClient(Protocol):
         """Return the client settings."""
         ...
 
-    async def get_context_size(self) -> int:
-        """Returns the context window size of the model."""
+    async def get_context_size(self) -> int | None:
+        """Returns the context window size of the model, or None when unknown."""
 
     def normalize_messages(
         self,
@@ -59,8 +64,8 @@ class FittingClient(Protocol):
         """Count image parts in normalized messages."""
         ...
 
-    async def count_tokens(self, messages: list[ChatMessage]) -> int:
-        """Counts the prompt tokens of the messages."""
+    async def count_tokens(self, messages: list[ChatMessage], mode: str) -> int:
+        """Counts the prompt tokens of the messages in the counting mode."""
 
     async def get_token_counting_mode(self) -> str:
         """Returns the selected token counting mode."""
@@ -113,6 +118,7 @@ class _Candidates:
 
     client: FittingClient
     budget: _Budget
+    mode: str
     messages: list[ChatMessage]
     starts: list[int]
     history_length: int
@@ -128,7 +134,7 @@ class _Candidates:
         if available_tokens <= 0:
             logger.debug("Context overflow: %s dropped exchanges leave no budget", step)
             return None
-        token_count = await self.client.count_tokens(candidate)
+        token_count = await self.client.count_tokens(candidate, self.mode)
         if token_count > available_tokens:
             logger.debug("Context overflow: %s dropped exchanges do not fit", step)
             return None
@@ -137,6 +143,7 @@ class _Candidates:
             messages=candidate,
             prompt_tokens=token_count,
             dropped_history_messages=self.history_length - kept_history,
+            context_size=self.budget.context_size,
         )
 
     async def first_fit(self) -> ContextFit | None:
@@ -160,14 +167,16 @@ class _Candidates:
         return fit
 
 
-def _log_fit(fit: ContextFit, client: FittingClient, budget: _Budget) -> None:
+def _log_fit(
+    fit: ContextFit, client: FittingClient, budget: _Budget, mode: str
+) -> None:
     """Log the token budget of the fitted request."""
     image_count = client.count_images(fit.messages)
     logger.info(
         (
             "Context fit: prompt_tokens=%s, input_budget=%s, "
             "context_window=%s, output_reserve=%s, safety_margin=%s, "
-            "images=%s, image_reserve=%s, history_messages=%s"
+            "images=%s, image_reserve=%s, history_messages=%s, counting_mode=%s"
         ),
         fit.prompt_tokens,
         budget.available(image_count),
@@ -177,6 +186,7 @@ def _log_fit(fit: ContextFit, client: FittingClient, budget: _Budget) -> None:
         image_count,
         IMAGE_TOKEN_RESERVE * image_count,
         len(fit.messages) - _PINNED_MESSAGES,
+        mode,
     )
 
 
@@ -188,10 +198,23 @@ async def fit_messages_to_context(
 ) -> ContextFit:
     """Fit the largest possible history into the model context.
 
-    The number of dropped exchanges is found by bisection, so the prompt is
-    counted about ``log2(exchanges)`` times instead of once per exchange.
+    The context size and the counting mode are read once per call, so a
+    server that changes them is followed from the next answer on. The number
+    of dropped exchanges is found by bisection, so the prompt is counted about
+    ``log2(exchanges)`` times instead of once per exchange. Without a known
+    context size the request keeps only the system prompt and the current
+    message.
     """
     context_size = await client.get_context_size()
+    system_message = {"role": "system", "content": system_prompt}
+    current_message = {"role": "user", "content": user_message}
+    if context_size is None:
+        return ContextFit(
+            messages=client.normalize_messages([system_message, current_message]),
+            prompt_tokens=None,
+            dropped_history_messages=len(history),
+            context_size=None,
+        )
     counting_mode = await client.get_token_counting_mode()
     safety_margin = CONTEXT_SAFETY_MARGIN
     if counting_mode == COUNTING_MODE_ESTIMATE:
@@ -199,11 +222,7 @@ async def fit_messages_to_context(
     budget = _Budget(context_size, client.settings.LLM_MAX_TOKENS, safety_margin)
 
     messages = client.normalize_messages(
-        [
-            {"role": "system", "content": system_prompt},
-            *_from_first_user_message(history),
-            {"role": "user", "content": user_message},
-        ]
+        [system_message, *_from_first_user_message(history), current_message]
     )
 
     if budget.available(client.count_images([messages[0], messages[-1]])) <= 0:
@@ -211,7 +230,9 @@ async def fit_messages_to_context(
         raise LLMContextTooSmallError(msg)
 
     starts, invalid_tail = _exchange_starts(messages[1:-1])
-    fit = await _Candidates(client, budget, messages, starts, len(history)).first_fit()
+    fit = await _Candidates(
+        client, budget, counting_mode, messages, starts, len(history)
+    ).first_fit()
     if fit is None:
         if invalid_tail:
             msg = "Invalid history: expected a user message"
@@ -221,5 +242,5 @@ async def fit_messages_to_context(
         msg = "Message is too large for the model context."
         raise LLMContextTooSmallError(msg)
 
-    _log_fit(fit, client, budget)
+    _log_fit(fit, client, budget, counting_mode)
     return fit

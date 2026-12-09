@@ -1,16 +1,16 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Retrieve and cache the model context window size."""
+"""Retrieve the model context window size."""
 
 import logging
+from collections.abc import Awaitable
 from http import HTTPStatus
 from typing import Protocol
 
 import aiohttp
 
 from bot_obormot.common.text import log_safe
-from bot_obormot.errors import LLMUnavailableError
 from bot_obormot.settings import Settings
 
 logger = logging.getLogger(__name__)
@@ -95,12 +95,16 @@ async def _context_size_from_props(
     client: ContextSizeClient,
     session: aiohttp.ClientSession,
 ) -> int | None:
-    """Read the context size from the llama.cpp /props endpoint, if available."""
+    """Read the context size from the llama.cpp /props endpoint, if available.
+
+    The request waits up to the full LLM timeout, since in router mode it loads
+    an unloaded model before the answer.
+    """
     settings = client.settings
     async with session.get(
         f"{client.get_server_url()}/props",
         params={"model": settings.LLM_MODEL},
-        timeout=aiohttp.ClientTimeout(total=min(5, settings.LLM_TIMEOUT)),
+        timeout=aiohttp.ClientTimeout(total=settings.LLM_TIMEOUT),
     ) as response:
         if response.status != HTTPStatus.OK:
             detail = await response.text()
@@ -113,7 +117,7 @@ async def _context_size_from_props(
         data = await _read_json(response)
         context_size = _extract_context_size(data or {})
         if context_size is not None:
-            logger.info(
+            logger.debug(
                 "LLM context size detected via /props: %s",
                 context_size,
             )
@@ -138,45 +142,37 @@ async def _context_size_from_models(
         data = await _read_json(response)
         context_size = _models_payload_context(data or {}, settings.LLM_MODEL)
         if context_size is not None:
-            logger.info(
+            logger.debug(
                 "LLM context size detected via /models: %s",
                 context_size,
             )
         return context_size
 
 
-async def get_context_size(client: ContextSizeClient) -> int:
-    """Return the context size from settings, llama.cpp /props, or OpenAI /models."""
+async def _best_effort(lookup: Awaitable[int | None], endpoint: str) -> int | None:
+    """Await an optional lookup and treat a network failure as no size."""
+    try:
+        return await lookup
+    except (TimeoutError, aiohttp.ClientError) as error:
+        logger.debug(
+            "Could not query %s for context size: %s", endpoint, type(error).__name__
+        )
+        return None
+
+
+async def get_context_size(client: ContextSizeClient) -> int | None:
+    """Return the context size from settings, llama.cpp /props, or OpenAI /models.
+
+    Both endpoints are optional: /props is a llama.cpp extension, and only some
+    servers, such as certain vLLM builds, add a field like ``max_model_len`` to
+    the model card of /models. Return ``None`` when none of them reports a size.
+    """
     settings = client.settings
     configured_size = settings.LLM_CONTEXT_SIZE
     if configured_size is not None:
-        logger.info("LLM context size configured: %s tokens", configured_size)
+        logger.debug("LLM context size configured: %s tokens", configured_size)
         return configured_size
-
     session = await client.get_session()
-
-    # /props is an optional llama.cpp extension, not a required part of the API.
-    try:
-        context_size = await _context_size_from_props(client, session)
-    except (TimeoutError, aiohttp.ClientError) as error:
-        logger.debug("Optional /props endpoint unavailable: %s", type(error).__name__)
-    else:
-        if context_size is not None:
-            return context_size
-
-    # Some servers, such as certain vLLM builds, add max_model_len
-    # to the model card. This field is not standardized by the OpenAI API,
-    # so this lookup is best effort.
-    try:
-        context_size = await _context_size_from_models(settings, session)
-    except (TimeoutError, aiohttp.ClientError) as error:
-        logger.debug(
-            "Could not query /models for context size: %s",
-            type(error).__name__,
-        )
-    else:
-        if context_size is not None:
-            return context_size
-
-    msg = "Could not determine the context size. Set LLM_CONTEXT_SIZE in .env"
-    raise LLMUnavailableError(msg)
+    return await _best_effort(
+        _context_size_from_props(client, session), "/props"
+    ) or await _best_effort(_context_size_from_models(settings, session), "/models")

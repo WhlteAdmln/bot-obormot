@@ -13,7 +13,11 @@ from typing import TYPE_CHECKING, TypeAlias
 
 from aiogram import Router
 
-from bot_obormot.handlers.chat.texts import PENDING_REQUESTS_MESSAGE
+from bot_obormot.fsm.temporary_messages import TemporaryMessages
+from bot_obormot.handlers.chat.texts import (
+    CONTEXT_UNKNOWN_NOTICE,
+    PENDING_REQUESTS_MESSAGE,
+)
 from bot_obormot.services.arrival import ORDER_FLAG
 from bot_obormot.services.chat.errors.handler import handle_chat_error
 from bot_obormot.services.chat.formatting import prepare_response
@@ -42,11 +46,11 @@ from bot_obormot.services.chat.streaming.delivery import DeliveryOptions
 from bot_obormot.services.chat.streaming.sending import answer_plain
 from bot_obormot.services.chat.streaming.texts import ANSWER_STOPPED_TEXT
 from bot_obormot.services.telegram.chat_action import keep_typing
-from bot_obormot.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
 
+    from aiogram.fsm.context import FSMContext
     from aiogram.types import Message, MessageGenerationStopped
 
     from bot_obormot.services.arrival import ArrivalTurn
@@ -78,6 +82,7 @@ class ChatRuntime:
     user_locks: UserLocks
     downloader: TelegramDownloader
     media_slots: MediaSlots
+    settings: Settings
     running_answers: RunningAnswers = field(default_factory=RunningAnswers)
 
 
@@ -88,10 +93,10 @@ class _ChatTurn:
     message: Message
     info: MessageInfo
     collected: _Collected
-    settings: Settings
     user_id: int
     reply_to: ReplyTarget
     dependencies: ChatPipelineDependencies
+    state: FSMContext
 
 
 async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
@@ -99,7 +104,7 @@ async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
     if isinstance(turn.collected, tuple):
         return await prepare_album(
             turn.collected,
-            settings=turn.settings,
+            settings=runtime.settings,
             downloader=runtime.downloader,
             media_slots=runtime.media_slots,
         )
@@ -107,7 +112,7 @@ async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
         turn.message,
         turn.info,
         text_override=turn.collected,
-        settings=turn.settings,
+        settings=runtime.settings,
         downloader=runtime.downloader,
         media_slots=runtime.media_slots,
     )
@@ -123,7 +128,9 @@ async def _answer_turn(
 
     The typing status runs until the draft shows the model at work. The stop
     button of the draft ends the answer with the text generated so far and a
-    note; an answer stopped before any text sends nothing.
+    note; an answer stopped before any text sends nothing. An answer given
+    without history, since the context size is unknown, ends with a notice
+    that the next message of the user deletes.
     """
     prepared = await _prepare(turn, runtime)
     await responder.start()
@@ -135,7 +142,7 @@ async def _answer_turn(
     with runtime.running_answers.running(
         turn.message.chat.id, responder.draft_id
     ) as stop:
-        response = await process_chat(
+        answer = await process_chat(
             user_id=turn.user_id,
             user_content=prepared.user_content,
             saved_user_text=prepared.saved_user_text,
@@ -144,17 +151,19 @@ async def _answer_turn(
                 stop=stop,
                 on_update=responder.on_update,
                 on_reasoning=(
-                    responder.on_reasoning if turn.settings.LLM_SHOW_REASONING else None
+                    responder.on_reasoning
+                    if runtime.settings.LLM_SHOW_REASONING
+                    else None
                 ),
             ),
             dependencies=turn.dependencies,
         )
     await responder.finish()
-    if not response:
+    if not answer.text:
         return
     await deliver_final_response(
         message=turn.message,
-        response=response,
+        response=answer.text,
         options=DeliveryOptions(
             preparer=prepare_response,
             max_message_length=MAX_MESSAGE_LENGTH,
@@ -163,6 +172,14 @@ async def _answer_turn(
     )
     if stop.stopped:
         await answer_plain(turn.message, [ANSWER_STOPPED_TEXT], None)
+    if answer.context_unknown:
+        await _notify_context_unknown(turn)
+
+
+async def _notify_context_unknown(turn: _ChatTurn) -> None:
+    """Tell the user that the answer omits the history, until the next message."""
+    notice = await turn.message.answer(CONTEXT_UNKNOWN_NOTICE)
+    await TemporaryMessages(turn.state).add(notice.message_id)
 
 
 def _is_plain_text(info: MessageInfo) -> bool:
@@ -265,17 +282,14 @@ async def _register(
 
 async def handle_message(
     message: Message,
-    settings: Settings | None = None,
     *,
     llm_client: LLMClient,
     database: Database,
     chat_runtime: ChatRuntime,
     arrival: ArrivalTurn,
+    state: FSMContext,
 ) -> None:
     """Processes an incoming chat message and streams the LLM reply."""
-    if settings is None:
-        settings = get_settings()
-
     log_incoming_message(message)
 
     info = inspect_message(message)
@@ -311,13 +325,13 @@ async def handle_message(
             message=message,
             info=info,
             collected=collected,
-            settings=settings,
             user_id=user_id,
             reply_to=reply_to,
             dependencies=ChatPipelineDependencies(
                 llm_client=llm_client,
                 database=database,
             ),
+            state=state,
         )
 
         try:

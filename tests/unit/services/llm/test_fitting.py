@@ -33,7 +33,7 @@ class FakeFittingClient:
 
     def __init__(
         self,
-        context_size: int,
+        context_size: int | None,
         token_counts: list[int],
         *,
         settings: Settings | None = None,
@@ -45,13 +45,16 @@ class FakeFittingClient:
         self.token_counts = deque(token_counts)
         self.counting_mode = counting_mode
         self.count_calls: list[list[dict[str, object]]] = []
+        self.counted_modes: list[str] = []
+        self.mode_calls = 0
 
-    async def get_context_size(self) -> int:
+    async def get_context_size(self) -> int | None:
         """Get context size."""
         return self.context_size
 
     async def get_token_counting_mode(self) -> str:
         """Get token counting mode."""
+        self.mode_calls += 1
         return self.counting_mode
 
     @staticmethod
@@ -76,9 +79,10 @@ class FakeFittingClient:
                 )
         return count
 
-    async def count_tokens(self, messages: list[dict[str, object]]) -> int:
+    async def count_tokens(self, messages: list[dict[str, object]], mode: str) -> int:
         """Count tokens."""
         self.count_calls.append(deepcopy(messages))
+        self.counted_modes.append(mode)
         return self.token_counts.popleft()
 
 
@@ -374,6 +378,7 @@ async def test_llm_client_method_returns_the_fitted_messages(
         messages=[{"role": "system", "content": "be brief"}],
         prompt_tokens=37,
         dropped_history_messages=0,
+        context_size=8192,
     )
 
     async def fake_fit(
@@ -404,7 +409,9 @@ async def test_llm_client_method_delegates_without_changing_public_signature(
             history=history,
             user_message=user_message,
         )
-        return ContextFit(messages=[], prompt_tokens=12, dropped_history_messages=0)
+        return ContextFit(
+            messages=[], prompt_tokens=12, dropped_history_messages=0, context_size=4096
+        )
 
     monkeypatch.setattr(client_module, "fit_messages_to_context", fake_fit)
 
@@ -578,7 +585,9 @@ async def test_fitting_property_keeps_the_prompt_within_the_input_budget(
 ) -> None:
     fitted = await _fit(case)
 
-    tokens = await fitted.client.count_tokens(fitted.fit.messages)
+    tokens = await fitted.client.count_tokens(
+        fitted.fit.messages, fitted.client.counting_mode
+    )
     budget = _input_budget(fitted.client, fitted.fit.messages)
     assert tokens <= budget, "the prompt exceeds the input budget"
 
@@ -679,7 +688,7 @@ async def test_fitting_property_keeps_the_longest_history_that_fits(
     fitted = await _fit(case)
     longer = _with_one_more_exchange(fitted)
 
-    tokens = await fitted.client.count_tokens(longer)
+    tokens = await fitted.client.count_tokens(longer, fitted.client.counting_mode)
     budget = _input_budget(fitted.client, longer)
     assert tokens > budget, "a longer history would also fit"
 
@@ -699,3 +708,109 @@ async def test_fitting_counts_the_prompt_a_logarithmic_number_of_times() -> None
     expected_max_calls = 8
     calls = client.counted_prompts
     assert calls <= expected_max_calls, "the prompt was counted once per exchange"
+
+
+def _unknown_size_history() -> list[dict[str, object]]:
+    return [
+        text("user", "what is a quokka?"),
+        text("assistant", "a small wallaby from Rottnest Island"),
+    ]
+
+
+async def _fit_without_size(client: FakeFittingClient) -> ContextFit:
+    return await fit_messages_to_context(
+        client, "speak like a pirate", _unknown_size_history(), "and its diet?"
+    )
+
+
+@pytest.mark.asyncio
+async def test_unknown_context_size_keeps_only_the_system_and_current_messages() -> (
+    None
+):
+    fit = await _fit_without_size(FakeFittingClient(None, []))
+    expected_contents = ["speak like a pirate", "and its diet?"]
+    contents = [message["content"] for message in fit.messages]
+    assert contents == expected_contents, "the history was sent without a known size"
+
+
+@pytest.mark.asyncio
+async def test_unknown_context_size_is_reported_by_the_fit() -> None:
+    fit = await _fit_without_size(FakeFittingClient(None, []))
+    assert fit.context_size is None, "the fit invented a context size"
+
+
+@pytest.mark.asyncio
+async def test_unknown_context_size_drops_every_history_message() -> None:
+    fit = await _fit_without_size(FakeFittingClient(None, []))
+    expected_dropped = 2
+    dropped = fit.dropped_history_messages
+    assert dropped == expected_dropped, "the dropped history count is wrong"
+
+
+@pytest.mark.asyncio
+async def test_unknown_context_size_counts_no_tokens() -> None:
+    client = FakeFittingClient(None, [])
+    await _fit_without_size(client)
+    expected_empty: list[list[dict[str, object]]] = []
+    assert client.count_calls == expected_empty, "tokens were counted without a size"
+
+
+@pytest.mark.asyncio
+async def test_unknown_context_size_skips_the_counting_mode() -> None:
+    client = FakeFittingClient(None, [])
+    await _fit_without_size(client)
+    expected_calls = 0
+    assert client.mode_calls == expected_calls, "the counting mode was probed"
+
+
+@pytest.mark.asyncio
+async def test_fitting_reports_the_context_size_it_used() -> None:
+    expected_size = 20_480
+    client = FakeFittingClient(expected_size, [310])
+    fit = await fit_messages_to_context(client, "be terse", [], "list three rivers")
+    assert fit.context_size == expected_size, "the fit lost the context size"
+
+
+def _overflowing_history() -> list[dict[str, object]]:
+    return [
+        text("user", "first question about otters"),
+        text("assistant", "first answer about otters"),
+        text("user", "second question about beavers"),
+        text("assistant", "second answer about beavers"),
+        text("user", "third question about minks"),
+        text("assistant", "third answer about minks"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_fitting_reads_the_counting_mode_once_per_fit() -> None:
+    client = FakeFittingClient(8_000, [9_000, 9_000, 1_200, 900])
+    await fit_messages_to_context(
+        client, "rules", _overflowing_history(), "and stoats?"
+    )
+    expected_calls = 1
+    assert client.mode_calls == expected_calls, "the mode was read once per count"
+
+
+@pytest.mark.asyncio
+async def test_fitting_counts_every_candidate_in_the_mode_it_read() -> None:
+    client = FakeFittingClient(
+        8_000, [9_000, 9_000, 1_200, 900], counting_mode="estimate"
+    )
+    await fit_messages_to_context(
+        client, "rules", _overflowing_history(), "and stoats?"
+    )
+    modes = set(client.counted_modes)
+    expected_modes = {"estimate"}
+    assert modes == expected_modes, "a candidate was counted in another mode"
+
+
+@pytest.mark.asyncio
+async def test_context_fit_log_shows_counting_mode(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client = FakeFittingClient(context_size=16_000, token_counts=[75])
+    caplog.set_level(logging.INFO, logger="bot_obormot.services.llm.fitting")
+    await fit_messages_to_context(client, "persona", [], "what time is it in Lima?")
+    mode_detail = "counting_mode=llamacpp"
+    assert mode_detail in caplog.text, "the log lacks the counting mode"

@@ -67,6 +67,7 @@ def configure_dispatcher(
         user_locks=user_locks,
         downloader=TelegramDownloader(),
         media_slots=MediaSlots(),
+        settings=settings,
     )
 
     # The bot works only in private chats: history and the system prompt belong

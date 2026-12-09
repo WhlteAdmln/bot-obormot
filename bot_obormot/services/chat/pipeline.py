@@ -44,6 +44,18 @@ class Generation:
     on_reasoning: Callable[[str], None] | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class ChatAnswer:
+    """The text of one answer and whether the model answered without history.
+
+    ``context_unknown`` is true when the server reported no context size, so
+    the request held only the system prompt and the current message.
+    """
+
+    text: str
+    context_unknown: bool
+
+
 def _accumulating(follower: Callable[[str], None]) -> Callable[[str], None]:
     """Return a callback that passes the text joined from its pieces to *follower*."""
     text = ""
@@ -69,11 +81,12 @@ async def process_chat(
     *,
     generation: Generation,
     dependencies: ChatPipelineDependencies,
-) -> str:
+) -> ChatAnswer:
     """Builds the context, streams the LLM reply and saves the exchange.
 
     Fit the context to the token limit, retrieve the LLM response, and save
-    the complete exchange to the database.
+    the complete exchange to the database. Without a known context size the
+    request omits the history, and the answer says so.
 
     ``generation`` follows the streamed text and may stop it; an answer
     stopped before any text is empty and not saved.
@@ -99,6 +112,13 @@ async def process_chat(
         user_message=user_content,
     )
     messages = fit.messages
+    context_unknown = fit.context_size is None
+    if context_unknown:
+        logger.warning(
+            "LLM context size is unknown for user_id=%s, so the answer omits the "
+            "history; set LLM_CONTEXT_SIZE if the server never reports it",
+            user_id,
+        )
 
     response_text = ""
 
@@ -120,7 +140,7 @@ async def process_chat(
 
     if not response:
         if generation.stop.stopped:
-            return response
+            return ChatAnswer(response, context_unknown)
         raise LLMEmptyResponseError
 
     await dependencies.database.add_exchange(
@@ -139,4 +159,4 @@ async def process_chat(
             exc_info=True,
         )
 
-    return response
+    return ChatAnswer(response, context_unknown)

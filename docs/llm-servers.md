@@ -25,13 +25,14 @@ that supports vision.
 ## Context size
 
 The bot needs the context size to decide how much history fits in a request.
+It reads the value before every answer, so a server restarted with another `-c` or a model that llama.cpp router mode loads again with another context is followed from the next answer on.
 It looks for the value in this order:
 
 1. `LLM_CONTEXT_SIZE`, when set.
-2. `/props` of llama.cpp.
-3. The metadata of `/v1/models`. The bot understands the fields `max_model_len`, `context_length`, `max_context_length`, `model_max_length`, `max_position_embeddings` and `n_ctx`.
+2. `/props` of llama.cpp. The request waits up to `LLM_TIMEOUT`, since in router mode it loads an unloaded model first.
+3. The metadata of `/v1/models`, with a limit of 5 seconds. The bot understands the fields `max_model_len`, `context_length`, `max_context_length`, `model_max_length`, `max_position_embeddings` and `n_ctx`.
 
-If none of them reports a value, set `LLM_CONTEXT_SIZE` yourself.
+If none of them reports a value, the bot sends the system prompt and the current message without the history, saves the exchange as usual, logs a warning and follows the answer with a notice that the next message of the user deletes. Set `LLM_CONTEXT_SIZE` if the server never reports the size.
 
 ## Token counting
 
@@ -39,7 +40,7 @@ If none of them reports a value, set `LLM_CONTEXT_SIZE` yourself.
 
 | Value | Behavior |
 | --- | --- |
-| `auto` | Probe `/tokenize` and `/apply-template` once, at the first count. If both succeed, count like `llamacpp`; otherwise estimate until the bot restarts. |
+| `auto` | Probe `/tokenize` and `/apply-template` before every answer, with a limit of 5 seconds each. If both succeed, count like `llamacpp`; otherwise estimate for this answer. |
 | `llamacpp` | Render the messages with `/apply-template` and count the tokens of the result with `/tokenize`. Plain text is counted with `/tokenize` alone. |
 | `estimate` | Estimate from the text length. Works with every server. |
 

@@ -48,6 +48,11 @@ def _joined(state: _AggregationState) -> AggregatedText:
     return AggregatedText("\n".join(state.parts), state.last_message)
 
 
+def _split_length(message: Message) -> int:
+    """Return the length Telegram counts when it splits a long text into parts."""
+    return _utf16_length(message.text or "")
+
+
 class MessageAggregator:
     """Aggregate consecutive text messages from one user."""
 
@@ -69,19 +74,20 @@ class MessageAggregator:
         if not text or message.from_user is None:
             return text
 
-        pending = await self.register(message, message.from_user.id)
+        pending = await self.register(message, message.from_user.id, text)
         return None if pending is None else await pending
 
     async def register(
-        self, message: Message, user_id: int
+        self, message: Message, user_id: int, text: str
     ) -> asyncio.Future[str] | None:
         """Return the future text of a request, or None for a continuation part.
 
-        The future resolves at once for a short message and after the
-        aggregation window for a long one. It is shielded, so cancelling a
-        waiter does not cancel the shared aggregation.
+        The request collects the given text of each part, while the threshold
+        measures the text Telegram split. The future resolves at once for a
+        short message and after the aggregation window for a long one. It is
+        shielded, so cancelling a waiter does not cancel the shared aggregation.
         """
-        outcome = await self._register_part(message, message.text or "", user_id)
+        outcome = await self._register_part(message, text, user_id)
         if outcome is None:
             return None
         if isinstance(outcome, asyncio.Future):
@@ -97,7 +103,7 @@ class MessageAggregator:
         user_id: int,
     ) -> asyncio.Future[str] | str | None:
         """Return the shared future of a new aggregation or the immediate result."""
-        part_length = _utf16_length(text)
+        part_length = _split_length(message)
         now = time.monotonic()
 
         async with self._lock:
@@ -110,7 +116,7 @@ class MessageAggregator:
                     user_id,
                     part_length,
                 )
-            elif self._absorb_continuation(user_id, state, message, part_length, now):
+            elif self._absorb_continuation(user_id, state, message, text, now):
                 return None
 
             # Do not delay short standalone messages.
@@ -124,18 +130,19 @@ class MessageAggregator:
                 )
                 return text
 
-            return self._start_aggregation(user_id, message, part_length, now)
+            return self._start_aggregation(user_id, message, text, now)
 
     def _absorb_continuation(
         self,
         user_id: int,
         state: _AggregationState,
         message: Message,
-        part_length: int,
+        text: str,
         now: float,
     ) -> bool:
         """Add a part to the active aggregation; return False if it expired."""
         elapsed = now - state.last_activity
+        part_length = _split_length(message)
 
         logger.info(
             "Message aggregation: incoming part, "
@@ -154,7 +161,7 @@ class MessageAggregator:
             if collected > MAX_INPUT_TEXT_LENGTH:
                 return True
 
-            state.parts.append(message.text or "")
+            state.parts.append(text)
             state.last_message = message
             state.last_activity = now
             state.event.set()
@@ -179,15 +186,16 @@ class MessageAggregator:
         self,
         user_id: int,
         message: Message,
-        part_length: int,
+        text: str,
         now: float,
     ) -> asyncio.Future[str]:
         """Register a new aggregation and its waiter task; the lock is held."""
         loop = asyncio.get_running_loop()
         future: asyncio.Future[str] = loop.create_future()
+        part_length = _split_length(message)
 
         state = _AggregationState(
-            parts=[message.text or ""],
+            parts=[text],
             last_activity=now,
             future=future,
             last_message=message,

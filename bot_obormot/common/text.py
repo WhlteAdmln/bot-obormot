@@ -3,6 +3,8 @@
 
 """Small text helpers."""
 
+import re
+
 
 def utf16_length(text: str) -> int:
     """Return the number of UTF-16 code units in text."""
@@ -15,3 +17,8 @@ def log_safe(value: object, limit: int = 120) -> str:
     text = text.replace("\r", "\\r").replace("\n", "\\n")
     text = "".join(ch if ch.isprintable() else "?" for ch in text)
     return text[:limit]
+
+
+def marker_safe(text: str) -> str:
+    """Return text without line breaks and brackets, so it cannot forge a marker."""
+    return re.sub(r"[\r\n\[\]]+", " ", text)

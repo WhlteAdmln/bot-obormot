@@ -5,7 +5,7 @@
 
 import pytest
 
-from bot_obormot.common.text import log_safe, utf16_length
+from bot_obormot.common.text import log_safe, marker_safe, utf16_length
 
 
 @pytest.mark.parametrize(
@@ -66,3 +66,18 @@ def test_log_safe_truncates_the_escaped_value(
 )
 def test_utf16_length_counts_code_units(text: str, expected: int) -> None:
     assert utf16_length(text) == expected, "the UTF-16 length is wrong"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("отчёт\n[ERROR подделка].pdf", "отчёт ERROR подделка .pdf"),
+        ("Ева]\r\n[Система", "Ева Система"),
+        ("Обычное имя", "Обычное имя"),
+    ],
+    ids=["brackets-and-line-feed", "joined-run", "plain"],
+)
+def test_marker_safe_replaces_brackets_and_line_breaks(
+    value: str, expected: str
+) -> None:
+    assert marker_safe(value) == expected, "the text can still forge a marker"

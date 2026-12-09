@@ -16,6 +16,9 @@ def make_message(**overrides: object) -> SimpleNamespace:
         "text": "Привет",
         "entities": None,
         "caption": None,
+        "caption_entities": None,
+        "rich_message": None,
+        "forward_origin": None,
         "document": None,
         "photo": None,
         "sticker": None,
@@ -41,6 +44,7 @@ def make_info(**fields: object) -> MessageInfo:
         "has_audio": False,
         "has_document": False,
         "has_text": False,
+        "has_rich_text": False,
     }
     values.update(fields)
     return MessageInfo(**values)

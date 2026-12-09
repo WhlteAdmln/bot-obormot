@@ -17,7 +17,14 @@ from aiogram.methods import (
     GetMyShortDescription,
     SetMySettings,
 )
-from aiogram.types import Chat, Message, MessageGenerationStopped, Update, User
+from aiogram.types import (
+    Chat,
+    Message,
+    MessageGenerationStopped,
+    MessageOriginHiddenUser,
+    Update,
+    User,
+)
 
 from bot_obormot.app.routers import configure_dispatcher
 from bot_obormot.services.capabilities import Capabilities, detect_capabilities
@@ -236,3 +243,22 @@ def test_configured_dispatcher_detects_the_capabilities_by_default() -> None:
     assert dispatcher.workflow_data["capabilities"] == detect_capabilities(settings), (
         "the dispatcher does not hold the detected capabilities"
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("access_database")
+async def test_configured_dispatcher_registers_a_forwarded_text_after_its_origin(
+    dispatcher: Dispatcher,
+    aggregator: RecordingAggregator,
+    dispatcher_runtime: tuple[Dispatcher, Bot, FakeTelegramSession],
+) -> None:
+    _, bot, _ = dispatcher_runtime
+    origin = MessageOriginHiddenUser(
+        date=datetime(2026, 8, 8, tzinfo=UTC), sender_user_name="Юля"
+    )
+    message = make_message(
+        message_id=418, chat_id=USER_ID, user_id=USER_ID, text="Что скажешь?"
+    ).model_copy(update={"forward_origin": origin})
+    await dispatcher.feed_update(bot, make_update(update_id=418, message=message))
+    expected = ["[Пересланное сообщение от: Юля]\nЧто скажешь?"]
+    assert aggregator.texts == expected, "the origin did not reach the aggregator"

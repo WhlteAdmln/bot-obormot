@@ -12,6 +12,7 @@ from bot_obormot.services.media.texts import (
     STICKER_FRAME_MEDIA_PROMPT,
     STICKER_MEDIA_PROMPT,
 )
+from bot_obormot.services.telegram.message_text import message_caption
 
 
 def _still_prompt(message: Message, media_type: str | None) -> str:
@@ -28,8 +29,9 @@ def _still_prompt(message: Message, media_type: str | None) -> str:
 
 def get_media_prompt(message: Message, media_type: str | None) -> str:
     """Build the text portion of a multimodal request."""
-    if message.caption:
-        return message.caption
+    caption = message_caption(message)
+    if caption:
+        return caption
 
     if media_type in {"tgs", "webm", "gif", "mp4"}:
         return ANIMATION_MEDIA_PROMPT

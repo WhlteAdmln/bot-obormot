@@ -21,11 +21,11 @@ class RecordingAggregator:
         self.texts: list[str | None] = []
 
     async def register(
-        self, message: Message, _user_id: int
+        self, _message: Message, _user_id: int, text: str
     ) -> asyncio.Future[str] | None:
         """Record the call and return the configured result as a future."""
         self.calls.append("aggregate")
-        self.texts.append(message.text)
+        self.texts.append(text)
         if self.result is None:
             return None
         future: asyncio.Future[str] = asyncio.get_running_loop().create_future()

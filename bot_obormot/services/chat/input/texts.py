@@ -14,3 +14,5 @@ DOCUMENT_HISTORY_TEMPLATE = (
 )
 RECOGNIZED_SPEECH_TEMPLATE = "{caption}\n\n[Распознанная речь]: {transcribed_text}"
 DOCUMENT_CONTENT_TEMPLATE = "[Содержимое документа: {filename}]\n\n{document_text}"
+FORWARDED_FROM_USER_TEMPLATE = "[Пересланное сообщение от: {name}]"
+FORWARDED_FROM_CHAT_TEMPLATE = "[Пересланное сообщение из: {name}]"

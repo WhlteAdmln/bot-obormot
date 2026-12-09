@@ -8,7 +8,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-from aiogram.types import MessageEntity
+from aiogram.types import MessageEntity, RichBlockParagraph, RichMessage
 
 from bot_obormot.services.chat.input import inspection as inspection_module
 from tests.support.message_input import make_message
@@ -117,4 +117,22 @@ def test_inspect_message_keeps_non_image_documents_as_documents(
     )
     assert getattr(info, attribute) == expected, (
         f"a non-image document has a wrong {attribute}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("attribute", "expected"),
+    [("has_rich_text", True), ("has_content", True), ("has_text", False)],
+)
+def test_inspect_message_marks_rich_message_apart_from_text(
+    attribute: str, expected: object
+) -> None:
+    rich = RichMessage(blocks=[RichBlockParagraph(text="Сводка ассистента")])
+    info = inspection_module.inspect_message(
+        make_message(text=None, rich_message=rich),
+        media_info_getter=no_media,
+        audio_info_getter=no_audio,
+    )
+    assert getattr(info, attribute) is expected, (
+        f"a rich message has a wrong {attribute}"
     )

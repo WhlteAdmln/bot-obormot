@@ -8,7 +8,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from bot_obormot.services.chat.input import texts
+from bot_obormot.services.chat.input.origin import framed, framed_text
 from bot_obormot.services.chat.input.user_content import document_name
+from bot_obormot.services.telegram.message_text import message_caption
 
 if TYPE_CHECKING:
     from aiogram.types import Document, Message
@@ -19,9 +21,10 @@ if TYPE_CHECKING:
 def _audio_history_text(message: Message, transcribed_text: str | None) -> str:
     """Describe a voice message by its transcript and caption."""
     text = texts.AUDIO_HISTORY_TEMPLATE.format(transcribed_text=transcribed_text)
+    caption = message_caption(message)
 
-    if message.caption:
-        text = f"{message.caption}\n\n{text}"
+    if caption:
+        text = f"{caption}\n\n{text}"
 
     return text
 
@@ -37,8 +40,9 @@ def _media_history_text(message: Message, info: MessageInfo) -> str:
     else:
         text = texts.IMAGE_HISTORY_TEXT
 
-    if message.caption:
-        text += f" {message.caption}"
+    caption = message_caption(message)
+    if caption:
+        text += f" {caption}"
 
     return text
 
@@ -55,8 +59,9 @@ def _document_history_text(
         document_format=cast("str", document_format).upper(),
     )
 
-    if message.caption:
-        text += f" {message.caption}"
+    caption = message_caption(message)
+    if caption:
+        text += f" {caption}"
 
     return text
 
@@ -69,8 +74,12 @@ def build_saved_user_text(
     transcribed_text: str | None,
     document_format: str | None,
 ) -> str | None:
-    """Build the existing text description of a message for the database."""
-    saved_text: str | None
+    """Build the text description of a message for the database.
+
+    A text arrives already framed by the origin of each message it combines, so
+    only the other kinds get the origin line here.
+    """
+    saved_text: str
     if info.has_audio:
         saved_text = _audio_history_text(message, transcribed_text)
     elif info.has_media:
@@ -78,5 +87,5 @@ def build_saved_user_text(
     elif info.has_document:
         saved_text = _document_history_text(message, info, document_format)
     else:
-        saved_text = text_override if text_override is not None else message.text
-    return saved_text
+        return text_override if text_override is not None else framed_text(message)
+    return framed(message, saved_text)

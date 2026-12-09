@@ -112,7 +112,9 @@ async def save_prompt(
 
     await arrival.wait()
     try:
-        pending = await message_aggregator.register(message, message.from_user.id)
+        pending = await message_aggregator.register(
+            message, message.from_user.id, message.text
+        )
     finally:
         arrival.release()
 

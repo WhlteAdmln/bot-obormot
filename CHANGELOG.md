@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- [#514](https://github.com/WhlteAdmln/bot-obormot/issues/514) The LLM receives the original Telegram message timestamp in its system prompt as UTC metadata, and aggregated messages use the timestamp of their last item.
 - [#500](https://github.com/WhlteAdmln/bot-obormot/issues/500) `TELEGRAM_MAX_FILE_MB` sets the largest file the bot downloads, up to 2000 MB with a local Bot API server, and the size error names it.
 - [#493](https://github.com/WhlteAdmln/bot-obormot/issues/493) `bot-obormot doctor` checks that the LLM server reports its context size, and warns when the bot would answer without history.
 - [#499](https://github.com/WhlteAdmln/bot-obormot/issues/499) `TELEGRAM_API_URL` and `TELEGRAM_API_LOCAL` connect the bot to a self-hosted Telegram Bot API server, and `bot-obormot doctor` checks it with `getMe`.

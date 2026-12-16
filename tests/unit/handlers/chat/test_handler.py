@@ -11,6 +11,7 @@ without requiring a running Telegram/LLM service.
 import asyncio
 import contextlib
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -178,6 +179,7 @@ class Message:
     entities = None
     rich_message = None
     forward_origin = None
+    date = datetime(2026, 1, 1, tzinfo=UTC)
 
     def __init__(
         self,
@@ -343,7 +345,7 @@ async def _fail_delivery(
 async def test_handler_passes_user_id_to_processing(state: SimpleNamespace) -> None:
     user_id = 7
     await _answer_short(state, Message(user_id=user_id), "ответ про id")
-    received = state.process_kwargs[0]["user_id"]
+    received = state.process_kwargs[0]["chat_input"].user_id
     assert received == user_id, "processing got another user id"
 
 
@@ -353,7 +355,7 @@ async def test_handler_passes_prepared_content_to_processing(
 ) -> None:
     expected_user_content = "prepared user content"
     await _answer_short(state, Message(text="контент"), "ответ про контент")
-    received = state.process_kwargs[0]["user_content"]
+    received = state.process_kwargs[0]["chat_input"].user_content
     assert received == expected_user_content, "processing got unprepared content"
 
 

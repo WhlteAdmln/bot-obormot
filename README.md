@@ -10,6 +10,7 @@ Russian version: [README.ru.md](README.ru.md).
 - A stop button on the draft ends a long answer: the text written so far stays as the answer and in the history.
 - Replies to your message with a Telegram rich message, so headings, lists, tables, task lists, code blocks and formulas in the answer are shown as formatting, and an answer of up to 32,768 characters arrives as one message.
 - Per-user history with adjustable limits and per-user system prompts.
+- The timestamp of the current Telegram message is included as UTC metadata in the system prompt, without changing user content.
 - Images, GIFs, video and animated stickers are handled locally. Animated stickers need the optional `tgs` extra, which the Docker image does not install, and video stickers need `ffmpeg`; without them the LLM sees only the sticker thumbnail.
 - Voice messages, audio files and documents through a transcription and document backend (optional).
 - Forwarded messages reach the LLM with the name of their author or chat, hidden links keep their addresses, and a forwarded rich message, such as an answer of another AI bot, is read as text.

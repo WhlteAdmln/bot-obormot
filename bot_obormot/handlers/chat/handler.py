@@ -19,6 +19,7 @@ from bot_obormot.handlers.chat.texts import (
     PENDING_REQUESTS_MESSAGE,
 )
 from bot_obormot.services.arrival import ORDER_FLAG
+from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.chat.errors.handler import handle_chat_error
 from bot_obormot.services.chat.formatting import prepare_response
 from bot_obormot.services.chat.incoming_log import log_incoming_message
@@ -29,6 +30,7 @@ from bot_obormot.services.chat.input import (
 )
 from bot_obormot.services.chat.input.origin import framed_text
 from bot_obormot.services.chat.pipeline import (
+    ChatInput,
     ChatPipelineDependencies,
     Generation,
     process_chat,
@@ -50,6 +52,7 @@ from bot_obormot.services.telegram.chat_action import keep_typing
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
+    from datetime import datetime
 
     from aiogram.fsm.context import FSMContext
     from aiogram.types import Message, MessageGenerationStopped
@@ -129,6 +132,15 @@ async def _prepare(turn: _ChatTurn, runtime: ChatRuntime) -> PreparedMessage:
     )
 
 
+def _message_date(turn: _ChatTurn) -> datetime:
+    """Return the date of the last Telegram message in this request."""
+    if isinstance(turn.collected, tuple):
+        return turn.collected[-1].date
+    if isinstance(turn.collected, AggregatedText) and turn.collected.last_message:
+        return turn.collected.last_message.date
+    return turn.message.date
+
+
 async def _answer_turn(
     turn: _ChatTurn,
     responder: StreamingResponder,
@@ -154,10 +166,13 @@ async def _answer_turn(
         turn.message.chat.id, responder.draft_id
     ) as stop:
         answer = await process_chat(
-            user_id=turn.user_id,
-            user_content=prepared.user_content,
-            saved_user_text=prepared.saved_user_text,
-            media=prepared.image_bytes,
+            chat_input=ChatInput(
+                user_id=turn.user_id,
+                user_content=prepared.user_content,
+                saved_user_text=prepared.saved_user_text,
+                media=prepared.image_bytes,
+                message_date=_message_date(turn),
+            ),
             generation=Generation(
                 stop=stop,
                 on_update=responder.on_update,

@@ -75,10 +75,12 @@ class FakePipelineLLM:
         self.endless = endless
         self.reasoning = tuple(reasoning)
         self.streamed: list[object] = []
+        self.fit_arguments: dict[str, object] = {}
         self.closed = False
 
     async def fit_messages_to_context(self, **kwargs: object) -> ContextFit:
         """Return the fitted messages as one marker with the configured size."""
+        self.fit_arguments = dict(kwargs)
         return ContextFit(
             messages=[kwargs["history"]],
             prompt_tokens=0,

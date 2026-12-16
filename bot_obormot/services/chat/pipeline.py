@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from bot_obormot.errors import LLMEmptyResponseError
@@ -19,6 +20,17 @@ if TYPE_CHECKING:
     from bot_obormot.services.llm.client import LLMClient
 
 logger = logging.getLogger("bot_obormot.services.chat.pipeline")
+
+
+@dataclass(frozen=True, slots=True)
+class ChatInput:
+    """The current user message and its Telegram metadata."""
+
+    user_id: int
+    user_content: str
+    saved_user_text: str
+    message_date: datetime
+    media: list[bytes] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,24 +86,33 @@ MAX_CONTEXT_EXCHANGES = 100
 
 
 async def process_chat(
-    user_id: int,
-    user_content: str,
-    saved_user_text: str,
-    media: list[bytes] | None = None,
-    *,
+    chat_input: ChatInput,
     generation: Generation,
     dependencies: ChatPipelineDependencies,
 ) -> ChatAnswer:
     """Builds the context, streams the LLM reply and saves the exchange.
 
     Fit the context to the token limit, retrieve the LLM response, and save
-    the complete exchange to the database. Without a known context size the
+    the complete exchange to the database. The current Telegram message date
+    is included in the system prompt in UTC. Without a known context size the
     request omits the history, and the answer says so.
 
     ``generation`` follows the streamed text and may stop it; an answer
     stopped before any text is empty and not saved.
     """
+    user_id = chat_input.user_id
+    message_date = (
+        chat_input.message_date
+        if chat_input.message_date.tzinfo is not None
+        else chat_input.message_date.replace(tzinfo=UTC)
+    )
     system_prompt = await dependencies.database.get_system_prompt(user_id)
+    timestamp = message_date.astimezone(UTC).isoformat(timespec="seconds")
+    system_prompt = (
+        f"{system_prompt}\n\n"
+        "Current incoming Telegram message timestamp (UTC): "
+        f"{timestamp}"
+    )
 
     # Retrieve the user's individual history limit.
     # Use the default limit when no setting is available.
@@ -109,7 +130,7 @@ async def process_chat(
     fit = await dependencies.llm_client.fit_messages_to_context(
         system_prompt=system_prompt,
         history=history,
-        user_message=user_content,
+        user_message=chat_input.user_content,
     )
     messages = fit.messages
     context_unknown = fit.context_size is None
@@ -145,9 +166,9 @@ async def process_chat(
 
     await dependencies.database.add_exchange(
         user_id,
-        saved_user_text,
+        chat_input.saved_user_text,
         response,
-        media=media,
+        media=chat_input.media,
     )
 
     try:

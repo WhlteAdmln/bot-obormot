@@ -1,9 +1,11 @@
 # Copyright (c) 2026 Nikolai Zelensky
 # SPDX-License-Identifier: MIT
 
-"""Tests for chat pipeline."""
+"""Tests for chat pipeline and handler-to-pipeline timestamp propagation."""
 
 import logging
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,8 +13,14 @@ from bot_obormot.errors import (
     LLMEmptyResponseError,
 )
 from bot_obormot.services.chat import pipeline as chat_pipeline
+from bot_obormot.services.chat.aggregation import AggregatedText
 from bot_obormot.services.chat.stopping import GenerationStop
 from tests.support.chat_pipeline import FakePipelineDatabase, FakePipelineLLM
+from tests.unit.handlers.chat.test_handler import (
+    Message,
+    _answer_short,
+    fixture_state,
+)
 
 
 async def _run(
@@ -21,9 +29,15 @@ async def _run(
     **options: object,
 ) -> chat_pipeline.ChatAnswer:
     return await chat_pipeline.process_chat(
-        user_id=options.pop("user_id", 77),
-        user_content="вход",
-        saved_user_text=options.pop("saved_user_text", "вход"),
+        chat_input=chat_pipeline.ChatInput(
+            user_id=options.pop("user_id", 77),
+            user_content="вход",
+            saved_user_text=options.pop("saved_user_text", "вход"),
+            message_date=options.pop(
+                "message_date", datetime(2026, 12, 16, 13, 40, tzinfo=UTC)
+            ),
+            media=options.pop("media", None),
+        ),
         generation=chat_pipeline.Generation(
             stop=options.pop("stop", GenerationStop()),
             on_update=options.pop("on_update", None),
@@ -35,6 +49,25 @@ async def _run(
         ),
         **options,
     )
+
+
+@pytest.mark.asyncio
+async def test_puts_the_message_timestamp_in_the_system_prompt_only() -> None:
+    timestamp = datetime(2026, 12, 16, 13, 40, 30, tzinfo=UTC)
+    llm = FakePipelineLLM(["ответ"])
+    await _run(FakePipelineDatabase(), llm, message_date=timestamp)
+    actual = (
+        llm.fit_arguments["system_prompt"],
+        llm.fit_arguments["user_message"],
+    )
+    expected = (
+        (
+            "system\n\nCurrent incoming Telegram message timestamp (UTC): "
+            "2026-12-16T13:40:30+00:00"
+        ),
+        "вход",
+    )
+    assert actual == expected, "the timestamp must be system metadata"
 
 
 @pytest.mark.asyncio
@@ -274,3 +307,41 @@ async def test_saves_the_exchange_when_the_context_size_is_unknown() -> None:
         )
     ]
     assert database.calls_named("save") == expected, "the exchange was not saved"
+
+
+@pytest.fixture(name="state")
+def _state_fixture(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """Reuse the chat handler's isolated dependency setup."""
+    return fixture_state.__wrapped__(monkeypatch)
+
+
+@pytest.mark.asyncio
+async def test_handler_passes_message_date_to_processing(
+    state: SimpleNamespace,
+) -> None:
+    sent_at = datetime(2026, 12, 16, 13, 40, tzinfo=UTC)
+    message = Message()
+    message.date = sent_at
+
+    await _answer_short(state, message, "ответ")
+
+    received = state.process_kwargs[0]["chat_input"].message_date
+    assert received == sent_at, "processing got another message date"
+
+
+@pytest.mark.asyncio
+async def test_handler_uses_the_last_aggregated_message_date(
+    state: SimpleNamespace,
+) -> None:
+    first_date = datetime(2026, 12, 16, 13, 40, tzinfo=UTC)
+    last_date = datetime(2026, 12, 16, 13, 41, tzinfo=UTC)
+    first_message = Message(message_id=1)
+    first_message.date = first_date
+    last_message = Message(message_id=2)
+    last_message.date = last_date
+    state.aggregator.result = AggregatedText("собранный текст", last_message)
+
+    await _answer_short(state, first_message, "ответ")
+
+    received = state.process_kwargs[0]["chat_input"].message_date
+    assert received == last_date, "processing got the first part date"

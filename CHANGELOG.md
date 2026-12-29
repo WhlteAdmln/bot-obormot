@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#501](https://github.com/WhlteAdmln/bot-obormot/issues/501) The settings reject a base URL that contains a space or a control character, so `config check`, `doctor` and the bot report one configuration error that names the setting instead of a traceback that could show the bot token.
 - [#492](https://github.com/WhlteAdmln/bot-obormot/issues/492) The bot reads the context size and the token counting mode before every answer, waits for a model that llama.cpp router mode loads, and answers without history with a notice when the server reports no context size.
 - [#376](https://github.com/WhlteAdmln/bot-obormot/issues/376) The contributing guide says that Renovate updates Python and the image base only through image digests, the changelog dates of 0.2.0, 0.2.1 and 0.2.2 are their release dates, and the nightly apt cache no longer fails when every package is already installed.
 - [#375](https://github.com/WhlteAdmln/bot-obormot/issues/375) The history saves a document name without square brackets and line breaks, as the LLM request sends it, and `doctor` sends no `Authorization` header to the LLM server for `LLM_API_KEY=not-needed`, as the bot does.

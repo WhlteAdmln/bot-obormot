@@ -3,6 +3,7 @@
 
 """Typed environment readers that collect validation errors."""
 
+import re
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
@@ -14,6 +15,10 @@ from bot_obormot.env_readers import (
     get_optional_int,
     parse_ids,
 )
+
+# http.client refuses to request a URL or a host containing C0 controls, space
+# or DEL (CVE-2019-9740), so a base URL with one of them is never requestable.
+_DISALLOWED_URL_CHARACTERS = re.compile(r"[\x00-\x20\x7f]")
 
 
 def _is_http_url(value: str) -> bool:
@@ -60,6 +65,12 @@ class EnvironmentReader:
         if value and not _is_http_url(value):
             self.errors.append(
                 f"Setting {name} must be an http or https URL with a host."
+                f" Got: {value!r}"
+            )
+            return default
+        if value and _DISALLOWED_URL_CHARACTERS.search(value):
+            self.errors.append(
+                f"Setting {name} must not contain spaces or control characters."
                 f" Got: {value!r}"
             )
             return default

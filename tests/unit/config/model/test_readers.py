@@ -74,6 +74,21 @@ def test_records_an_error_for_an_invalid_url(value: str) -> None:
     assert len(reader.errors) == expected_count, f"the URL {value!r} is accepted"
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["http://127.0.0.1:9/v 1", "http://127.0.0.1:9/v\x01", "http://ho st/"],
+    ids=["space-in-path", "control-in-path", "space-in-host"],
+)
+def test_records_an_error_for_a_url_with_disallowed_characters(value: str) -> None:
+    environ = {"TRANSCRIPTION_BASE_URL": value}
+    reader = EnvironmentReader(environ)
+
+    reader.read_url("TRANSCRIPTION_BASE_URL", "", strip=True)
+
+    expected_count = 1
+    assert len(reader.errors) == expected_count, f"the URL {value!r} is accepted"
+
+
 def test_returns_the_default_for_an_invalid_url() -> None:
     environ = {"LLM_BASE_URL": "llm-server:8080/v1"}
     reader = EnvironmentReader(environ)

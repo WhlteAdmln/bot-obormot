@@ -328,6 +328,7 @@ def test_load_settings_prefers_a_set_new_name_over_the_deprecated_one(
         ("MAX_STORED_EXCHANGES", "0"),
         ("LOG_LEVEL", "verbose"),
         ("LLM_BASE_URL", "127.0.0.1:8080/v1"),
+        ("LLM_BASE_URL", "http://127.0.0.1:9/v 1"),
         ("TRANSCRIPTION_BASE_URL", "127.0.0.1:8000"),
         ("DOCUMENT_BASE_URL", "ftp://docs.lan"),
         ("AUDIODOC_URL", "audiodoc.lan:8000"),

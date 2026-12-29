@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from urllib.parse import quote, urlencode
 
+from bot_obormot.config.token import is_valid_bot_token
 from bot_obormot.doctor import probes
 from bot_obormot.doctor.result import CheckStatus, DiagnosticCheck
 from bot_obormot.services.llm.context_size import (
@@ -151,7 +152,13 @@ def _get_me(settings: Settings, shown: str) -> DiagnosticCheck:
 
 
 def _ask_telegram_server(settings: Settings) -> DiagnosticCheck:
-    """Request getMe from a server whose URL is valid; an invalid URL fails."""
+    """Request getMe from a server only when its URL and token are valid."""
+    if not is_valid_bot_token(settings.BOT_TOKEN):
+        return DiagnosticCheck(
+            TELEGRAM_SERVER,
+            "FAIL",
+            "The bot token has an invalid format, so getMe was not requested.",
+        )
     try:
         shown = probes.display_url(settings.TELEGRAM_API_URL)
     except ValueError as error:

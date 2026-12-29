@@ -337,6 +337,41 @@ def test_check_telegram_server_fails_for_an_invalid_port() -> None:
     assert result.status == expected_status, "an invalid port was accepted"
 
 
+def test_check_telegram_server_fails_for_an_invalid_token() -> None:
+    settings = Settings(
+        BOT_TOKEN="123456:AAH-secret" + " token", TELEGRAM_API_URL="http://127.0.0.1:9"
+    )
+    expected_status = "FAIL"
+    result = servers.check_telegram_server(settings, offline=False)
+    assert result.status == expected_status, "an invalid token was not a failure"
+
+
+def test_check_telegram_server_makes_no_request_for_an_invalid_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[str] = []
+
+    def fake_status(url: str, headers: Mapping[str, str], timeout: float) -> int:
+        _ = headers, timeout
+        calls.append(url)
+        return 200
+
+    monkeypatch.setattr(probes, "fetch_status", fake_status)
+    settings = Settings(
+        BOT_TOKEN="123456:AAH-secret" + " token", TELEGRAM_API_URL="http://127.0.0.1:9"
+    )
+    expected_empty: list[str] = []
+    servers.check_telegram_server(settings, offline=False)
+    assert calls == expected_empty, "an invalid token was placed in a request"
+
+
+def test_check_telegram_server_hides_the_token_for_an_invalid_token() -> None:
+    token = "123456:AAH-secret" + " token"
+    settings = Settings(BOT_TOKEN=token, TELEGRAM_API_URL="http://127.0.0.1:9")
+    result = servers.check_telegram_server(settings, offline=False)
+    assert token not in result.message, "the token leaked into the report"
+
+
 def test_check_telegram_server_passes_offline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

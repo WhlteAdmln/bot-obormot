@@ -40,7 +40,7 @@ class FakeVideoTools:
             answer = self.duration if _DURATION_PROBE in command else self.size
             return SimpleNamespace(returncode=0, stdout=answer, stderr=b"")
         working_directory = Path(str(kwargs["cwd"]))
-        script = command[command.index("-filter_script:v") + 1]
+        script = command[command.index("-/filter:v") + 1]
         self.filter_scripts.append((working_directory / script).read_text("utf-8"))
         Image.new("RGB", (16, 12), (20, 40, 60)).save(
             working_directory / "frame_01.png", format="PNG"

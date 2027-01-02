@@ -34,6 +34,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- [#436](https://github.com/WhlteAdmln/bot-obormot/issues/436) AVIF, HEIC and HEIF documents without an image MIME type are routed through the image pipeline by their file extensions.
 - [#520](https://github.com/WhlteAdmln/bot-obormot/issues/520) `doctor` no longer places an invalid `BOT_TOKEN` into the getMe request path, so a token with a space or a control character fails the check instead of an `InvalidURL` traceback that showed the bot token.
 - [#501](https://github.com/WhlteAdmln/bot-obormot/issues/501) The settings reject a base URL that contains a space or a control character, so `config check`, `doctor` and the bot report one configuration error that names the setting instead of a traceback that could show the bot token.
 - [#492](https://github.com/WhlteAdmln/bot-obormot/issues/492) The bot reads the context size and the token counting mode before every answer, waits for a model that llama.cpp router mode loads, and answers without history with a notice when the server reports no context size.

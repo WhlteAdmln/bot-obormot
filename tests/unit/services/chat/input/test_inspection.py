@@ -105,6 +105,27 @@ def test_inspect_message_routes_image_documents_to_media(
     )
 
 
+@pytest.mark.parametrize("file_name", ["photo.avif", "photo.heic", "photo.heif"])
+def test_inspect_message_routes_extension_only_images_to_media(
+    file_name: str,
+) -> None:
+    document = SimpleNamespace(
+        file_id="document-id",
+        file_name=file_name,
+        mime_type="application/octet-stream",
+    )
+    info = inspection_module.inspect_message(
+        make_message(document=document, text=None),
+        limit=FileLimit(20),
+        media_info_getter=no_media,
+        audio_info_getter=no_audio,
+    )
+    expected = "image"
+    assert info.media_type == expected, (
+        "a document without an image MIME type was not routed to media"
+    )
+
+
 @pytest.mark.parametrize(
     ("attribute", "expected"),
     [

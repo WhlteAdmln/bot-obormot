@@ -29,6 +29,9 @@ _IMAGE_EXTENSIONS = (
     ".bmp",
     ".tif",
     ".tiff",
+    ".avif",
+    ".heic",
+    ".heif",
 )
 
 

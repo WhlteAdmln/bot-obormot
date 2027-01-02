@@ -169,7 +169,7 @@ def _run_ffmpeg(working_directory: Path) -> None:
             _INPUT_NAME,
             "-map",
             "0:v:0",
-            "-filter_script:v",
+            "-/filter:v",
             "video_filter.txt",
             "-y",
             "frame_%02d.png",

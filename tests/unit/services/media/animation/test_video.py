@@ -207,7 +207,7 @@ def test_extract_video_rejects_invalid_probed_dimensions(
         ("-max_pixels", "8294400"),
         ("-threads", "1"),
         ("-map", "0:v:0"),
-        ("-filter_script:v", "video_filter.txt"),
+        ("-/filter:v", "video_filter.txt"),
     ],
 )
 def test_extract_video_passes_resource_and_protocol_limits_to_ffmpeg(
@@ -255,7 +255,7 @@ def test_extract_video_bounds_the_frames_in_the_filter_script(
 
 @pytest.mark.parametrize(
     "step",
-    ["stream=width,height", "format=duration", "-filter_script:v"],
+    ["stream=width,height", "format=duration", "-/filter:v"],
     ids=["size-probe", "duration-probe", "ffmpeg"],
 )
 def test_extract_video_escapes_the_output_of_a_failed_tool(
@@ -271,7 +271,7 @@ def test_extract_video_escapes_the_output_of_a_failed_tool(
 
 @pytest.mark.parametrize(
     "step",
-    ["stream=width,height", "format=duration", "-filter_script:v"],
+    ["stream=width,height", "format=duration", "-/filter:v"],
     ids=["size-probe", "duration-probe", "ffmpeg"],
 )
 def test_extract_video_truncates_the_output_of_a_failed_tool(
